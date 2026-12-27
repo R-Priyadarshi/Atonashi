@@ -144,6 +144,35 @@ function testAnswersPing() {
   eq(nearby.state.peers.map((p) => p.name), ['Teal Otter', 'Amber Falcon'], 'the list stays');
 }
 
+// A network that is back ends the pause before the next attempt; the pauses begin again.
+function testRetryNow() {
+  const { nearby, socket } = client();
+  nearby.retryNow();
+  eq(FakeSocket.last === socket, true, 'nothing to do while connected');
+  for (let i = 0; i < 4; i += 1) {
+    const before = FakeSocket.last;
+    before.close();
+    nearby.retryNow();
+    eq([FakeSocket.last !== before, nearby.failures], [true, 1], 'tries again at once');
+  }
+  for (let i = 0; i < 3; i += 1) {
+    clearTimeout(nearby.retryTimer);
+    nearby.retryTimer = null;
+    if (i) nearby.start();
+    FakeSocket.last.close();
+  }
+  eq(nearby.failures, 4, 'without it the pauses grow');
+  nearby.retryNow();
+  nearby.retryNow();
+  FakeSocket.last.open();
+  eq(FakeSocket.last.take(), [{ type: 'nearby-join', device: 'tablet' }], 'and joins');
+  FakeSocket.last.close();
+  const last = FakeSocket.last;
+  nearby.stop();
+  nearby.retryNow();
+  eq([FakeSocket.last === last, nearby.retryTimer], [true, null], 'not once it is stopped');
+}
+
 export async function runNearbyTest() {
   console.log('--- STARTING NEARBY DEVICES TEST ---');
   testAskAndHandOver();
@@ -152,5 +181,6 @@ export async function runNearbyTest() {
   testDeviceKinds();
   testAnswersPing();
   testStopWhileConnecting();
+  testRetryNow();
   console.log('--- NEARBY DEVICES TEST PASSED ---');
 }

@@ -1,10 +1,10 @@
 /**
- * EPHERA — Stateless Signaling (the protocol, apart from any one kind of server)
+ * ATONASHI — Stateless Signaling (the protocol, apart from any one kind of server)
  *
  * attachSignaling() runs the rooms on a WebSocket server it is given: Node's `ws`
  * (server/signaling.js: the app server, the dev runners, the tests) or the Cloudflare
  * Worker's (cloudflare/worker/worker.js). Both take this same file, so the rules are the same
- * wherever Ephera runs.
+ * wherever Atonashi runs.
  *
  * ZERO-MEMORY GUARANTEES:
  * - No disk writes
@@ -95,14 +95,17 @@ function sanitizeNameplate(value) {
 }
 
 // A page's marker for its session (Stage 34): passed on to the room's owner, so a device
-// that comes back is known as the one that left. It is no secret and proves nothing.
+// that comes back is known as the one that left. Nobody else is told, because whoever shows it
+// takes that device's place (Stage 51).
 function sanitizeSessionMarker(value) {
   return typeof value === 'string' && /^[0-9a-f]{32}$/.test(value) ? value : null;
 }
 
 function sameSecret(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-  return timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  // By their bytes: timingSafeEqual() throws at two lengths, and a letter can take several.
+  const [x, y] = [Buffer.from(a), Buffer.from(b)];
+  return x.length === y.length && timingSafeEqual(x, y);
 }
 
 function generateRoomJoinKey() {
@@ -467,7 +470,7 @@ function attachSignaling(wss, options = {}) {
   );
 
   const rooms = createRoomStore({ waitingTtlMs });
-  // Stage 43: tickets for Ephera's relay (relay-desk.js), when this server has one.
+  // Stage 43: tickets for Atonashi's relay (relay-desk.js), when this server has one.
   const relayDesk = options.relayDesk || null;
   const ipConnectionCounts = new Map();
   const ipMessageRates = new Map();
@@ -490,7 +493,8 @@ function attachSignaling(wss, options = {}) {
     try { pingTimer.unref(); } catch {}
   }
 
-  function detachFromRoom(socket, state) {
+  // `successor` is the same device's new connection, when that takes this one's place.
+  function detachFromRoom(socket, state, successor = null) {
     const roomId = state.currentRoomId;
     if (!roomId) return;
 
@@ -503,7 +507,7 @@ function attachSignaling(wss, options = {}) {
     const leavingPeerId = room.peerIds.get(socket) || null;
     if (relayDesk) relayDesk.forgetPeer(leavingPeerId);
     for (const peer of roomAudience(room, socket)) {
-      safeSend(peer, { type: 'peer-left', roomId, peerId: leavingPeerId });
+      if (peer !== successor) safeSend(peer, { type: 'peer-left', roomId, peerId: leavingPeerId });
     }
 
     const left = rooms.leaveRoom(roomId, socket);
@@ -736,14 +740,32 @@ function attachSignaling(wss, options = {}) {
     return room.peers.size + reserved < roomCapacity(room);
   }
 
+  // The connection a device still has here from before its network changed (Stage 51). It is
+  // dead, and pings show that only after up to a minute; its seat would keep the device out.
+  // Known by the host key or by the marker the device entered with, both of them secrets.
+  function oldSocketOf(room, { asHost, sid }) {
+    for (const peer of room.peers) {
+      const before = socketStates.get(peer);
+      if (before && (asHost ? before.asHost : sameSecret(before.sid, sid))) return peer;
+    }
+    return null;
+  }
+
   // Seats a socket in a room it may enter, and tells the device already there. viaCode
-  // says it came with a join code, which that device then has to check. asHost: the device
-  // that made the room, back with its host key.
-  function admitToRoom(socket, state, room, viaCode, { sid = null, asHost = false } = {}) {
+  // says it came with a join code, which that device then has to check. asHost: it showed the
+  // room's host key. asOwner: it is the owner, as it was before it dropped off. old: its last
+  // connection, whose place it takes.
+  function admitToRoom(socket, state, room, viaCode, { sid = null, asHost = false, asOwner = false, old = null } = {}) {
     rooms.joinRoom(room.id, socket, state.peerId);
     state.currentRoomId = room.id;
     state.sid = sid;
-    if (asHost) room.ownerPeerId = state.peerId;
+    state.asHost = asHost;
+    if (asOwner) room.ownerPeerId = state.peerId;
+    if (old) {
+      const before = socketStates.get(old);
+      detachFromRoom(old, before, socket);
+      before.kick(1000);
+    }
     // Whoever enters uses up a seat; a room with none left has no use for its number. A
     // number used for entry was released when it was claimed.
     if (!guestSeatFree(room, null)) rooms.releaseRoomNameplate(room.id);
@@ -767,7 +789,7 @@ function attachSignaling(wss, options = {}) {
     if (viaCode) notice.code = true;
     if (sid) notice.sid = sid;
     for (const peer of roomAudience(room, socket)) safeSend(peer, notice);
-    if (asHost) {
+    if (asOwner) {
       for (const peer of rooms.getPeers(room.id, socket)) {
         safeSend(peer, { type: 'room-owner-changed', roomId: room.id, roomOwnerPeerId: room.ownerPeerId });
         // Guests that came back while the host was away are new to it.
@@ -865,8 +887,10 @@ function attachSignaling(wss, options = {}) {
     const state = {
       peerId: generatePeerId(),
       currentRoomId: null,
-      // The session marker a page entered its room with (Stage 34).
+      // The session marker a page entered its room with (Stage 34), and whether it showed the
+      // room's host key.
       sid: null,
+      asHost: false,
       rateWindowStartedAt: Date.now(),
       rateCount: 0,
       kicked: false,
@@ -887,14 +911,15 @@ function attachSignaling(wss, options = {}) {
     socket.on('close', cleanupSocket);
     socket.on('error', cleanupSocket);
 
-    // Abuse: free the room seat and the connection slot now, ignore anything else the
-    // socket sends, and drop the connection.
+    // Abuse, or a connection its device has replaced: free the room seat and the connection
+    // slot now, ignore anything else the socket sends, and drop the connection.
     function kick(code) {
       if (state.kicked) return;
       state.kicked = true;
       cleanupSocket();
       dropSocket(socket, code);
     }
+    state.kick = kick;
 
     function exceededMessageRate() {
       const now = Date.now();
@@ -907,7 +932,17 @@ function attachSignaling(wss, options = {}) {
       return state.rateCount > maxMessagesPerWindow;
     }
 
+    // Everyone shares this server: whatever goes wrong over a message costs the socket it came
+    // from, and nobody else.
     socket.on('message', (data) => {
+      try {
+        takeMessage(data);
+      } catch {
+        kick(1011);
+      }
+    });
+
+    function takeMessage(data) {
       if (state.kicked) return;
 
       const socketOverBudget = exceededMessageRate();
@@ -1003,6 +1038,7 @@ function attachSignaling(wss, options = {}) {
           });
           rooms.joinRoom(roomId, socket, state.peerId);
           state.currentRoomId = roomId;
+          state.asHost = !!hostKey;
 
           safeSend(socket, {
             type: 'room-created',
@@ -1044,20 +1080,23 @@ function attachSignaling(wss, options = {}) {
             return;
           }
 
-          const roomJoinKey = sanitizeRoomJoinKey(message.roomJoinKey);
-          if (!roomJoinKey || room.joinKey !== roomJoinKey) {
+          if (!sameSecret(sanitizeRoomJoinKey(message.roomJoinKey), room.joinKey)) {
             sendJoinUnavailable(socket);
             return;
           }
 
+          const sid = sanitizeSessionMarker(message.sid);
+          const asHost = sameSecret(message.hostKey, room.hostKey);
+          const old = oldSocketOf(room, { asHost, sid });
+          const owner = ownerSocket(room);
           // The device that made the room, back after a drop, is its owner again.
-          const asHost = !!(room.hostKey && !ownerSocket(room) && sameSecret(message.hostKey, room.hostKey));
-          if (!asHost && !guestSeatFree(room, socket)) {
+          const asOwner = owner ? owner === old : asHost;
+          if (!old && !asOwner && !guestSeatFree(room, socket)) {
             sendJoinUnavailable(socket);
             return;
           }
 
-          admitToRoom(socket, state, room, false, { sid: sanitizeSessionMarker(message.sid), asHost });
+          admitToRoom(socket, state, room, false, { sid, asHost, asOwner, old });
           break;
         }
 
@@ -1255,7 +1294,7 @@ function attachSignaling(wss, options = {}) {
           break;
         }
 
-        // Stage 43: the device that offers a connection asks for Ephera's relay when the two
+        // Stage 43: the device that offers a connection asks for Atonashi's relay when the two
         // cannot reach each other directly, or when an address is to stay hidden. Between the
         // same two devices a signal may pass between: the owner and one guest. Each gets a
         // ticket for the same session; the relay joins the two sockets that show them.
@@ -1343,7 +1382,7 @@ function attachSignaling(wss, options = {}) {
         default:
           safeSend(socket, { type: 'error', message: 'Unknown message type' });
       }
-    });
+    }
   });
 
   async function close() {

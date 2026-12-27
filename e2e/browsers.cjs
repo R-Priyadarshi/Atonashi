@@ -279,6 +279,10 @@ async function hears(what, page, tones, { without = [], channel = 0 } = {}) {
       sides.connect(ear, side).connect(sink);
       taps.set(stream, { source, sides, ear });
     };
+    const letGo = () => {
+      for (const nodes of taps.values()) for (const node of Object.values(nodes)) node.disconnect();
+      taps.clear();
+    };
     let playing = [];
     const loud = (hz) => playing.some((stream) => {
       const { ear } = taps.get(stream);
@@ -291,6 +295,9 @@ async function hears(what, page, tones, { without = [], channel = 0 } = {}) {
     let right = 0;
     // Three looks in a row, so that a click or the end of another sound does not decide.
     for (let i = 0; i < 100 && right < 3; i++) {
+      // WebKit's Linux build goes on listening to a stream in as many channels as it had at first,
+      // and before any sound has come that is one. So until it is right, listen afresh each second.
+      if (i % 10 === 0 && right === 0) letGo();
       // Somebody may join, or leave, while this listens.
       playing = Array.from(document.querySelectorAll('audio')).filter((el) => el.srcObject && !el.muted && !el.paused).map((el) => el.srcObject);
       for (const stream of playing) if (!taps.has(stream)) listen(stream);
@@ -298,7 +305,7 @@ async function hears(what, page, tones, { without = [], channel = 0 } = {}) {
       now = [...wanted, ...unwanted].filter(loud);
       right = now.join() === wanted.join() ? right + 1 : 0;
     }
-    for (const nodes of taps.values()) for (const node of Object.values(nodes)) node.disconnect();
+    letGo();
     return right === 3 ? null : `${now.join(', ') || 'nothing'} on ${playing.length} player(s)`;
   }, [tones || [0], without, channel]);
   const wanted = tones ? tones.join(' and ') || 'silence' : 'any sound';
@@ -311,7 +318,7 @@ async function hears(what, page, tones, { without = [], channel = 0 } = {}) {
 // where tests drive it; a page opened as anybody opens it is counted from outside (`__soundSent`).
 async function speaksEvenly(what, page) {
   const { sizes, last } = await page.evaluate(async () => {
-    const stats = () => (window.__epheraE2E ? window.__epheraE2E.callStats() : window.__soundSent());
+    const stats = () => (window.__atonashiE2E ? window.__atonashiE2E.callStats() : window.__soundSent());
     let before = await stats();
     let alike = [];
     for (let i = 0; i < 100 && alike.length < 8; i++) {

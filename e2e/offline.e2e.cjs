@@ -2,7 +2,7 @@
 /**
  * Connecting without internet (Stage 36).
  *
- * Two devices that cannot reach Ephera's server can still connect: each shows
+ * Two devices that cannot reach Atonashi's server can still connect: each shows
  * the other a QR code holding what its browser needs to be reached, and the
  * connection is made across the network the two share. This suite loads both
  * pages and then stops the server, so everything after happens as it would
@@ -68,12 +68,12 @@ function text(page, selector) {
 }
 
 function offlineState(page) {
-  return page.evaluate(() => window.__epheraE2E.offline);
+  return page.evaluate(() => window.__atonashiE2E.offline);
 }
 
 function waitStep(page, step) {
   return page.waitForFunction(
-    (s) => !!window.__epheraE2E.offline && window.__epheraE2E.offline.step === s,
+    (s) => !!window.__atonashiE2E.offline && window.__atonashiE2E.offline.step === s,
     step,
     { timeout: STEP_TIMEOUT_MS },
   );
@@ -81,7 +81,7 @@ function waitStep(page, step) {
 
 function waitVerified(...pages) {
   return Promise.all(pages.map((page) => page.waitForFunction(
-    () => window.__epheraE2E.transportOpen === true && window.__epheraE2E.passphraseVerified === true,
+    () => window.__atonashiE2E.transportOpen === true && window.__atonashiE2E.passphraseVerified === true,
     null,
     { timeout: CONNECT_TIMEOUT_MS },
   )));
@@ -185,7 +185,7 @@ async function runNoInternet({ baseUrl, engine }) {
 
 async function runPair({ first: firstEngine, second: secondEngine }) {
   const label = `${firstEngine.name} -> ${secondEngine.name}`;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ephera-offline-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atonashi-offline-'));
   const app = await startAppServer();
   const baseUrl = `http://127.0.0.1:${app.port}`;
   const contexts = [];
@@ -220,7 +220,7 @@ async function runPair({ first: firstEngine, second: secondEngine }) {
     }
     // And the worker that fingerprints files, so without the server it still does.
     await Promise.all([first, second].map((page) => page.waitForFunction(
-      () => window.__epheraE2E.fingerprintWorker === 'ready',
+      () => window.__atonashiE2E.fingerprintWorker === 'ready',
       null,
       { timeout: STEP_TIMEOUT_MS },
     )));
@@ -229,7 +229,7 @@ async function runPair({ first: firstEngine, second: secondEngine }) {
     await stopProcess(app.proc);
     for (const page of [first, second]) {
       await page.waitForFunction(() => document.querySelector('#product-signal-label').textContent === 'Server unreachable', null, { timeout: STEP_TIMEOUT_MS });
-      assert.strictEqual(await text(page, '#guide-title'), 'Ephera’s server cannot be reached. You can still connect.', `${label}: the guide without the server`);
+      assert.strictEqual(await text(page, '#guide-title'), 'Atonashi’s server cannot be reached. You can still connect.', `${label}: the guide without the server`);
       assert.strictEqual(await page.evaluate(() => getComputedStyle(document.querySelector('#offline-card')).order), '-1', `${label}: connecting without internet is not first`);
     }
 
@@ -249,7 +249,7 @@ async function runPair({ first: firstEngine, second: secondEngine }) {
     // 4. Connected, encrypted, and both devices agree on the security code.
     const views = await Promise.all([first, second].map((page) => page.evaluate(() => ({
       pill: document.querySelector('#product-signal-label').textContent,
-      code: window.__epheraE2E.securityCode,
+      code: window.__atonashiE2E.securityCode,
       card: document.querySelector('#offline-pair-card').hidden,
       connect: document.querySelector('#room-controls').hidden,
       security: document.querySelector('#security-card').hidden,
@@ -267,7 +267,7 @@ async function runPair({ first: firstEngine, second: secondEngine }) {
       to: second,
       files: [
         { name: `offline-${firstEngine.name}.bin`, mimeType: 'application/octet-stream', buffer: crypto.randomBytes(4 * MIB) },
-        { name: 'résumé – 測試 file.txt', mimeType: 'text/plain', buffer: Buffer.from('Ephera without internet.\n'.repeat(257), 'utf8') },
+        { name: 'résumé – 測試 file.txt', mimeType: 'text/plain', buffer: Buffer.from('Atonashi without internet.\n'.repeat(257), 'utf8') },
       ],
     });
     const backward = await sendAndVerify({
@@ -293,7 +293,7 @@ async function runPair({ first: firstEngine, second: secondEngine }) {
       const at = r.textContent.includes(n) && /Receiving · (\d+)%/.exec(r.textContent);
       return !!at && Number(at[1]) >= 20;
     }), cutName, { timeout: STEP_TIMEOUT_MS });
-    await first.evaluate(() => window.__epheraE2E.dropLink());
+    await first.evaluate(() => window.__atonashiE2E.dropLink());
     await Promise.all([waitRowText(first, 'out', 'Paused at'), waitRowText(second, 'in', 'Paused at')]);
     await Promise.all([waitStep(first, 'code'), waitStep(second, 'scan')]);
     assert.strictEqual(await text(first, '#guide-title'), 'Connection lost. Swap codes again', `${label}: the guide after the cut`);
@@ -301,9 +301,9 @@ async function runPair({ first: firstEngine, second: secondEngine }) {
     const round2 = await swapCodes({ first, second, dir, round: 2 });
     assert.notStrictEqual(round2.offer, round1.offer, `${label}: a code was shown twice`);
     await waitVerified(first, second);
-    await first.waitForFunction(() => (window.__epheraE2E.resumedOutboundCount || 0) === 1, null, { timeout: STEP_TIMEOUT_MS });
-    await second.waitForFunction(() => (window.__epheraE2E.resumedInboundCount || 0) === 1, null, { timeout: STEP_TIMEOUT_MS });
-    const resumedAt = await second.evaluate(() => window.__epheraE2E.lastResumeOffset || 0);
+    await first.waitForFunction(() => (window.__atonashiE2E.resumedOutboundCount || 0) === 1, null, { timeout: STEP_TIMEOUT_MS });
+    await second.waitForFunction(() => (window.__atonashiE2E.resumedInboundCount || 0) === 1, null, { timeout: STEP_TIMEOUT_MS });
+    const resumedAt = await second.evaluate(() => window.__atonashiE2E.lastResumeOffset || 0);
     assert.ok(resumedAt >= 2 * MIB && resumedAt < cutBody.length, `${label}: resumed at ${resumedAt}`);
     await first.waitForFunction(
       (n) => Array.from(document.querySelectorAll('#transfers .transfer-out')).some((r) => r.textContent.includes(n) && r.textContent.includes('offered it as a download')),
@@ -318,7 +318,7 @@ async function runPair({ first: firstEngine, second: secondEngine }) {
     assert.strictEqual(sha256(received), sha256(cutBody), `${label}: the file that was cut off arrived different`);
     // Both devices show it with one fingerprint, worked out without the server.
     await Promise.all([first, second].map((page) => page.waitForFunction(
-      (hex) => Object.values(window.__epheraE2E.fingerprints || {}).some((f) => f.own === hex && f.peer === hex && f.state === 'match'),
+      (hex) => Object.values(window.__atonashiE2E.fingerprints || {}).some((f) => f.own === hex && f.peer === hex && f.state === 'match'),
       sha256(cutBody),
       { timeout: STEP_TIMEOUT_MS },
     )));
@@ -326,7 +326,7 @@ async function runPair({ first: firstEngine, second: secondEngine }) {
     // 7. The second device leaves; the first is told, not left waiting for codes.
     await press(second.locator('#disconnect'));
     await Promise.all([first, second].map((page) => page.waitForFunction(
-      () => window.__epheraE2E.offline === null && !document.querySelector('#room-controls').hidden,
+      () => window.__atonashiE2E.offline === null && !document.querySelector('#room-controls').hidden,
       null,
       { timeout: STEP_TIMEOUT_MS },
     )));

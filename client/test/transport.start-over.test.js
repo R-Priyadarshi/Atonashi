@@ -1,5 +1,5 @@
 /**
- * EPHERA — Starting over (Stage 33)
+ * ATONASHI — Starting over (Stage 33)
  *
  * A browser that refuses a description it has just made, on a peer connection never used,
  * gets a new peer connection and makes the step again, up to twice and after a wait, with
@@ -7,7 +7,7 @@
  * offer this browser cannot read is not tried twice.
  */
 
-import { EpheraTransport } from '../transport.js';
+import { AtonashiTransport } from '../transport.js';
 
 function eq(actual, expected, message) {
   if (actual !== expected) {
@@ -68,7 +68,7 @@ class FakePeerConnection {
 function setup(refusals) {
   FakePeerConnection.made = [];
   FakePeerConnection.refusals = refusals;
-  return new EpheraTransport(null, []);
+  return new AtonashiTransport(null, []);
 }
 
 async function rejects(promise, message) {

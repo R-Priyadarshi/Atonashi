@@ -1,5 +1,5 @@
 /**
- * EPHERA — Keep the screen on while a transfer runs (Stage 26)
+ * ATONASHI — Keep the screen on while a transfer runs (Stage 26)
  *
  * A phone that locks its screen mid-transfer suspends the page, and the transfer
  * stops. While at least one transfer is running (or waiting to resume), this asks the

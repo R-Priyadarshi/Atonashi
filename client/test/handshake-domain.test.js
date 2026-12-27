@@ -1,14 +1,14 @@
 /**
- * EPHERA — Reserved Transfer Domain Test (Stage 9)
+ * ATONASHI — Reserved Transfer Domain Test (Stage 9)
  *
  * GOAL:
  * - Reserved-domain transferIds (high bit set) must never create or mutate sessions.
  * - Sender-generated transferIds must always stay in regular transfer domain.
  */
 
-import { EpheraReceiver, MSG_START, MSG_CHUNK, MSG_END, MSG_ABORT, MSG_META } from '../receiver.js';
+import { AtonashiReceiver, MSG_START, MSG_CHUNK, MSG_END, MSG_ABORT, MSG_META } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
-import { EpheraSender } from '../sender.js';
+import { AtonashiSender } from '../sender.js';
 
 const RESERVED_DOMAIN_BIT = 0x80;
 
@@ -115,7 +115,7 @@ function oneChunkStream() {
 async function assertSenderIdsStayInRegularDomain(iterations = 64) {
   for (let i = 0; i < iterations; i++) {
     const transport = new CaptureTransport();
-    const sender = new EpheraSender(transport, { weight: 1 });
+    const sender = new AtonashiSender(transport, { weight: 1 });
     await sender.start(oneChunkStream());
 
     const start = transport.frames.find((f) => f[0] === MSG_START);
@@ -136,7 +136,7 @@ export async function runHandshakeDomainTest() {
   console.log('--- STARTING RESERVED DOMAIN TEST (STAGE 9) ---');
 
   const transport = new MockTransport();
-  const receiver = new EpheraReceiver(transport);
+  const receiver = new AtonashiReceiver(transport);
   const sessionManager = new SessionManager();
   receiver.onSessionEvent = (event) => sessionManager.handleEvent(event);
   receiver.start();

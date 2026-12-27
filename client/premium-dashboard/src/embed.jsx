@@ -10,7 +10,7 @@ function scrollToLandingSection(id) {
 
 // `join`: straight to where the join code is typed.
 function openDashboard({ join } = {}) {
-  window.dispatchEvent(new CustomEvent('ephera:open-dashboard', { detail: { join } }));
+  window.dispatchEvent(new CustomEvent('atonashi:open-dashboard', { detail: { join } }));
 }
 
 const mount = document.getElementById('landing-react-root');

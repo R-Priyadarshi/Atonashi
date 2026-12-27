@@ -6,7 +6,7 @@ import { sanitizeRoomJoinKey } from './invite-package.js';
  * it and the page joins the room on its own. The room ID and autojoin go in the query.
  * The join key and passphrase go in the fragment, which browsers never send to a server,
  * and the page removes them from the address bar as soon as it has read them.
- * Ephera's own scanner reads the same link (parseInvitePackageText).
+ * Atonashi's own scanner reads the same link (parseInvitePackageText).
  */
 function buildInviteQrPayload({ roomId = '', roomJoinKey = '', joinLink = '', passphrase = '' } = {}) {
   const rid = typeof roomId === 'string' ? roomId.trim() : '';

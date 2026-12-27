@@ -1,5 +1,5 @@
 /**
- * EPHERA — Static Client Files (shared by the app server and the dev runners)
+ * ATONASHI — Static Client Files (shared by the app server and the dev runners)
  *
  * One resolver for every entry point, so a path-handling fix lands everywhere.
  *
@@ -42,7 +42,7 @@ const SEARCH_FILES = new Map([
   ['indexnow-key.txt', 'text/plain; charset=utf-8'],
 ]);
 
-// The web app manifest, which lets a browser install Ephera as an app. Served by this name at
+// The web app manifest, which lets a browser install Atonashi as an app. Served by this name at
 // the top and nowhere else, like the files for search engines.
 const APP_FILES = new Map([
   ['manifest.webmanifest', 'application/manifest+json; charset=utf-8'],

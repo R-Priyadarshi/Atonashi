@@ -37,8 +37,9 @@ export const DEFAULT_FEATURES = Object.freeze([
   // device then takes only what it accepted (Stage 33). Optional: a peer that does not
   // advertise it is sent files as before, once it has chosen where they go.
   'offer-v1',
-  // A beat each second, MSG_ALIVE, so that a device that vanishes is noticed in seconds
-  // (Stage 33). Optional: a peer that does not advertise it is sent no beat.
+  // Beats, MSG_ALIVE: every second, so that a device that vanishes is noticed in seconds
+  // (Stage 33), and in answer to the last word of an exchange (Stage 51, transport.js).
+  // Optional: a peer that does not advertise it is sent none.
   'alive-v1',
   // Join codes, checked with CPace over reserved-domain META frames (Stage 33). Those
   // frames go only to a peer that advertises this, or that has sent one itself.
@@ -67,16 +68,22 @@ export const DEFAULT_FEATURES = Object.freeze([
   // A live call, negotiated over the connection itself as a screen is (Stage 46). Optional: a
   // peer that does not advertise it is never called.
   'call-v1',
-  // Calls and screens also go through Ephera's own relay (Stage 49, client/live-relay.js).
+  // Calls and screens also go through Atonashi's own relay (Stage 49, client/live-relay.js).
   // Optional: with a peer that does not advertise it, a connection through the relay is
   // offered neither.
   'live-relay-v1',
   // This device can be told that a call has more than two in it (Stage 49). Optional: a peer
   // that does not advertise it is called alone.
   'group-call-v1',
+  // While something comes in, this device confirms every chunk it has taken, or through the
+  // relay all of them at least four times a second, and at the end the last (Stage 51). Optional:
+  // a peer that only advertises flow-v1 confirms whole groups of chunks, so each thing it is
+  // sent keeps to a fixed window, and its row counts what was handed over.
+  'flow-v2',
 ]);
 
 export const FEATURE_FLOW_CONTROL = 'flow-v1';
+export const FEATURE_CONFIRMS = 'flow-v2';
 export const FEATURE_LINK_BINDING = 'link-binding-v1';
 export const FEATURE_RESUME = 'resume-v1';
 export const FEATURE_TEXT = 'text-v1';

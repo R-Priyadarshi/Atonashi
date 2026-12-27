@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* eslint-disable no-console */
 /**
- * EPHERA — the pictures an installed app and a shared link need, drawn from the source
+ * ATONASHI — the pictures an installed app and a shared link need, drawn from the source
  *
  * Writes into client/:
  * - icon-192.png, icon-512.png: the logo (favicon.svg) as it is, corners see-through.
@@ -138,13 +138,13 @@ async function shootSocial(browser, base, file) {
   try {
     const page = await context.newPage();
     await page.goto(base, { waitUntil: 'load' });
-    await page.locator('#ephera-preloader').waitFor({ state: 'hidden' });
+    await page.locator('#atonashi-preloader').waitFor({ state: 'hidden' });
     await page.locator('#hero').getByRole('button', { name: 'Talk live' }).click();
     await page.addStyleTag({ content: SOCIAL_CSS });
     await page.evaluate(async () => {
       const name = document.createElement('p');
       name.className = 'social-name';
-      name.innerHTML = '<img src="/favicon.svg" alt="">Ephera';
+      name.innerHTML = '<img src="/favicon.svg" alt="">Atonashi';
       document.querySelector('.hero-promise').prepend(name);
       document.querySelector('.hero-proof').prepend(document.querySelector('.hero-what'));
       await document.fonts.ready;

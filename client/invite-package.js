@@ -164,7 +164,7 @@ function parseInvitePackageText(rawText) {
   if (!roomId) {
     return {
       ok: false,
-      reason: 'That is not an Ephera invite',
+      reason: 'That is not an Atonashi invite',
       roomId,
       roomJoinKey,
       passphrase,

@@ -16,7 +16,7 @@
  * `:where()` keeps their original low specificity, so every later rule in this
  * file still overrides them exactly as it did before.
  */
-.landing-title:where(.ephera-premium-landing *) {
+.landing-title:where(.atonashi-premium-landing *) {
   margin: 0px;
   font-family: "Sora", system-ui, sans-serif;
   font-size: clamp(2.1rem, 4vw, 3.5rem);
@@ -25,7 +25,7 @@
   color: rgba(16, 30, 42, 0.98);
 }
 
-.landing-button:where(.ephera-premium-landing *) {
+.landing-button:where(.atonashi-premium-landing *) {
   text-decoration: none;
   border-radius: 999px;
   border: 1px solid transparent;
@@ -37,23 +37,23 @@
   transition: transform 120ms, box-shadow 120ms, border-color 120ms, background 120ms;
 }
 
-.landing-button:hover:where(.ephera-premium-landing *) {
+.landing-button:hover:where(.atonashi-premium-landing *) {
   transform: translateY(-1px);
 }
 
-.landing-button-primary:where(.ephera-premium-landing *) {
+.landing-button-primary:where(.atonashi-premium-landing *) {
   color: rgba(255, 255, 255, 0.96);
   background: linear-gradient(120deg, rgb(17, 79, 105), rgb(21, 111, 131));
   border-color: rgba(17, 79, 105, 0.55);
 }
 
-.landing-button-secondary:where(.ephera-premium-landing *) {
+.landing-button-secondary:where(.atonashi-premium-landing *) {
   color: rgba(121, 48, 26, 0.95);
   border-color: rgba(173, 79, 44, 0.38);
   background: rgba(173, 79, 44, 0.1);
 }
 
-h2:where(.ephera-premium-landing *) {
+h2:where(.atonashi-premium-landing *) {
   margin: 0px;
   font-size: 0.82rem;
   font-weight: 700;
@@ -62,26 +62,26 @@ h2:where(.ephera-premium-landing *) {
   color: rgba(17, 79, 105, 0.92);
 }
 
-h3:where(.ephera-premium-landing *) {
+h3:where(.atonashi-premium-landing *) {
   margin: 0px 0px 10px;
   font-size: 0.96rem;
   font-weight: 650;
   letter-spacing: 0.01em;
 }
 
-.grid:where(.ephera-premium-landing *) {
+.grid:where(.atonashi-premium-landing *) {
   display: grid;
   grid-template-columns: 1fr;
   gap: 12px;
 }
 
 @media (min-width: 1280px) {
-  .grid:where(.ephera-premium-landing *) {
+  .grid:where(.atonashi-premium-landing *) {
     grid-template-columns: 1fr 1fr;
   }
 }
 
-button:where(.ephera-premium-landing *) {
+button:where(.atonashi-premium-landing *) {
   padding: 10px 13px;
   border-radius: 10px;
   border: 1px solid rgba(27, 27, 36, 0.16);
@@ -92,17 +92,17 @@ button:where(.ephera-premium-landing *) {
   transition: transform 120ms, border-color 120ms, background 120ms, box-shadow 120ms;
 }
 
-button:hover:where(.ephera-premium-landing *) {
+button:hover:where(.atonashi-premium-landing *) {
   transform: translateY(-1px);
   border-color: rgba(27, 27, 36, 0.26);
   box-shadow: rgba(17, 30, 44, 0.08) 0px 4px 10px;
 }
 
-button:active:where(.ephera-premium-landing *) {
+button:active:where(.atonashi-premium-landing *) {
   transform: translateY(0px);
 }
 
-button:disabled:where(.ephera-premium-landing *) {
+button:disabled:where(.atonashi-premium-landing *) {
   cursor: not-allowed;
   opacity: 0.48;
   transform: none;
@@ -110,13 +110,13 @@ button:disabled:where(.ephera-premium-landing *) {
 }
 
 @media (max-width: 860px) {
-  .landing-title:where(.ephera-premium-landing *) {
+  .landing-title:where(.atonashi-premium-landing *) {
     font-size: clamp(1.8rem, 8vw, 2.4rem);
   }
 }
 
 @media (max-width: 560px) {
-  button:where(.ephera-premium-landing *) {
+  button:where(.atonashi-premium-landing *) {
     width: 100%;
   }
 }
@@ -987,28 +987,28 @@ button:disabled:where(.ephera-premium-landing *) {
     display: flex;
     flex: none;
     align-items: center;
-    gap: min(0.5rem, 3cqi);
+    gap: min(0.5rem, 2.6cqi);
     height: 3rem;
     border-bottom: 1px solid rgba(160, 205, 235, 0.12);
   }
   .scene-logo {
-    width: min(1.5rem, 9.1cqi);
-    height: min(1.5rem, 9.1cqi);
+    width: min(1.5rem, 8.6cqi);
+    height: min(1.5rem, 8.6cqi);
   }
   .scene-brand {
     font-size: 0.92rem;
-    font-size: min(0.92rem, 5.6cqi);
+    font-size: min(0.92rem, 5.2cqi);
     font-weight: 650;
     white-space: nowrap;
   }
   .scene-state {
     display: inline-flex;
     align-items: center;
-    gap: min(0.4rem, 2.4cqi);
+    gap: min(0.4rem, 2.2cqi);
     margin-left: auto;
     color: #b9cad9;
     font-size: 0.76rem;
-    font-size: min(0.76rem, 4.6cqi);
+    font-size: min(0.76rem, 4.3cqi);
     white-space: nowrap;
   }
   .scene-state i {
@@ -1454,8 +1454,8 @@ button:disabled:where(.ephera-premium-landing *) {
   @keyframes way-open {
     from { transform: scaleX(0); }
   }
-  html.ephera-preloader-enabled:not(.ephera-preloader-revealing) :is(.scene-device, .scene-state, .scene-stage, .scene-code b),
-  html.ephera-preloader-enabled:not(.ephera-preloader-revealing) .scene-way::before {
+  html.atonashi-preloader-enabled:not(.atonashi-preloader-revealing) :is(.scene-device, .scene-state, .scene-stage, .scene-code b),
+  html.atonashi-preloader-enabled:not(.atonashi-preloader-revealing) .scene-way::before {
     animation-play-state: paused;
   }
 
@@ -1648,10 +1648,10 @@ button:disabled:where(.ephera-premium-landing *) {
   .landing-nav-shell {
     animation: appear 320ms ease backwards;
   }
-  html.ephera-preloader-enabled:not(.ephera-preloader-revealing) :is(.landing-enter, .landing-nav-shell) {
+  html.atonashi-preloader-enabled:not(.atonashi-preloader-revealing) :is(.landing-enter, .landing-nav-shell) {
     animation-play-state: paused;
   }
-  html.ephera-preloader-revealing .landing-nav-surface img {
+  html.atonashi-preloader-revealing .landing-nav-surface img {
     visibility: hidden;
   }
   @media (prefers-reduced-motion: reduce) {
@@ -2957,14 +2957,14 @@ button:disabled:where(.ephera-premium-landing *) {
   .compare-table tbody tr:last-child td {
     border-bottom: 0;
   }
-  .compare-table [data-ephera] {
+  .compare-table [data-atonashi] {
     background: rgba(103, 232, 249, 0.06);
   }
-  .compare-table thead th[data-ephera] {
+  .compare-table thead th[data-atonashi] {
     border-radius: 14px 14px 0 0;
     color: var(--landing-cyan);
   }
-  .compare-table tbody tr:last-child td[data-ephera] {
+  .compare-table tbody tr:last-child td[data-atonashi] {
     border-radius: 0 0 14px 14px;
   }
   .compare-name {
@@ -2998,7 +2998,7 @@ button:disabled:where(.ephera-premium-landing *) {
     border: 1.5px solid rgba(148, 163, 184, 0.6);
   }
   /* What stands behind the answers, a note for each: name first, on a phone in the same line.
-     Ephera's is the longest and has twice the width, which fills the rows. */
+     Atonashi's is the longest and has twice the width, which fills the rows. */
   .compare-notes {
     display: grid;
     gap: 0.6rem 1.5rem;
@@ -3068,7 +3068,7 @@ button:disabled:where(.ephera-premium-landing *) {
       padding-bottom: 0.2rem;
       border-bottom: 0;
     }
-    /* The question shares its line with Ephera's answer; the others follow below. */
+    /* The question shares its line with Atonashi's answer; the others follow below. */
     .compare-table tbody th {
       grid-column: 1 / -2;
       align-self: center;
@@ -3087,8 +3087,8 @@ button:disabled:where(.ephera-premium-landing *) {
       border-radius: 12px;
       background: rgba(255, 255, 255, 0.02);
     }
-    .compare-table tbody td[data-ephera],
-    .compare-table tbody tr:last-child td[data-ephera] {
+    .compare-table tbody td[data-atonashi],
+    .compare-table tbody tr:last-child td[data-atonashi] {
       grid-column: -2 / -1;
       padding: var(--compare-card-padding);
       border-color: rgba(103, 232, 249, 0.34);
@@ -3101,7 +3101,7 @@ button:disabled:where(.ephera-premium-landing *) {
       line-height: 1.3;
       color: var(--landing-copy-soft);
     }
-    .compare-table td[data-ephera] .compare-name {
+    .compare-table td[data-atonashi] .compare-name {
       font-weight: 600;
       color: var(--landing-cyan);
     }

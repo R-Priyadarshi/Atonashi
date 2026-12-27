@@ -1,5 +1,5 @@
 /**
- * EPHERA — Calls and screens through the relay (Stage 49)
+ * ATONASHI — Calls and screens through the relay (Stage 49)
  *
  * GOAL:
  * Two ends of client/live-relay.js joined by a line that is played here, in played time: it
@@ -11,6 +11,7 @@
  * - a file on the same line keeps moving and leaves the voice its room, a narrow line included;
  * - a picture given up half way leaves nothing behind, and no change of it follows;
  * - silence and a still screen cost next to nothing, and answers no more than two a second;
+ * - a busy page sends a picture each time it has time for one that is due;
  * - a device that answers nothing gets no pictures and still gets the voice;
  * - a screen shown after a call comes at once, at whatever moment the call ended, and one whose
  *   answer is lost goes on;
@@ -98,8 +99,9 @@ function played(run) {
 
 // Two ends and the line between them; `rate`: bytes a second, each way, which may change. The way
 // may be uneven (`jitter`: up to so many ms more), and in `parts`, as to the relay and from there:
-// each takes in a whole message before it passes it on.
-function join({ rate = Infinity, delay = 30, jitter = 0, parts = 1, deaf = false } = {}) {
+// each takes in a whole message before it passes it on. Busy pages come to all beats of the clock
+// but one in `busy` too late for pictures.
+function join({ rate = Infinity, delay = 30, jitter = 0, parts = 1, deaf = false, busy = 1 } = {}) {
   const line = { rate, deaf };
   const onItsWay = [[], []];
   let chance = 1;
@@ -124,7 +126,7 @@ function join({ rate = Infinity, delay = 30, jitter = 0, parts = 1, deaf = false
         while (queue.length && queue[0].at <= now) ends[1 - i].onlive(queue.shift().message);
       });
       each();
-      if (now % 50 === 0 && clock) clock.onmessage({ data: Date.now() });
+      if (now % 50 === 0 && clock) clock.onmessage({ data: Date.now() - (now % (50 * busy) ? 1000 : 0) });
     }
   };
   return { a, b, ends, line, run };
@@ -317,6 +319,21 @@ function testCosts() {
   film.a.line('screen-picture').release();
 }
 
+// A camera's smallest pictures are two beats apart. A busy page has time for pictures in few beats,
+// and one goes in each of those.
+function testBusyPage() {
+  for (const [busy, least, most] of [[1, 45, 50], [3, 30, 34]]) {
+    const { a, b, run } = join({ rate: 1_000_000, busy });
+    const seen = listen(b, CALL_PICTURE);
+    const { sender } = a.line('call-picture');
+    sender.resize(-1);
+    sender.replaceTrack({});
+    run(5000);
+    a.line('call-picture').release();
+    assert(seen.length >= least && seen.length <= most, `with time for pictures in one beat of ${busy}, ${seen.length} came in five seconds, not ${least} to ${most}`);
+  }
+}
+
 function testNoAnswer() {
   const { a, ends, run } = join({ deaf: true });
   const say = speak(a);
@@ -395,7 +412,7 @@ function testColumns() {
 }
 
 export async function runLiveRelayTest() {
-  console.log('\n=== EPHERA LIVE RELAY TEST (Stage 49) ===\n');
+  console.log('\n=== ATONASHI LIVE RELAY TEST (Stage 49) ===\n');
   played(() => {
     testWhole();
     testVoiceFirst();
@@ -403,13 +420,14 @@ export async function runLiveRelayTest() {
     testFileBeside();
     testGivenUp();
     testCosts();
+    testBusyPage();
     testNoAnswer();
     testAfterCall();
     testAnswerLost();
     testRefused();
   });
   testColumns();
-  console.log('PASS: entries whole and in order, voice before pictures, a line that narrows, a file beside a voice, pictures given up, costs, no answer, a screen after a call, refusals, columns\n');
+  console.log('PASS: entries whole and in order, voice before pictures, a line that narrows, a file beside a voice, pictures given up, costs, a busy page, no answer, a screen after a call, refusals, columns\n');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

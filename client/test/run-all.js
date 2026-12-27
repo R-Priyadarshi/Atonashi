@@ -13,6 +13,7 @@ import { runInviteQrPayloadTest } from './invite-qr.test.js';
 import { runSchedulerLivenessTest } from './scheduler.liveness.test.js';
 import { runTransportBackpressureTest } from './transport.backpressure.test.js';
 import { runFlowControlTest } from './flow-control.test.js';
+import { runFlowTest } from './flow.test.js';
 import { runDownloadSinkTest } from './download-sink.test.js';
 import { runHandshakeDomainTest } from './handshake-domain.test.js';
 import { runCapabilitiesNegotiationTest } from './capabilities.negotiation.test.js';
@@ -67,6 +68,7 @@ async function main() {
   await runSchedulerLivenessTest();
   await runTransportBackpressureTest();
   await runFlowControlTest();
+  await runFlowTest();
   await runDownloadSinkTest();
   await runLinkBindingTest();
   await runResumeTest();

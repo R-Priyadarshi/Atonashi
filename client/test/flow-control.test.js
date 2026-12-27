@@ -1,5 +1,5 @@
 /**
- * EPHERA — Flow Control Test (Stage 22)
+ * ATONASHI — Flow Control Test (Stage 22)
  *
  * GOAL:
  * A receiver that consumes more slowly than the sender produces must slow the
@@ -15,9 +15,9 @@
  * 4. Cancelling a sender that is parked on the window terminates promptly.
  */
 
-import { EpheraTransport } from '../transport.js';
-import { EpheraSender, MSG_ACK, MAX_FLOW_WINDOW_CHUNKS } from '../sender.js';
-import { EpheraReceiver, encodeAckFrame, decodeAckedChunks } from '../receiver.js';
+import { AtonashiTransport } from '../transport.js';
+import { AtonashiSender, MSG_ACK, MAX_FLOW_WINDOW_CHUNKS } from '../sender.js';
+import { AtonashiReceiver, encodeAckFrame, decodeAckedChunks } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
 
 const CHUNK_BYTES = 64 * 1024 - 13;
@@ -57,8 +57,8 @@ function createPatternStream(totalBytes, chunkBytes = CHUNK_BYTES) {
 }
 
 async function createLoopback() {
-  const a = new EpheraTransport();
-  const b = new EpheraTransport();
+  const a = new AtonashiTransport();
+  const b = new AtonashiTransport();
   a.onSend = (data) => b._handleIncoming(data);
   b.onSend = (data) => a._handleIncoming(data);
   await a.open();
@@ -72,7 +72,7 @@ async function createLoopback() {
 async function runTransfer({ totalBytes, flowWindowChunks, ackEvery, consumeDelayMs }) {
   const { a, b } = await createLoopback();
 
-  const receiver = new EpheraReceiver(b);
+  const receiver = new AtonashiReceiver(b);
   const sessions = new SessionManager();
   receiver.onSessionEvent = (event) => sessions.handleEvent(event);
   receiver.start();
@@ -86,11 +86,13 @@ async function runTransfer({ totalBytes, flowWindowChunks, ackEvery, consumeDela
   };
 
   let sender = null;
+  let ackedChunks = 0;
 
   // Sender side: route ACK frames coming back over the channel.
   a.addEventListener('chunk', (data) => {
     if (data[0] !== MSG_ACK || !sender) return;
-    sender.handleAck(decodeAckedChunks(data));
+    ackedChunks = decodeAckedChunks(data);
+    sender.share.confirm(ackedChunks);
   });
 
   let drained = null;
@@ -120,12 +122,12 @@ async function runTransfer({ totalBytes, flowWindowChunks, ackEvery, consumeDela
     })();
   };
 
-  sender = new EpheraSender(a, { weight: 1, flowWindowChunks });
+  sender = new AtonashiSender(a, { weight: 1, flowWindowChunks });
 
   // Observe the sender's in-flight window from outside.
   const sample = setInterval(() => {
     if (!sender || sender.destroyed) return;
-    const unacked = sender.chunkIndex - sender._ackedChunks;
+    const unacked = sender.chunkIndex - ackedChunks;
     if (unacked > stats.maxUnacked) stats.maxUnacked = unacked;
     const queued = sender.chunkIndex - stats.consumedChunks;
     if (queued * CHUNK_BYTES > stats.maxQueuedBytes) stats.maxQueuedBytes = queued * CHUNK_BYTES;
@@ -152,7 +154,7 @@ async function runTransfer({ totalBytes, flowWindowChunks, ackEvery, consumeDela
   a.destroy();
   b.destroy();
 
-  return { ...stats, sendError, ackedBytes: sender.ackedBytes, ackTail: sender.ackTail };
+  return { ...stats, sendError, share: sender.share };
 }
 
 async function testSlowConsumerIsPacedNotAborted() {
@@ -179,9 +181,9 @@ async function testSlowConsumerIsPacedNotAborted() {
   }
 }
 
-// Stage 28: once everything has gone out, the sizes of the chunks the receiver had not
-// acknowledged yet stay readable, so a caller can keep counting ACKs until the receipt.
-async function testUnackedTailIsKept() {
+// Stage 28: once everything has gone out, what the receiver has not confirmed yet stays
+// counted, so a caller can go on taking ACKs until the receipt.
+async function testWhatIsUnconfirmedStaysCounted() {
   // Smaller than one window: all of it is handed over before most ACKs come back.
   const totalBytes = 30 * CHUNK_BYTES + 100;
   const out = await runTransfer({
@@ -192,14 +194,14 @@ async function testUnackedTailIsKept() {
   });
 
   if (out.error || out.sendError) throw new Error(`FAIL: small windowed transfer failed (${out.error || out.sendError})`);
-  const tail = out.ackTail;
-  if (!tail || !Array.isArray(tail.sizes)) throw new Error('FAIL: no tail after a transfer that went out completely');
-  if (!Number.isInteger(tail.ackedChunks) || tail.ackedChunks < 0) throw new Error('FAIL: tail does not say how many chunks were acknowledged');
-  if (tail.sizes.length === 0) throw new Error('FAIL: the last chunks of the file were never acknowledged, yet none is pending');
-  if (!tail.sizes.every((n) => Number.isInteger(n) && n > 0)) throw new Error('FAIL: tail holds something other than chunk sizes');
-  const pending = tail.sizes.reduce((sum, n) => sum + n, 0);
-  if (out.ackedBytes + pending !== totalBytes) {
-    throw new Error(`FAIL: acknowledged ${out.ackedBytes} + pending ${pending} is not the ${totalBytes} bytes sent`);
+  const { share } = out;
+  if (share.bytes === 0) throw new Error('FAIL: the last chunks of the file were never acknowledged, yet none is pending');
+  if (share.confirmedBytes + share.bytes !== totalBytes) {
+    throw new Error(`FAIL: acknowledged ${share.confirmedBytes} + pending ${share.bytes} is not the ${totalBytes} bytes sent`);
+  }
+  share.confirm(31);
+  if (share.confirmedBytes !== totalBytes || share.bytes !== 0) {
+    throw new Error(`FAIL: the last ACK left ${share.bytes} bytes pending and ${share.confirmedBytes} acknowledged`);
   }
 
   // Without a window nothing is tracked, so nothing is pending.
@@ -210,7 +212,7 @@ async function testUnackedTailIsKept() {
     consumeDelayMs: 0,
   });
   if (plain.error || plain.sendError) throw new Error(`FAIL: small transfer without a window failed (${plain.error || plain.sendError})`);
-  if (!plain.ackTail || plain.ackTail.sizes.length !== 0) throw new Error('FAIL: a transfer without a window reported pending chunks');
+  if (plain.share.bytes !== 0) throw new Error('FAIL: a transfer without a window reported pending bytes');
 }
 
 async function testWithoutWindowStillFailsClosed() {
@@ -231,7 +233,7 @@ async function testWithoutWindowStillFailsClosed() {
 
 async function testAckInputIsNotTrusted() {
   const { a, b } = await createLoopback();
-  const sender = new EpheraSender(a, { weight: 1, flowWindowChunks: 4 });
+  const sender = new AtonashiSender(a, { weight: 1, flowWindowChunks: 4 });
 
   // Nobody consumes on B: the sender must stop at exactly the window.
   const started = sender.start(createPatternStream(64 * CHUNK_BYTES));
@@ -243,27 +245,27 @@ async function testAckInputIsNotTrusted() {
   }
 
   for (const bogus of [-1, 1.5, NaN, Infinity, '3', null, undefined, {}]) {
-    sender.handleAck(bogus);
+    sender.share.confirm(bogus);
   }
   await sleep(20);
-  if (sender.chunkIndex !== 4 || sender._ackedChunks !== 0) {
+  if (sender.chunkIndex !== 4 || sender.share.confirmedBytes !== 0) {
     throw new Error('FAIL: a malformed ACK moved the flow window');
   }
 
   // An ACK far beyond what was sent is clamped to what was sent: the window
   // opens by exactly one window, not by the claimed amount.
-  sender.handleAck(1_000_000);
+  sender.share.confirm(1_000_000);
   await sleep(40);
-  if (sender._ackedChunks !== 4) {
-    throw new Error(`FAIL: oversized ACK was not clamped (acked=${sender._ackedChunks})`);
+  if (sender.share.confirmedBytes !== 4 * CHUNK_BYTES) {
+    throw new Error(`FAIL: oversized ACK was not clamped (acked=${sender.share.confirmedBytes / CHUNK_BYTES})`);
   }
   if (sender.chunkIndex !== 8) {
     throw new Error(`FAIL: oversized ACK opened the window too far (sent ${sender.chunkIndex}, expected 8)`);
   }
 
   // A stale ACK cannot move the window backwards.
-  sender.handleAck(2);
-  if (sender._ackedChunks !== 4) throw new Error('FAIL: stale ACK moved the window backwards');
+  sender.share.confirm(2);
+  if (sender.share.confirmedBytes !== 4 * CHUNK_BYTES) throw new Error('FAIL: stale ACK moved the window backwards');
 
   // Cancelling while parked on the window must terminate promptly.
   const t0 = Date.now();
@@ -281,9 +283,11 @@ async function testAckInputIsNotTrusted() {
   if (Date.now() - t0 > 1500) throw new Error('FAIL: cancel was not prompt');
 
   // The window is capped so it can never exceed the receiver's bounded queue.
-  const greedy = new EpheraSender(a, { weight: 1, flowWindowChunks: 1_000_000 });
-  if (greedy._flowWindow !== MAX_FLOW_WINDOW_CHUNKS) {
-    throw new Error(`FAIL: flow window was not capped (${greedy._flowWindow})`);
+  const greedy = new AtonashiSender(a, { weight: 1, flowWindowChunks: 1_000_000 });
+  let greedyChunks = 0;
+  for (; greedyChunks < 1000 && greedy.share.room(CHUNK_BYTES); greedyChunks++) greedy.share.take(CHUNK_BYTES);
+  if (greedyChunks !== MAX_FLOW_WINDOW_CHUNKS) {
+    throw new Error(`FAIL: flow window was not capped (${greedyChunks})`);
   }
   if (MAX_FLOW_WINDOW_CHUNKS * 64 * 1024 >= 4 * 1024 * 1024) {
     throw new Error('FAIL: maximum flow window does not fit inside the receiver queue bound');
@@ -311,7 +315,7 @@ async function testDecoderAcceptsAckAndStaysStrict() {
   // running), but still reject a malformed one like any other protocol violation.
   const mk = () => {
     const t = { onChunk: null, onClose: null, onError: null };
-    const r = new EpheraReceiver(t);
+    const r = new AtonashiReceiver(t);
     const events = [];
     r.onSessionEvent = (e) => events.push(e);
     r.start();
@@ -347,7 +351,7 @@ export async function runFlowControlTest() {
   await testAckInputIsNotTrusted();
   await testSlowConsumerIsPacedNotAborted();
   await testWithoutWindowStillFailsClosed();
-  await testUnackedTailIsKept();
+  await testWhatIsUnconfirmedStaysCounted();
 
   console.log('--- FLOW CONTROL TEST (STAGE 22) PASSED ---');
 }

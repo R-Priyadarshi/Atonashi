@@ -1,5 +1,5 @@
 /**
- * EPHERA — Application-Layer Crypto (Stage 6, CANONICAL)
+ * ATONASHI — Application-Layer Crypto (Stage 6, CANONICAL)
  *
  * PURPOSE:
  * - Provide optional app-layer encryption even if signaling is compromised.
@@ -65,6 +65,8 @@ const RECEIPT_AAD_DOMAIN = 0x52; // 'R'
 const _enc = new TextEncoder();
 
 const LINK_NONCE_BYTES = 16;
+// These, like the labels in the other files, keep the app's first name: with new ones, this page
+// and one still open from before could not agree on a key.
 const LINK_SALT_LABEL = _enc.encode('ephera/link/v1');
 const LINK_PQ_LABEL = _enc.encode('ephera/link-pq/v1');
 const KEY_INFO_LABEL = _enc.encode('ephera/key/v1');

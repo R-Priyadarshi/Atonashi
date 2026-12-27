@@ -1,6 +1,7 @@
 // The Worker that keeps the rooms (Stage 35): see worker.js and docs/DEPLOYMENT.md.
 // Cloudflare Pages serves the site and passes it the paths that are not files
-// (../pages/wrangler.jsonc).
+// (../pages/wrangler.jsonc). Nobody sees the Worker's name, so it is still the app's first one,
+// and a page left open since then keeps its room.
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "ephera",
@@ -8,7 +9,7 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   // Every room lives in one object, in memory, and each relay session (Stage 43) in one of
-  // its own. Cloudflare's free plan offers only objects with SQLite storage; Ephera never
+  // its own. Cloudflare's free plan offers only objects with SQLite storage; Atonashi never
   // writes to it.
   "durable_objects": {
     "bindings": [

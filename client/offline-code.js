@@ -1,5 +1,5 @@
 /**
- * EPHERA — Connecting without internet (Stage 36)
+ * ATONASHI — Connecting without internet (Stage 36)
  *
  * Two devices on one network that cannot reach the server swap QR codes instead: the first
  * device's code carries its connection offer, the second device's code its answer. Each is
@@ -18,6 +18,7 @@
  * code read from a camera cannot put a line of its own into the SDP.
  */
 
+// The app's first name: only a page that knows this start can read the code.
 const PREFIX = 'EPHERA1';
 const KINDS = { O: 'offer', A: 'answer' };
 // A phone has one or two addresses, a computer a few more. The first ones are its best.

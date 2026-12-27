@@ -1,5 +1,5 @@
 /**
- * EPHERA — Meaning-First Signaling (Canonical)
+ * ATONASHI — Meaning-First Signaling (Canonical)
  *
  * ZERO-MEMORY GUARANTEES:
  * - One-shot delivery

@@ -143,13 +143,13 @@ function Device({ kind, children }) {
         {kind === 'computer' && (
           <p className="scene-address" translate="no">
             <svg viewBox="0 0 12 14" focusable="false"><path d="M2.5 6.5h7V12h-7zM4 6.5V4.2a2 2 0 0 1 4 0v2.3" /></svg>
-            ephera.pages.dev
+            atonashi.pages.dev
             <svg className="scene-window" viewBox="0 0 46 10" focusable="false"><path d="M1 5h8M19.5 1.5h7v7h-7zM37 1.5l7 7M44 1.5l-7 7" /></svg>
           </p>
         )}
         <div className="scene-bar">
           <img src="/favicon.svg" alt="" className="scene-logo" />
-          <span className="scene-brand">Ephera</span>
+          <span className="scene-brand">Atonashi</span>
           <span className="scene-state"><i />Connected directly</span>
         </div>
         <div className="scene-stage">{children}</div>

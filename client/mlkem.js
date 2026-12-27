@@ -1,5 +1,5 @@
 /**
- * EPHERA — ML-KEM-768 (FIPS 203)
+ * ATONASHI — ML-KEM-768 (FIPS 203)
  *
  * The key-encapsulation mechanism of FIPS 203 (August 2024) at its middle parameter set.
  * One device publishes an encapsulation key; the other uses it to make a ciphertext and a

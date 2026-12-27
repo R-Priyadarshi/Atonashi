@@ -1,9 +1,9 @@
 /**
- * EPHERA — Sealed files (Stage 45)
+ * ATONASHI — Sealed files (Stage 45)
  *
  * A file locked with seven words, to go any way the person likes (a chat, an email, a USB
- * stick) and to be opened in Ephera with the same words. It is sealed and opened on the
- * device: no server sees the file, the words, or that either exists. Ephera keeps neither;
+ * stick) and to be opened in Atonashi with the same words. It is sealed and opened on the
+ * device: no server sees the file, the words, or that either exists. Atonashi keeps neither;
  * the sealed file is the person's own, like any file they save.
  *
  * The words are made here, never chosen: seven from the 1,296 of client/spoken-code.js are
@@ -23,6 +23,7 @@
 
 import { WORDS } from './spoken-code.js';
 
+// The app's first name, in every file sealed so far: a new mark would leave those unopened.
 const MAGIC = new TextEncoder().encode('EPHERA SEALED 1\n');
 const HEADER_BYTES = MAGIC.length + 4 + 4 + 16;
 const DESCRIPTION_BYTES = 1024;

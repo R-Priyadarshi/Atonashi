@@ -1,9 +1,9 @@
 /**
- * EPHERA — Fairness: Equal Weights Test (Stage 4, CANONICAL)
+ * ATONASHI — Fairness: Equal Weights Test (Stage 4, CANONICAL)
  *
  * PURPOSE:
  * Prove that multiple concurrent transfers make fair, interleaved progress
- * when using the real Ephera stack.
+ * when using the real Atonashi stack.
  *
  * CRITERIA:
  * - All sessions must complete.
@@ -12,9 +12,9 @@
  * - No starvation occurs.
  */
 
-import { EpheraTransport } from '../transport.js';
-import { EpheraSender } from '../sender.js';
-import { EpheraReceiver } from '../receiver.js';
+import { AtonashiTransport } from '../transport.js';
+import { AtonashiSender } from '../sender.js';
+import { AtonashiReceiver } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
 
 /* ---------- Utilities ---------- */
@@ -64,8 +64,8 @@ async function establishLoopback(t1, t2) {
 export async function runFairnessTest() {
     console.log('--- STARTING FAIRNESS TEST (EQUAL WEIGHTS) ---');
 
-    const transportA = new EpheraTransport();
-    const transportB = new EpheraTransport();
+    const transportA = new AtonashiTransport();
+    const transportB = new AtonashiTransport();
 
     let receiver = null;
     let sessionManager = null;
@@ -76,7 +76,7 @@ export async function runFairnessTest() {
         console.log('[Test] Loopback established.');
 
         // 2. Setup Receiver Stack
-        receiver = new EpheraReceiver(transportB);
+        receiver = new AtonashiReceiver(transportB);
         sessionManager = new SessionManager();
         receiver.onSessionEvent = (event) => sessionManager.handleEvent(event);
         receiver.start();
@@ -110,10 +110,10 @@ export async function runFairnessTest() {
         };
 
         // 3. Start Concurrent Senders
-        // Note: This assumes EpheraTransport/Sender will be updated in Stage 4 
+        // Note: This assumes AtonashiTransport/Sender will be updated in Stage 4
         // to allow this. Under current Stage 3.3, this may throw "Session already active".
-        const sender1 = new EpheraSender(transportA);
-        const sender2 = new EpheraSender(transportA);
+        const sender1 = new AtonashiSender(transportA);
+        const sender2 = new AtonashiSender(transportA);
 
         const stream1 = createTestStream('A', 5);
         const stream2 = createTestStream('B', 5);

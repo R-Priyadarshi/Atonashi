@@ -1,5 +1,5 @@
 /**
- * EPHERA — What a file really is (Stage 38)
+ * ATONASHI — What a file really is (Stage 38)
  *
  * A file's name is chosen by whoever sends it, and a name can lie. "invoice.pdf" can be a
  * program; "invoice.pdf.exe" reads "invoice.pdf" on a computer that hides endings; and

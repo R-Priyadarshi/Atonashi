@@ -1,5 +1,5 @@
-# Ephera is one public page. Search engines may read all of it.
+# Atonashi is one public page. Search engines may read all of it.
 User-agent: *
 Allow: /
 
-Sitemap: https://ephera.pages.dev/sitemap.xml
+Sitemap: https://atonashi.pages.dev/sitemap.xml

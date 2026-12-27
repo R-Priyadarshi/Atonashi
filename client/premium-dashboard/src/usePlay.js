@@ -44,7 +44,7 @@ function useSeen(ref, part) {
     const page = document.documentElement.classList;
     let onScreen = typeof IntersectionObserver !== 'function';
     const update = () => {
-      const covered = page.contains('ephera-preloader-enabled') && !page.contains('ephera-preloader-revealing');
+      const covered = page.contains('atonashi-preloader-enabled') && !page.contains('atonashi-preloader-revealing');
       setSeen(onScreen && !covered && document.visibilityState === 'visible');
     };
     const observer = onScreen ? null : new IntersectionObserver(([entry]) => {
@@ -53,12 +53,12 @@ function useSeen(ref, part) {
     }, { threshold: part });
     if (observer) observer.observe(ref.current);
     document.addEventListener('visibilitychange', update);
-    window.addEventListener('ephera:preloader-opening', update);
+    window.addEventListener('atonashi:preloader-opening', update);
     update();
     return () => {
       if (observer) observer.disconnect();
       document.removeEventListener('visibilitychange', update);
-      window.removeEventListener('ephera:preloader-opening', update);
+      window.removeEventListener('atonashi:preloader-opening', update);
     };
   }, [ref, part]);
 

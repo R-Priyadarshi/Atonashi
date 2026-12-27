@@ -1,7 +1,7 @@
 node_modules
 **/node_modules
 .git
-.ephera-dev-tls
+.atonashi-dev-tls
 dist
 .DS_Store
 npm-debug.log

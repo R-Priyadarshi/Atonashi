@@ -1,5 +1,5 @@
 /**
- * EPHERA — App wiring
+ * ATONASHI — App wiring
  *
  * Connects the transfer engine (transport / sender / receiver / sessions /
  * crypto) to signaling and to the page.
@@ -12,11 +12,13 @@
  */
 
 import { englishText, translate } from './i18n.js';
-import { EpheraTransport, DEFAULT_ICE_SERVERS, evenSound, inStereo } from './transport.js';
+import { AtonashiTransport, DEFAULT_ICE_SERVERS, evenSound, inStereo } from './transport.js';
 import { readRelayTicket, RELAY_CLOSE_LIMIT } from './relay.js';
-import { EpheraSender, sanitizeMeta } from './sender.js';
+import { AtonashiSender, sanitizeMeta } from './sender.js';
+import { Flow } from './flow.js';
 import {
-  EpheraReceiver,
+  AtonashiReceiver,
+  MSG_END,
   MSG_ABORT,
   MSG_META,
   MSG_ACK,
@@ -51,6 +53,7 @@ import {
   evaluateCapabilityCompatibility,
   peerSupportsFeature,
   FEATURE_FLOW_CONTROL,
+  FEATURE_CONFIRMS,
   FEATURE_RESUME,
   FEATURE_TEXT,
   FEATURE_OFFER,
@@ -122,7 +125,7 @@ const _enc = new TextEncoder();
 
 const PARAMS = new URLSearchParams(location.search);
 // Stage 46: Tor Browser has no WebRTC, nor has a browser set up the same way: every
-// connection then goes through Ephera's relay, calls and screens too (Stage 49).
+// connection then goes through Atonashi's relay, calls and screens too (Stage 49).
 const HAS_WEBRTC = typeof RTCPeerConnection === 'function';
 // Stage 46: a sealed note that came in this page's own link (client/sealed-note.js). It is
 // read here and taken out of the address bar at once (stripNoteFromUrl).
@@ -165,7 +168,7 @@ const E2E_RECV_DELAY_MS = (() => {
   if (!IS_E2E) return 0;
   const raw = Number(PARAMS.get('recvDelayMs') || 0);
   if (!Number.isFinite(raw) || raw <= 0) return 0;
-  return Math.min(1000, Math.max(0, Math.floor(raw)));
+  return Math.min(3000, Math.max(0, Math.floor(raw)));
 })();
 // Test-only: shrink the download-mode memory budget so its limit can be exercised
 // without moving gigabytes.
@@ -231,7 +234,7 @@ function localCapabilities() {
   return localCapabilitiesUsed;
 }
 
-const E2E_STATE = IS_E2E ? (window.__epheraE2E = {
+const E2E_STATE = IS_E2E ? (window.__atonashiE2E = {
   role: E2E_ROLE || null,
   signalingConnected: false,
   signalingReconnects: 0,
@@ -328,7 +331,7 @@ const SIGNALING_URL = (() => {
   return `${proto}://${host}/signal`;
 })();
 
-// Stage 43: Ephera's relay is on the same server as the rooms that hand out its tickets.
+// Stage 43: Atonashi's relay is on the same server as the rooms that hand out its tickets.
 const RELAY_URL = (() => {
   try {
     const url = new URL(SIGNALING_URL);
@@ -961,7 +964,7 @@ let runtimeIceServers = null;
 let iceRelayOnly = false;
 // Stage 37: this device's address is kept from the other one (each device decides for itself).
 let hideAddress = false;
-// Stage 43: the server has a relay of Ephera's own (runtime-config), for devices that cannot
+// Stage 43: the server has a relay of Atonashi's own (runtime-config), for devices that cannot
 // reach each other directly (client/relay.js).
 let relayAvailable = false;
 
@@ -1887,7 +1890,7 @@ function buildActivityFileBaseName() {
   const h = String(d.getHours()).padStart(2, '0');
   const mi = String(d.getMinutes()).padStart(2, '0');
   const s = String(d.getSeconds()).padStart(2, '0');
-  return `ephera-activity-${y}${mo}${da}-${h}${mi}${s}`;
+  return `atonashi-activity-${y}${mo}${da}-${h}${mi}${s}`;
 }
 
 function downloadTextFile(filename, text, mimeType = 'text/plain;charset=utf-8') {
@@ -1967,7 +1970,7 @@ function renderIceState() {
   }
   if (!HAS_WEBRTC) {
     setIceState(relayAvailable
-      ? 'WebRTC is off in this browser: connections go through Ephera’s relay'
+      ? 'WebRTC is off in this browser: connections go through Atonashi’s relay'
       : 'WebRTC is off in this browser, and no relay is available');
     return;
   }
@@ -1975,14 +1978,14 @@ function renderIceState() {
   const relay = hasTurnIceServer(servers);
   if ((iceRelayOnly || hideAddress) && !relay) {
     setIceState(relayAvailable
-      ? 'No TURN server: connections go through Ephera’s relay'
+      ? 'No TURN server: connections go through Atonashi’s relay'
       : 'Relay-only policy requires a configured TURN server');
     return;
   }
   const source = iceServersOverride ? 'custom'
     : (ICE_SERVERS ? 'from the invite link' : (runtimeIceServers ? 'server default' : 'built-in default'));
   let through = relay ? 'TURN relay available' : 'STUN only, no TURN relay';
-  if (!relay && relayAvailable) through = 'Ephera’s relay when there is no direct route';
+  if (!relay && relayAvailable) through = 'Atonashi’s relay when there is no direct route';
   const parts = [`ICE servers: ${Array.isArray(servers) ? servers.length : 0}`, source, through];
   if (iceRelayOnly) parts.push('relay only');
   if (hideAddress) parts.push('address hidden');
@@ -2067,12 +2070,12 @@ function connectionIceServers() {
 }
 
 // Stage 43: a device that hides its address, or takes only relays, and has no TURN server
-// connects through Ephera's relay from the start; so does one without WebRTC (Stage 46).
-function startsOnEpheraRelay() {
+// connects through Atonashi's relay from the start; so does one without WebRTC (Stage 46).
+function startsOnAtonashiRelay() {
   return relayAvailable && (!HAS_WEBRTC || ((iceRelayOnly || hideAddress) && !relaysOnly(getIceServers())));
 }
 
-// Why a device starts on Ephera's relay, for the activity list.
+// Why a device starts on Atonashi's relay, for the activity list.
 function relayReason() {
   if (!HAS_WEBRTC) return 'WebRTC is off in this browser';
   return hideAddress ? 'your address is hidden' : 'relays only';
@@ -2085,7 +2088,7 @@ function hidingNeedsRelay() {
     showNotice({
       tone: 'warn',
       title: 'No relay to connect through',
-      text: 'This browser has WebRTC turned off, so Ephera connects it through its relay, and none is available right now. Try again later, or use a browser with WebRTC on.',
+      text: 'This browser has WebRTC turned off, so Atonashi connects it through its relay, and none is available right now. Try again later, or use a browser with WebRTC on.',
     });
     return true;
   }
@@ -2093,7 +2096,7 @@ function hidingNeedsRelay() {
   showNotice({
     tone: 'warn',
     title: 'No relay to hide your address behind',
-    text: 'Hiding your address sends everything through Ephera’s relay, and none is available right now. Try again later, or turn off Hide my address.',
+    text: 'Hiding your address sends everything through Atonashi’s relay, and none is available right now. Try again later, or turn off Hide my address.',
   });
   return true;
 }
@@ -2187,7 +2190,7 @@ function buildInvitePackageText() {
 
   const passphrase = getLocalPassphrase();
   const lines = [
-    'Ephera Invite Package',
+    'Atonashi Invite Package',
     `Room ID: ${roomId}`,
     `Room Auth Key: ${roomJoinKey}`,
     `Join Link: ${joinLink}`,
@@ -2222,7 +2225,7 @@ function applyInvitePackage(rawText, { join = false } = {}) {
   if (!parsed.ok) {
     // The parser's reason goes to the status line and the activity log; the
     // hint next to the box says what to do about it.
-    let hint = 'That does not look like an Ephera invite. Paste the whole invite or link.';
+    let hint = 'That does not look like an Atonashi invite. Paste the whole invite or link.';
     if (parsed.source === 'empty') hint = 'Paste the invite or link first.';
     else if (parsed.roomId && !parsed.roomJoinKey) hint = 'That invite is missing its join key. Paste the whole invite or link, exactly as it was sent.';
     setInvitePackageState(hint, false);
@@ -2421,7 +2424,7 @@ function paintInviteQr(text) {
     lastInviteQrPayload = text;
     if (clearInviteQrBtn) clearInviteQrBtn.disabled = false;
     if (showInviteQrBtn) showInviteQrBtn.hidden = true;
-    setQrPairingState('Point the other device’s camera or Google Lens at this code. It opens Ephera and joins the room.', true);
+    setQrPairingState('Point the other device’s camera or Google Lens at this code. It opens Atonashi and joins the room.', true);
     updateQrE2EState();
     return true;
   } catch {
@@ -2560,7 +2563,7 @@ async function decodeQrFromSource(source, options) {
 }
 
 // What is said when two pages cannot work together; the activity log has the versions.
-const VERSIONS_DIFFER = 'The two devices run different versions of Ephera: reload the page on both';
+const VERSIONS_DIFFER = 'The two devices run different versions of Atonashi: reload the page on both';
 const QR_READER_UNAVAILABLE_TEXT = 'Could not load the QR code reader. Check the connection and try again, or paste the invite instead.';
 
 // Called when someone is about to scan: the reader is fetched while they pick a picture or
@@ -2602,7 +2605,7 @@ function applyScannedQrRaw(rawValue, source, engine = '') {
   if (invitePackageInput) invitePackageInput.value = raw;
   const ok = applyInvitePackage(raw, { join: true });
   if (!ok) {
-    setQrPairingState('That QR code is not an Ephera invite.', false);
+    setQrPairingState('That QR code is not an Atonashi invite.', false);
     updateQrE2EState({ source, status: 'invalid', engine: engine || '' });
     return false;
   }
@@ -2704,7 +2707,7 @@ async function showCheckQr() {
 function applyCheckScan(raw) {
   const text = typeof raw === 'string' ? raw.trim() : '';
   if (!text.toLowerCase().startsWith(CHECK_QR_PREFIX)) {
-    setCheckState('That is not an Ephera security code. Scan the one the other device shows under Show as QR code.', false);
+    setCheckState('That is not an Atonashi security code. Scan the one the other device shows under Show as QR code.', false);
     return false;
   }
   const theirs = text.slice(CHECK_QR_PREFIX.length).split(',');
@@ -2968,7 +2971,7 @@ async function collectDiagnosticsSnapshot(shown) {
       cryptoMode: getLocalCryptoMode(),
       iceServersCount: Array.isArray(servers) ? servers.length : 0,
       turnRelayConfigured: hasTurnIceServer(servers),
-      epheraRelay: !!relayAvailable,
+      atonashiRelay: !!relayAvailable,
       iceRelayOnly: !!iceRelayOnly,
       addressHidden: !!hideAddress,
       transfersPaused: !!transfersPaused,
@@ -3002,7 +3005,7 @@ async function linkSnapshot(l, device) {
   };
 
   if (!pc) {
-    snap.note = t && t.relay ? 'through Ephera’s relay' : 'no RTCPeerConnection';
+    snap.note = t && t.relay ? 'through Atonashi’s relay' : 'no RTCPeerConnection';
     if (ch) {
       snap.channel = {
         readyState: ch.readyState,
@@ -3074,7 +3077,6 @@ async function linkSnapshot(l, device) {
   try {
     for (const v of byId.values()) {
       if (!v || v.type !== 'data-channel') continue;
-      if (v.label && v.label !== 'ephera') continue;
       snap.dataChannel = {
         state: v.state || null,
         messagesSent: typeof v.messagesSent === 'number' ? Math.floor(v.messagesSent) : null,
@@ -3200,8 +3202,8 @@ function getPreflightState() {
 
   if (!hasWebRTC && relayAvailable) {
     // Stage 46: Tor Browser, and any browser with WebRTC turned off.
-    summary = 'Ready through Ephera’s relay (WebRTC is off here)';
-    fix = 'This browser has WebRTC turned off, as Tor Browser does: every connection goes through Ephera’s relay, sealed end to end, and your address is never sent to the other device.';
+    summary = 'Ready through Atonashi’s relay (WebRTC is off here)';
+    fix = 'This browser has WebRTC turned off, as Tor Browser does: every connection goes through Atonashi’s relay, sealed end to end, and your address is never sent to the other device.';
   } else if (!hasWebRTC) {
     summary = 'Blocked: WebRTC unavailable';
     fix = 'This browser has WebRTC turned off, and no relay is available to connect through. Try again later, or use a browser with WebRTC on.';
@@ -3532,7 +3534,7 @@ let dashboardRequested = defaultDashboardView;
 //
 // The landing page's HTML is part of index.html, but what makes it work is a script of its
 // own (landing-react/). A visit that starts on the dashboard, a join link above all, never
-// fetches that unless "About Ephera" is pressed. On a visit that starts on the landing page,
+// fetches that unless "About Atonashi" is pressed. On a visit that starts on the landing page,
 // preloader-boot.js has already asked the browser for the file, so the request made here
 // picks that up: there is no second fetch. Once the script has taken the HTML over, it marks
 // the root data-ready.
@@ -3639,7 +3641,7 @@ function renderShellView({ inRoom = false, channelLive = false, signalingOpen = 
   if (landingShellEl) landingShellEl.hidden = !landingVisible;
   if (dashboardShellEl) dashboardShellEl.hidden = !dashboardVisible;
   // From here on, the two lines above decide what is seen (preloader-boot.js).
-  document.documentElement.classList.remove('ephera-opens-dashboard');
+  document.documentElement.classList.remove('atonashi-opens-dashboard');
 
   for (let i = 0; i < returnLandingEls.length; i++) {
     returnLandingEls[i].hidden = !canReturnToLanding;
@@ -3796,7 +3798,7 @@ function describeRoomFailure(message, { creating = false, code = false } = {}) {
   }
   if (raw === 'Signaling error' || raw === 'Signaling closed') {
     return {
-      title: 'Could not reach the Ephera server',
+      title: 'Could not reach the Atonashi server',
       text: 'Check your internet connection and try again. Nothing was sent.',
     };
   }
@@ -3822,7 +3824,7 @@ const ROUTE_RECHECK_MS = 15000;
 // them cannot sit in between without the codes differing. Forty bits: on a direct connection
 // a middleman has to give the joining device a certificate before it learns that device's,
 // so it can only search one side, for one particular code in about a trillion; through
-// Ephera's relay (Stage 43) a commitment leaves it no side to search (client/relay.js).
+// Atonashi's relay (Stage 43) a commitment leaves it no side to search (client/relay.js).
 const SECURITY_CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 // `code` is what people compare by eye. `digest` is all 256 bits, for the QR code that a
@@ -3870,7 +3872,7 @@ function getGuide(g, security) {
   if (!inRoom) {
     if (serverUnreachable()) {
       return {
-        title: navigator.onLine === false ? 'No internet. You can still connect.' : 'Ephera’s server cannot be reached. You can still connect.',
+        title: navigator.onLine === false ? 'No internet. You can still connect.' : 'Atonashi’s server cannot be reached. You can still connect.',
         detail: 'Put both devices on the same Wi\u2011Fi, or one on the other’s hotspot, and use Connect without internet below.',
       };
     }
@@ -3916,7 +3918,7 @@ function getGuide(g, security) {
   if (!link.capabilitiesCompatible) {
     return {
       title: 'These two devices cannot talk to each other yet',
-      detail: 'They run different versions of Ephera. Reload the page on both.',
+      detail: 'They run different versions of Atonashi. Reload the page on both.',
     };
   }
 
@@ -4522,7 +4524,7 @@ async function existsInDirectory(dirHandle, name) {
 
 async function getUniqueReceiveFileHandle(dirHandle, proposedName, transferHexId) {
   const short = String(transferHexId || '').slice(0, 8) || 'transfer';
-  const wanted = sanitizeFileName(proposedName) || `ephera-${transferHexId}.bin`;
+  const wanted = sanitizeFileName(proposedName) || `atonashi-${transferHexId}.bin`;
 
   // The suffix is fitted into the name, not appended to it: a name already at the length
   // limit would otherwise lose the suffix again and collide with the file it must not touch.
@@ -4543,7 +4545,7 @@ async function getUniqueReceiveFileHandle(dirHandle, proposedName, transferHexId
 
 async function resolveReceiveWriteTarget(rootDirHandle, transferHexId, { relativePath = '', fallbackName = '' } = {}) {
   const safeRelativePath = sanitizeRelativeTransferPath(relativePath);
-  const fallbackSafeName = sanitizeFileName(fallbackName) || `ephera-${transferHexId}.bin`;
+  const fallbackSafeName = sanitizeFileName(fallbackName) || `atonashi-${transferHexId}.bin`;
 
   let dirHandle = rootDirHandle;
   let parentPath = '';
@@ -4645,7 +4647,7 @@ if (wayThereBtn) {
   window.addEventListener('scroll', () => { if (wayThereTo) renderWayThere(); }, { passive: true });
 }
 
-// `ours`: the title is Ephera's own words, such as "A photo to see once", to be shown in the
+// `ours`: the title is Atonashi's own words, such as "A photo to see once", to be shown in the
 // page's language. Any other title is a file's name and stays as it is.
 function addTransferRow({ direction, title, hidden = false, device = null, ours = false }) {
   const row = document.createElement('div');
@@ -4928,7 +4930,7 @@ function triggerBrowserDownload(url, fileName) {
   try {
     link = document.createElement('a');
     link.href = url;
-    link.download = fileName || 'ephera-download.bin';
+    link.download = fileName || 'atonashi-download.bin';
     link.rel = 'noopener';
     link.hidden = true;
     document.body.appendChild(link);
@@ -5681,7 +5683,7 @@ function withPlainNames(entries) {
 
 const arrivalAlerts = new ArrivalAlerts();
 const POPUP_ANSWERS = Object.freeze({
-  granted: 'Pop-ups on while Ephera is in the background',
+  granted: 'Pop-ups on while Atonashi is in the background',
   denied: 'Pop-ups are blocked for this site in the browser’s settings',
   default: 'Pop-ups stay off: the browser’s question was closed',
   unsupported: 'This browser shows no pop-ups from a page',
@@ -5950,7 +5952,7 @@ function shortFingerprint(hex) {
 /* ---------- Check a file's fingerprint (Stage 40) ----------
  *
  * Any file, with or without a room, read here and sent nowhere. It shows what a transfer
- * shows, so a file that came another way can be held against one that came through Ephera,
+ * shows, so a file that came another way can be held against one that came through Atonashi,
  * or against the SHA-256 a download publishes. Pasted, the first 16 characters will do.
  */
 const fingerprintFileInput = document.getElementById('fingerprint-file');
@@ -6099,7 +6101,7 @@ function createPeerLink() {
   let linkEpoch = 0;
   let connectDeadlineTimer = null;
   // Stage 43: when the device that made the room stops waiting for a direct route
-  // (requestRelay), and whether Ephera's relay has carried all it may today.
+  // (requestRelay), and whether Atonashi's relay has carried all it may today.
   let relayFallbackTimer = null;
   let relayLimitReached = false;
 
@@ -6120,13 +6122,16 @@ function createPeerLink() {
   const strayAborts = [];
   let offerReaskTimer = null;
   let legacyRefusalNoticeShown = false;
-  // Stage 41: the other device holds its transfers (it said so over the connection), and
-  // the transfers here that show a pause, theirs or this device's, on their rows.
+  // Stage 41: the other device holds its transfers (it said so over the connection), and what
+  // comes in here that shows a pause, theirs or this device's, on its row.
   let peerPaused = false;
   const holdWatchers = new Set();
-  // When the last pause on this connection ended. A receipt it held back is waited for in
-  // full again from then.
+  // When the last pause on this connection ended, and when the other device last confirmed more
+  // of anything. A receipt that waits behind either is waited for in full again from then.
   let holdEndedAt = 0;
+  let confirmedAt = 0;
+  // Stage 51: how much of what this connection carries may be on its way at once.
+  let flow = null;
 
   // Stage 26: transfers cut off by a dropped connection (client/resume.js). All of it
   // lives in this tab's memory and is let go of after RESUME_HOLD_MS or by cleanup().
@@ -6165,7 +6170,8 @@ function createPeerLink() {
   let handshakeRetryTimer = null;
   let handshakeRetryStep = 0;
   let handshakeTypingTimer = null;
-  let handshakeInboundAt = 0;
+  let handshakeInboundAt = -Infinity;
+  let handshakeInboundTimer = null;
 
   /* ---------- Transport ---------- */
 
@@ -6182,6 +6188,9 @@ function createPeerLink() {
   // id on the signaling server, and whether it is in the room right now.
   let peerId = null;
   let peerPresent = false;
+  // The session marker its device entered the room with. It outlives a break, unlike
+  // peerSessionToken: a device that comes back is known by it before it has said a word.
+  let peerMarker = '';
   // What the other device calls itself, and the join code its guest came with (host side).
   let deviceName = '';
   let joinCode = null;
@@ -6303,14 +6312,14 @@ function createPeerLink() {
     }
     if (text) {
       if (!peerSupportsText()) {
-        return { enabled: false, reason: 'The other device runs an older Ephera: reload it there to send messages', localMode, modeOk, passOk, fileCount };
+        return { enabled: false, reason: 'The other device runs an older Atonashi: reload it there to send messages', localMode, modeOk, passOk, fileCount };
       }
       if (view && !peerSupportsFeature(peerCapabilities, FEATURE_VIEW)) {
-        return { enabled: false, reason: 'The other device runs an older Ephera: reload it there to send things to see once', localMode, modeOk, passOk, fileCount };
+        return { enabled: false, reason: 'The other device runs an older Atonashi: reload it there to send things to see once', localMode, modeOk, passOk, fileCount };
       }
       // Stage 45: a video, a recording or a text to see once.
       if (media && !peerSupportsFeature(peerCapabilities, FEATURE_VIEW_MEDIA)) {
-        return { enabled: false, reason: 'The other device runs an older Ephera: reload it there to show videos, recordings or texts once', localMode, modeOk, passOk, fileCount };
+        return { enabled: false, reason: 'The other device runs an older Atonashi: reload it there to show videos, recordings or texts once', localMode, modeOk, passOk, fileCount };
       }
       if (photos && detailsPending()) {
         return { enabled: false, idle: true, reason: 'Checking the files for hidden details', localMode, modeOk, passOk, fileCount };
@@ -6342,10 +6351,10 @@ function createPeerLink() {
     const probed = transport;
     const token = routeProbeToken;
     const pc = probed && probed.pc ? probed.pc : null;
-    // Through Ephera's relay there is no candidate pair to read (Stage 43).
-    const epheraRelay = !!(probed && probed.relay);
+    // Through Atonashi's relay there is no candidate pair to read (Stage 43).
+    const atonashiRelay = !!(probed && probed.relay);
     let route = 'relay';
-    if (!epheraRelay) {
+    if (!atonashiRelay) {
       if (!pc || typeof pc.getStats !== 'function') return;
       try {
         const report = await pc.getStats();
@@ -6368,7 +6377,7 @@ function createPeerLink() {
     if (route === connectionRoute) return;
     connectionRoute = route;
     if (E2E_STATE) E2E_STATE.route = route;
-    if (route === 'relay') addActivity('conn', epheraRelay ? 'Route: through Ephera’s relay' : 'Route: through a relay');
+    if (route === 'relay') addActivity('conn', atonashiRelay ? 'Route: through Atonashi’s relay' : 'Route: through a relay');
     else if (route) addActivity('conn', 'Route: direct');
     renderPeerState();
   }
@@ -6492,7 +6501,7 @@ function createPeerLink() {
   }
 
   // What this connection's keys are made from: the passphrase, the quantum-safe secret,
-  // or both. Null when nothing of Ephera's own encrypts: an older device and no passphrase.
+  // or both. Null when nothing of Atonashi's own encrypts: an older device and no passphrase.
   function linkKeying() {
     const passphrase = getLocalPassphrase();
     return passphrase || pqActive() ? { passphrase } : null;
@@ -6906,6 +6915,21 @@ function createPeerLink() {
     return peerSupportsFeature(peerCapabilities, FEATURE_FLOW_CONTROL);
   }
 
+  function peerConfirmsAll() {
+    return peerSupportsFlowControl() && peerSupportsFeature(peerCapabilities, FEATURE_CONFIRMS);
+  }
+
+  // How much of a transfer may be on its way. What the connection carries counts where every
+  // chunk is confirmed; `ahead`: what does not wait for the files (a message, an offer).
+  function outboundWindow(ahead) {
+    return {
+      ahead,
+      // Only apply a window if the peer will actually acknowledge chunks.
+      flowWindowChunks: peerSupportsFlowControl() ? FLOW_WINDOW_CHUNKS : 0,
+      flow: peerConfirmsAll() && !transport.relay ? flow : null,
+    };
+  }
+
   function peerSupportsText() {
     return peerSupportsFeature(peerCapabilities, FEATURE_TEXT);
   }
@@ -6918,14 +6942,38 @@ function createPeerLink() {
     transport.send(frame).catch(() => {});
   }
 
-  function clearOutboundTransfers() {
-    for (const v of outboundTransfers.values()) {
-      if (v && v.receiptTimer) {
-        try { clearTimeout(v.receiptTimer); } catch {}
-        v.receiptTimer = null;
-      }
+  // All of it was handed over, and the other device never said that it has it.
+  function showUnconfirmed(entry, key) {
+    if (entry.row) {
+      entry.row.setStatus('Sent · the other device did not confirm');
+      entry.row.setSpeed('');
     }
-    outboundTransfers.clear();
+    if (entry.ledgerTransfer) {
+      updateTransferLedgerTransfer(entry.ledgerTransfer, {
+        state: 'receipt-timeout',
+        detail: `Receipt timeout for ${entry.ledgerTransfer.title || key.slice(0, 8)}`,
+      });
+    }
+    addActivity('warn', `Receipt timeout for ${key.slice(0, 8)}`);
+  }
+
+  // Nothing more is expected of a transfer: what it had on its way leaves room for the others.
+  function dropOutbound(key) {
+    const entry = outboundTransfers.get(key);
+    if (!entry) return;
+    entry.share.close();
+    outboundTransfers.delete(key);
+  }
+
+  function clearOutboundTransfers() {
+    for (const [key, entry] of outboundTransfers) {
+      if (entry.receiptTimer) {
+        clearTimeout(entry.receiptTimer);
+        entry.receiptTimer = null;
+        showUnconfirmed(entry, key);
+      }
+      dropOutbound(key);
+    }
   }
 
   function sendPeerAbort(transferId) {
@@ -7114,10 +7162,20 @@ function createPeerLink() {
     const keying = linkKeying();
     if (!keying) return;
 
-    // Bound the key-derivation work a peer can make this side do.
-    const arrivedAt = Date.now();
-    if (handshakeInboundAt && (arrivedAt - handshakeInboundAt) < HANDSHAKE_INBOUND_MIN_MS) return;
-    handshakeInboundAt = arrivedAt;
+    // Bound the key-derivation work a peer can make this side do. A proof that comes too soon after
+    // the last one waits for its turn, unless another has come by then: it may be the one that opens.
+    clearTimeout(handshakeInboundTimer);
+    const early = handshakeInboundAt + HANDSHAKE_INBOUND_MIN_MS - performance.now();
+    if (early > 0) {
+      const epoch = linkEpoch;
+      handshakeInboundTimer = setTimeout(() => {
+        controlFrameTail = controlFrameTail
+          .then(() => (epoch === linkEpoch ? handleInboundHandshakeMetaFrame(frame, transferId) : null))
+          .catch(() => {});
+      }, early);
+      return;
+    }
+    handshakeInboundAt = performance.now();
 
     // Only a proof made for this connection, by the other end of it, opens with this key.
     // This device's own proof sent back to it does not, and neither does an old one.
@@ -7231,35 +7289,13 @@ function createPeerLink() {
     if (type === MSG_ACK) {
       if (frame.byteLength !== ACK_FRAME_BYTES) return;
       const flowEntry = outboundTransfers.get(hexId(frame.subarray(1, 9)));
-      if (flowEntry && flowEntry.sender) {
-        flowEntry.sender.handleAck(decodeAckedChunks(frame));
-        // What the receiver has confirmed is what the overall line counts.
-        if (flowEntry.ledgerTransfer && flowEntry.resumeInfo) {
-          updateTransferLedgerTransfer(flowEntry.ledgerTransfer, {
-            confirmedBytes: flowEntry.resumeInfo.resumeFrom + (Number(flowEntry.sender.ackedBytes) || 0),
-          });
-        }
-      } else if (flowEntry && flowEntry.ackTail && flowEntry.ledgerTransfer && flowEntry.resumeInfo) {
-        // Everything has been handed over and the receipt is still to come. An ACK now
-        // opens no window; it says how much more of the file the receiver has. Counted
-        // for the overall line only, and never beyond what was sent.
-        const tail = flowEntry.ackTail;
-        const acked = decodeAckedChunks(frame);
-        let moved = 0;
-        while (Number.isInteger(acked) && tail.ackedChunks < acked && tail.sizes.length > 0) {
-          moved += Number(tail.sizes.shift()) || 0;
-          tail.ackedChunks += 1;
-        }
-        if (moved > 0) {
-          tail.ackedBytes += moved;
-          updateTransferLedgerTransfer(flowEntry.ledgerTransfer, {
-            confirmedBytes: flowEntry.resumeInfo.resumeFrom + tail.ackedBytes,
-          });
-        }
-      }
+      if (flowEntry) takeAck(flowEntry, decodeAckedChunks(frame));
+      if (!flowEntry?.share.bytes) transport.answer();
       return;
     }
 
+    // The last word of a transfer, or one by itself. A chunk is answered by its confirmation.
+    if (type === MSG_END || type === MSG_ABORT || type === MSG_META) transport.answer();
     if (type !== MSG_ABORT && type !== MSG_META) return;
 
     // A frame still waiting in this queue when its connection is torn down must not be
@@ -7268,6 +7304,19 @@ function createPeerLink() {
     controlFrameTail = controlFrameTail
       .then(() => (epoch === linkEpoch ? handleOutboundControlFrame(frame, type) : null))
       .catch(() => {});
+  }
+
+  // How much of a transfer the receiver has: what the overall line counts, where a transfer
+  // cut off goes on from, and from a device that confirms all of it, what the row shows.
+  function takeAck(entry, ackedChunks) {
+    const before = entry.share.confirmedBytes;
+    entry.share.confirm(ackedChunks);
+    if (entry.share.confirmedBytes === before) return;
+    confirmedAt = performance.now();
+    if (entry.ledgerTransfer && entry.resumeInfo) {
+      updateTransferLedgerTransfer(entry.ledgerTransfer, { confirmedBytes: entry.resumeInfo.resumeFrom + entry.share.confirmedBytes });
+    }
+    if (entry.onConfirmed) entry.onConfirmed(entry);
   }
 
   async function handleOutboundControlFrame(frame, type) {
@@ -7312,7 +7361,7 @@ function createPeerLink() {
       }
       addActivity('warn', `Outbound ${key.slice(0, 8)} aborted by peer`);
 
-      outboundTransfers.delete(key);
+      dropOutbound(key);
       renderStateStrip();
       return;
     }
@@ -7402,7 +7451,7 @@ function createPeerLink() {
       }
       addActivity('warn', `Receipt size mismatch for ${key.slice(0, 8)}: sent ${sentTotal}, confirmed ${confirmedBytes}`);
       if (IS_E2E && E2E_STATE) E2E_STATE.receiptMismatchCount = (E2E_STATE.receiptMismatchCount || 0) + 1;
-      outboundTransfers.delete(key);
+      dropOutbound(key);
       renderStateStrip();
       return;
     }
@@ -7458,7 +7507,7 @@ function createPeerLink() {
       addActivity('receipt', `Receipt abort for ${key.slice(0, 8)}`);
     }
 
-    outboundTransfers.delete(key);
+    dropOutbound(key);
     renderStateStrip();
   }
 
@@ -7467,12 +7516,13 @@ function createPeerLink() {
   function createTransport({ withoutServer = false } = {}) {
     linkEpoch += 1;
     peerPaused = false;
+    flow = new Flow();
     resetLinkBinding();
     localLinkNonce = createLinkNonce();
     if (E2E_STATE) E2E_STATE.transportsMade = (E2E_STATE.transportsMade || 0) + 1;
     transport = withoutServer
-      ? new EpheraTransport(null, [])
-      : new EpheraTransport({
+      ? new AtonashiTransport(null, [])
+      : new AtonashiTransport({
         sendCandidate: (candidate) => {
           if (!E2E_NO_DIRECT) sendSignal({ candidate }, peerId);
         },
@@ -7492,7 +7542,7 @@ function createPeerLink() {
     transport.onOpen = () => {
       transportOpen = true;
       if (transport.relay) relayLimitReached = false;
-      if (E2E_STATE) E2E_STATE.epheraRelay = transport.relay;
+      if (E2E_STATE) E2E_STATE.atonashiRelay = transport.relay;
       if (E2E_STATE && transport.pc) {
         const config = transport.pc.getConfiguration();
         E2E_STATE.connectionConfig = {
@@ -7510,7 +7560,7 @@ function createPeerLink() {
         addActivity('transfer', 'Connection back; interrupted transfers continue once both devices are verified');
       }
       if (recovered) scheduleOfferReaskCheck();
-      setStatus(transport.relay ? 'Connected through Ephera’s relay' : 'Connected');
+      setStatus(transport.relay ? 'Connected through Atonashi’s relay' : 'Connected');
       sendLocalCapabilities('transport open', peerId);
       // Announce our crypto mode right away (ready or not) so each side can
       // tell the person whether a passphrase is still missing.
@@ -7566,7 +7616,7 @@ function createPeerLink() {
       addActivity('warn', 'No connection before the deadline; giving up on this attempt');
       handleTransportEnded();
     }, E2E_CONNECT_DEADLINE_MS || CONNECT_DEADLINE_MS);
-    // Stage 43: the device that made the room moves to Ephera's relay when no direct route
+    // Stage 43: the device that made the room moves to Atonashi's relay when no direct route
     // has opened by then.
     if (isInitiator && !offline && relayAvailable && transport && !transport.relay) {
       relayFallbackTimer = setTimeout(() => {
@@ -7577,7 +7627,7 @@ function createPeerLink() {
   }
 
   // Stage 43: the device that made the room stops trying to reach the other one directly and
-  // asks the rooms for Ephera's relay. Its own attempt ends first, so the two devices can
+  // asks the rooms for Atonashi's relay. Its own attempt ends first, so the two devices can
   // never be left on different routes; the other device follows the ticket it is given.
   function requestRelay(reason) {
     if (relayFallbackTimer) {
@@ -7587,8 +7637,8 @@ function createPeerLink() {
     if (!isInitiator || offline || !relayAvailable || !transport || transportOpen || transport.relay) return;
     if (!requestRelaySession(peerId)) return;
     transport.awaitRelay();
-    addActivity('conn', `Connecting through Ephera’s relay: ${reason}`);
-    setStatus('Connecting through Ephera’s relay…');
+    addActivity('conn', `Connecting through Atonashi’s relay: ${reason}`);
+    setStatus('Connecting through Atonashi’s relay…');
     if (E2E_STATE) E2E_STATE.relayRequests = (E2E_STATE.relayRequests || 0) + 1;
   }
 
@@ -7598,11 +7648,11 @@ function createPeerLink() {
     if (isInitiator || offline || !relayAvailable || !transport || transportOpen || transport.relay) return;
     transport.awaitRelay();
     sendSignal({ relay: true }, peerId);
-    addActivity('conn', `Connecting through Ephera’s relay: ${reason}`);
-    setStatus('Connecting through Ephera’s relay…');
+    addActivity('conn', `Connecting through Atonashi’s relay: ${reason}`);
+    setStatus('Connecting through Atonashi’s relay…');
   }
 
-  // A ticket for Ephera's relay. The device that made the room takes the one it asked for, if
+  // A ticket for Atonashi's relay. The device that made the room takes the one it asked for, if
   // it is still waiting for it. The other device takes its ticket whatever it was doing: the
   // first device has already let go of everything else.
   function useRelayTicket(ticket) {
@@ -7629,7 +7679,7 @@ function createPeerLink() {
   // rather than leaving the other one to wait for its deadline.
   function relayUnavailable(reason) {
     if (reason === 'limit') relayLimitReached = true;
-    addActivity('warn', reason === 'limit' ? 'Ephera’s relay has carried all it can today' : 'Ephera’s relay is not available right now');
+    addActivity('warn', reason === 'limit' ? 'Atonashi’s relay has carried all it can today' : 'Atonashi’s relay is not available right now');
     if (!transport || transportOpen || transport.channel || (isInitiator && !transport.relay)) return;
     handleTransportEnded();
   }
@@ -7700,6 +7750,7 @@ function createPeerLink() {
   function refreshHolds() {
     if (!holdText()) holdEndedAt = performance.now();
     for (const show of holdWatchers) show();
+    for (const { showHold } of outboundTransfers.values()) if (showHold) showHold();
   }
 
   // This device paused or continued: tell the other one, and show it here.
@@ -7814,12 +7865,12 @@ function createPeerLink() {
     screenLinkGone(api);
     callLinkGone(api);
     if (transport && transport.wentSilent) {
-      addActivity('conn', `Nothing heard from the other device for ${transport.quietMs / 1000} seconds`);
+      addActivity('conn', `Nothing heard from the other device for ${Math.round(transport.silentMs / 1000)} seconds`);
       if (E2E_STATE) E2E_STATE.silentDrops = (E2E_STATE.silentDrops || 0) + 1;
     }
     if (transport && transport.relay && transport.channel && transport.channel.closeCode === RELAY_CLOSE_LIMIT) {
       relayLimitReached = true;
-      addActivity('warn', 'Ephera’s relay has carried all it can today');
+      addActivity('warn', 'Atonashi’s relay has carried all it can today');
     }
     const failedText = relayLimitReached ? RELAY_LIMIT_TEXT : CONNECT_FAILED_TEXT;
     const wasOpen = transportOpen;
@@ -8020,7 +8071,7 @@ function createPeerLink() {
 
   async function startConnection() {
     createTransport();
-    if (startsOnEpheraRelay()) {
+    if (startsOnAtonashiRelay()) {
       requestRelay(relayReason());
       return;
     }
@@ -8045,7 +8096,7 @@ function createPeerLink() {
       handleAppSignal(payload.app);
     }
 
-    // Stage 43: the other device asks to move to Ephera's relay (askForRelay).
+    // Stage 43: the other device asks to move to Atonashi's relay (askForRelay).
     if (payload.relay === true) requestRelay('the other device asked for it');
 
     if (payload.sdp) {
@@ -8059,7 +8110,7 @@ function createPeerLink() {
           else resetPeerLink();
         }
         if (!transport) createTransport();
-        if (startsOnEpheraRelay()) {
+        if (startsOnAtonashiRelay()) {
           askForRelay(relayReason());
           return;
         }
@@ -8199,6 +8250,8 @@ function createPeerLink() {
     if (state !== lastIceState) {
       addActivity('conn', `ICE state: ${state}`);
       lastIceState = state;
+      // It may go another way now, unless the browser only stopped looking for one.
+      if (state !== 'completed') flow.forget();
     }
     // Stage 36: without the server nothing can carry an ICE restart, so a connection that
     // failed is over now rather than once it has gone quiet. Before it opened, too: Firefox
@@ -8209,7 +8262,7 @@ function createPeerLink() {
       if (state === 'failed') handleTransportEnded();
       return;
     }
-    // Stage 43: an attempt that failed before it opened goes on through Ephera's relay.
+    // Stage 43: an attempt that failed before it opened goes on through Atonashi's relay.
     if (!transportOpen) {
       if (state === 'failed') {
         if (isInitiator) requestRelay('no direct route');
@@ -8321,10 +8374,12 @@ function createPeerLink() {
       });
     }
     let sentBytes = 0;
+    let shownPct = totalBytes > 0 ? Math.floor((resumeFrom / totalBytes) * 100) : 0;
     let lastPct = null;
     const speedMeter = new RateMeter();
     let lastSpeedTs = 0;
     let cancelled = false;
+    let arrived = false;
 
     const row = resume && resume.row ? resume.row : addTransferRow({
       direction: 'out',
@@ -8336,6 +8391,32 @@ function createPeerLink() {
     if (text !== null && !once) row.setMessage(text);
     else if (!inline && !resume && canPreview(file.type, totalBytes)) row.setThumbnail(file);
     if (!inline) watchFingerprint(fileId, row);
+
+    // Reading a file runs ahead of a slow connection by megabytes. So the row, its speed and the
+    // list in Advanced count what the other device confirms, where it confirms all it has as it
+    // goes (Stage 51), and elsewhere what was read.
+    const confirms = peerConfirmsAll();
+    const showMoved = (moved) => {
+      row.setBytes(resumeFrom + moved);
+      if (ledgerTransfer) updateTransferLedgerTransfer(ledgerTransfer, { bytes: resumeFrom + moved });
+
+      const held = !inline && holdText();
+      const now = performance.now();
+      if (!held && now - lastSpeedTs >= 250) {
+        lastSpeedTs = now;
+        speedMeter.sample(now, moved);
+        const bps = speedMeter.rate();
+        if (bps > 0) row.setSpeed(`${formatBytes(bps)}/s`);
+      }
+
+      if (cancelled || totalBytes < 1) return;
+      shownPct = Math.min(100, Math.floor(((resumeFrom + moved) / totalBytes) * 100));
+      // A message goes in one piece, so its row has no bar, here or on the other device.
+      if (text === null) row.setProgress(shownPct);
+      if (shownPct === lastPct) return;
+      lastPct = shownPct;
+      row.setStatus(`${held || (resume ? 'Continuing' : 'Sending')} · ${shownPct}%`);
+    };
 
     const srcReader = (resumeFrom > 0 ? file.slice(resumeFrom) : file).stream().getReader();
     const stream = new ReadableStream({
@@ -8358,34 +8439,9 @@ function createPeerLink() {
 
         const u8 = value instanceof Uint8Array ? value : new Uint8Array(value);
         sentBytes += u8.byteLength;
-        row.setBytes(resumeFrom + sentBytes);
-        if (ledgerTransfer) {
-          updateTransferLedgerTransfer(ledgerTransfer, {
-            bytes: resumeFrom + sentBytes,
-            state: cancelled ? 'cancelling' : 'sending',
-          });
-        }
-
         if (markE2E && E2E_STATE) E2E_STATE.sentBytes = sentBytes;
         if (IS_E2E && E2E_STATE) E2E_STATE.sentTotalBytes += u8.byteLength;
-
-        const now = performance.now();
-        if (now - lastSpeedTs >= 250) {
-          lastSpeedTs = now;
-          speedMeter.sample(now, sentBytes);
-          const bps = speedMeter.rate();
-          if (bps > 0) row.setSpeed(`${formatBytes(bps)}/s`);
-        }
-
-        if (!cancelled && totalBytes > 0) {
-          const pct = Math.min(100, Math.floor(((resumeFrom + sentBytes) / totalBytes) * 100));
-          // A message goes in one piece, so its row has no bar, here or on the other device.
-          if (text === null) row.setProgress(pct);
-          if (pct !== lastPct) {
-            lastPct = pct;
-            row.setStatus(`${(!inline && holdText()) || (resume ? 'Continuing' : 'Sending')} · ${pct}%`);
-          }
-        }
+        if (!confirms) showMoved(sentBytes);
 
         controller.enqueue(u8);
       },
@@ -8404,7 +8460,7 @@ function createPeerLink() {
 
     // Holds this transfer's key so the receipt can be opened with it later.
     const keyHolder = { key: null };
-    const localSender = new EpheraSender(transport, {
+    const localSender = new AtonashiSender(transport, {
       weight,
       ...(keying ? {
         deriveKey: async (id) => {
@@ -8412,8 +8468,7 @@ function createPeerLink() {
           return keyHolder.key;
         },
       } : null),
-      // Only apply a window if the peer will actually acknowledge chunks.
-      flowWindowChunks: peerSupportsFlowControl() ? FLOW_WINDOW_CHUNKS : 0,
+      ...outboundWindow(inline),
       // Stage 41: a message or a photo to see once is too small to hold back. Stage 49: through
       // the relay, a file leaves a call or a screen its room.
       ...(inline ? null : { paused: !!holdText(), pace: { delay: (bytes) => Math.max(sendPace.delay(bytes), relayPace(transport)?.delay(bytes) ?? 0), get piece() { return relayPace(transport)?.piece; } } }),
@@ -8442,12 +8497,10 @@ function createPeerLink() {
     const showHold = () => {
       const by = holdText();
       localSender.setPaused(!!by);
-      if (cancelled) return;
-      const pct = totalBytes > 0 ? Math.min(100, Math.floor(((resumeFrom + sentBytes) / totalBytes) * 100)) : 0;
-      row.setStatus(`${by || (resume ? 'Continuing' : 'Sending')} · ${pct}%`);
+      if (cancelled || arrived) return;
+      row.setStatus(`${by || (resume ? 'Continuing' : 'Sending')} · ${shownPct}%`);
       if (by) row.setSpeed('');
     };
-    if (!inline) holdWatchers.add(showHold);
 
     row.setStatus(resume ? 'Continuing' : 'Sending');
     if (!inline && holdText()) showHold();
@@ -8464,6 +8517,22 @@ function createPeerLink() {
       try { localSender.cancel('Transfer cancelled by sender'); } catch {}
     });
 
+    const showWhole = (status) => {
+      arrived = true;
+      row.setBytes(totalBytes || sentBytes);
+      if (totalBytes > 0 && text === null) row.setProgress(100);
+      row.setSpeed('');
+      row.setStatus(status);
+      if (ledgerTransfer) updateTransferLedgerTransfer(ledgerTransfer, { bytes: totalBytes || sentBytes });
+    };
+    // Handed over is not arrived. A device that confirms all it has is waited for, and the row
+    // counts on until then.
+    const showHandedOver = () => {
+      const tracked = outboundTransfers.get(transferKey);
+      if (confirms && tracked && tracked.share.bytes > 0) return;
+      showWhole(tracked ? 'Sent · waiting for the other device to confirm' : 'Sent');
+    };
+
     // Start immediately so transferId is assigned synchronously.
     const startPromise = localSender.start(stream);
     const transferId = localSender.transferId;
@@ -8475,7 +8544,7 @@ function createPeerLink() {
         try { clearTimeout(tracked.receiptTimer); } catch {}
         tracked.receiptTimer = null;
       }
-      outboundTransfers.delete(transferKey);
+      dropOutbound(transferKey);
     };
     if (transferKey) {
       outboundTransfers.set(transferKey, {
@@ -8492,8 +8561,12 @@ function createPeerLink() {
         // A message is not continued after a drop; it is short enough to send again.
         resumeInfo: !inline ? { fileId, entry, totalBytes, weight, resumeFrom, peerToken } : null,
         seenOnce,
-        ackedBytesAtFinish: 0,
-        ackTail: null,
+        share: localSender.share,
+        onConfirmed: !confirms ? null : (entry) => {
+          showMoved(entry.share.confirmedBytes);
+          if (!entry.sender) showHandedOver();
+        },
+        showHold: inline ? null : showHold,
       });
       addActivity('transfer', `Outbound transfer id=${transferKey.slice(0, 8)} weight=${Math.max(1, Number(weight) || 1)}`);
     }
@@ -8506,16 +8579,11 @@ function createPeerLink() {
       // any other refusal instead of calling it sent.
       if (!cancelled && localSender.cancelReason) throw new Error(String(localSender.cancelReason));
 
-      row.setBytes(totalBytes || sentBytes);
-      if (totalBytes > 0 && text === null) row.setProgress(100);
-      row.setSpeed('');
-
       if (cancelled) {
-        row.setStatus('Cancelled');
+        showWhole('Cancelled');
         addActivity('warn', `Outbound cancelled: ${displayName}`);
         if (ledgerTransfer) {
           updateTransferLedgerTransfer(ledgerTransfer, {
-            bytes: totalBytes || sentBytes,
             state: 'cancelled',
             detail: `Cancelled ${displayName}`,
           });
@@ -8530,17 +8598,6 @@ function createPeerLink() {
         const entry = outboundTransfers.get(transferKey);
         if (entry) {
           // Release sender reference after successful send; keep row only until receipt or timeout.
-          entry.ackedBytesAtFinish = Number(localSender.ackedBytes) || 0;
-          // What the receiver had not acknowledged yet, so the overall line keeps moving
-          // until the receipt arrives (sizes only; see the ACK branch).
-          const tail = localSender.ackTail;
-          entry.ackTail = tail && Array.isArray(tail.sizes)
-            ? {
-              ackedChunks: Math.max(0, Math.floor(Number(tail.ackedChunks) || 0)),
-              sizes: tail.sizes.slice(),
-              ackedBytes: entry.ackedBytesAtFinish,
-            }
-            : null;
           entry.sender = null;
           awaitingReceipt = true;
 
@@ -8549,32 +8606,25 @@ function createPeerLink() {
             const cur = outboundTransfers.get(transferKey);
             if (!cur) return;
             if (!cur.delivered) {
-              // Stage 41: a pause on either device holds the receipt back too.
-              const wait = holdText() ? receiptTimeoutMs : holdEndedAt + receiptTimeoutMs - performance.now();
+              // Stage 41: a pause on either device holds the receipt back too. So does, on a slow
+              // connection, all that is still on its way ahead of it.
+              const wait = holdText() ? receiptTimeoutMs : Math.max(holdEndedAt, confirmedAt) + receiptTimeoutMs - performance.now();
               if (wait > 0) {
                 cur.receiptTimer = setTimeout(expire, wait);
                 return;
               }
-              try { if (cur.row) cur.row.setStatus('Sent · the other device did not confirm'); } catch {}
-              if (cur.ledgerTransfer) {
-                updateTransferLedgerTransfer(cur.ledgerTransfer, {
-                  state: 'receipt-timeout',
-                  detail: `Receipt timeout for ${cur.ledgerTransfer.title || transferKey.slice(0, 8)}`,
-                });
-              }
-              addActivity('warn', `Receipt timeout for ${transferKey.slice(0, 8)}`);
+              showUnconfirmed(cur, transferKey);
             }
-            outboundTransfers.delete(transferKey);
+            dropOutbound(transferKey);
             renderStateStrip();
           };
           entry.receiptTimer = setTimeout(expire, receiptTimeoutMs);
         }
       }
 
-      row.setStatus(awaitingReceipt ? 'Sent · waiting for the other device to confirm' : 'Sent');
+      showHandedOver();
       if (ledgerTransfer) {
         updateTransferLedgerTransfer(ledgerTransfer, {
-          bytes: totalBytes || sentBytes,
           state: awaitingReceipt ? 'awaiting-receipt' : 'sent',
           detail: awaitingReceipt
             ? `Awaiting receiver receipt for ${displayName}`
@@ -8605,7 +8655,7 @@ function createPeerLink() {
           weight,
           row,
           ledgerTransfer,
-          offset: resumeFrom + (Number(localSender.ackedBytes) || 0),
+          offset: resumeFrom + localSender.share.confirmedBytes,
           peerToken,
         });
         return false;
@@ -8659,7 +8709,6 @@ function createPeerLink() {
       return false;
     } finally {
       activeSenders.delete(localSender);
-      holdWatchers.delete(showHold);
       // A paused transfer keeps the Cancel button registerOutboundResumable() gave it.
       if (!paused) row.setCancel(null);
       liveTransferCount = Math.max(0, liveTransferCount - 1);
@@ -8734,7 +8783,7 @@ function createPeerLink() {
         try { clearTimeout(tracked.receiptTimer); } catch {}
         tracked.receiptTimer = null;
       }
-      outboundTransfers.delete(key);
+      dropOutbound(key);
       const info = tracked.resumeInfo;
       registerOutboundResumable({
         fileId: info.fileId,
@@ -8743,7 +8792,7 @@ function createPeerLink() {
         weight: info.weight,
         row: tracked.row,
         ledgerTransfer: tracked.ledgerTransfer,
-        offset: info.resumeFrom + (Number(tracked.ackedBytesAtFinish) || 0),
+        offset: info.resumeFrom + tracked.share.confirmedBytes,
         peerToken: info.peerToken,
       });
     }
@@ -9017,7 +9066,7 @@ function createPeerLink() {
       title: describeOfferTitle(offer.entries.length, view.files[0] && view.files[0].label),
       hidden: true,
       device: api,
-      // "3 files" is Ephera's; a single file's name is not.
+      // "3 files" is Atonashi's; a single file's name is not.
       ours: offer.entries.length !== 1,
     });
     offer.row = row;
@@ -9035,7 +9084,7 @@ function createPeerLink() {
     }
     const keying = linkKeying();
     const keyHolder = { key: null };
-    const sender = new EpheraSender(transport, {
+    const sender = new AtonashiSender(transport, {
       weight: 8,
       ...(keying ? {
         deriveKey: async (id) => {
@@ -9043,7 +9092,7 @@ function createPeerLink() {
           return keyHolder.key;
         },
       } : null),
-      flowWindowChunks: peerSupportsFlowControl() ? FLOW_WINDOW_CHUNKS : 0,
+      ...outboundWindow(true),
       meta: { name: 'offer', type: 'application/json', size: offer.body.byteLength, kind: 'offer', offer: offer.id },
     });
     activeSenders.add(sender);
@@ -9069,8 +9118,7 @@ function createPeerLink() {
       keyHolder,
       getSentBytes: null,
       resumeInfo: null,
-      ackedBytesAtFinish: 0,
-      ackTail: null,
+      share: sender.share,
     });
     try {
       await sending;
@@ -9079,7 +9127,7 @@ function createPeerLink() {
       if (tracked && tracked.offer === offer) tracked.sender = null;
     } catch {
       const tracked = outboundTransfers.get(key);
-      if (tracked && tracked.offer === offer) outboundTransfers.delete(key);
+      if (tracked && tracked.offer === offer) dropOutbound(key);
       if (outboundOffers.get(offer.id) !== offer || offer.transferKey !== key) return;
       // Cut off by the link: offered again once it is back.
       if (sender.linkLost && linkRecoveryActive) {
@@ -9097,7 +9145,7 @@ function createPeerLink() {
   // The other device answered (a receipt), or refused the offer (an ABORT).
   function handleOfferAnswer(entry, key, answer) {
     const offer = entry.offer;
-    outboundTransfers.delete(key);
+    dropOutbound(key);
     if (outboundOffers.get(offer.id) !== offer || offer.transferKey !== key) return;
     if (answer === 'accepted') {
       startAcceptedOffer(offer);
@@ -9141,7 +9189,7 @@ function createPeerLink() {
     }
     if (offer.transferKey) {
       const tracked = outboundTransfers.get(offer.transferKey);
-      if (tracked && tracked.offer === offer) outboundTransfers.delete(offer.transferKey);
+      if (tracked && tracked.offer === offer) dropOutbound(offer.transferKey);
     }
     const text = OFFER_SETTLED_TEXT[why] || OFFER_SETTLED_TEXT.failed;
     const { row } = offer;
@@ -9173,7 +9221,7 @@ function createPeerLink() {
     for (const offer of outboundOffers.values()) {
       if (offer.transferKey) {
         const tracked = outboundTransfers.get(offer.transferKey);
-        if (tracked && tracked.offer === offer) outboundTransfers.delete(offer.transferKey);
+        if (tracked && tracked.offer === offer) dropOutbound(offer.transferKey);
       }
       if (offer.body) offer.resend = true;
       offer.row.setStatus('Paused · connection lost');
@@ -9442,7 +9490,7 @@ function createPeerLink() {
 
   // Whether this device takes an incoming file: one it accepted as part of an offer (each
   // listed file once), or the rest of a file already let in. Without an offer, only when
-  // this device does not ask first and has chosen where files go, as with an older Ephera.
+  // this device does not ask first and has chosen where files go, as with an older Atonashi.
   function admitInboundFile({ offerId, name, path, size, fileId }) {
     const label = inboundFileName(name, path);
     const previous = fileId ? admittedFiles.get(fileId) : null;
@@ -9493,7 +9541,7 @@ function createPeerLink() {
       sessionManager = null;
     }
 
-    receiver = new EpheraReceiver(transport);
+    receiver = new AtonashiReceiver(transport);
     const receiverEpoch = linkEpoch;
     receiver.onProtocolError = (reason) => {
       // Decoding has stopped for good. Finish the frame that is being handled, then end
@@ -9668,6 +9716,7 @@ function createPeerLink() {
     resumeScheduled = false;
     peerLeftDeliberately = false;
     peerSessionToken = '';
+    peerMarker = '';
     if (E2E_STATE) E2E_STATE.outboundResumablesCount = 0;
   }
 
@@ -9677,6 +9726,8 @@ function createPeerLink() {
     }
 
     const id = hexId(session.transferId);
+    // At once: how long this takes tells the other device how long the road is (client/flow.js).
+    if (peerConfirmsAll() && !transport.relay) sendFlowAck(session.transferId, 0);
 
     // Shown once its metadata says what it is: an offer gets no row of its own (Stage 33).
     let row = addTransferRow({
@@ -9764,7 +9815,15 @@ function createPeerLink() {
     // Stage 22: tell the sender how far this side has actually consumed, but
     // only if it advertised support (an older peer would reject the frame type).
     const ackFlow = peerSupportsFlowControl();
+    const ackEvery = transport.relay ? FLOW_ACK_EVERY_CHUNKS : 1;
     let consumedChunks = 0;
+    let ackedChunks = 0;
+    let lastAckTs = 0;
+    const ackConsumed = (now) => {
+      ackedChunks = consumedChunks;
+      lastAckTs = now;
+      sendFlowAck(session.transferId, consumedChunks);
+    };
 
     let abortSignaled = false;
     const signalAbortOnce = () => {
@@ -9774,7 +9833,7 @@ function createPeerLink() {
       addActivity('warn', `Sent abort for inbound ${id.slice(0, 8)}`);
     };
 
-    const DEFAULT_NAME = `ephera-${id}.bin`;
+    const DEFAULT_NAME = `atonashi-${id}.bin`;
     let saveName = DEFAULT_NAME;
     let saveRelativePath = '';
     let outputName = saveName;
@@ -10252,8 +10311,8 @@ function createPeerLink() {
         }
 
         consumedChunks++;
-        if (ackFlow && (consumedChunks % FLOW_ACK_EVERY_CHUNKS) === 0) {
-          sendFlowAck(session.transferId, consumedChunks);
+        if (ackFlow && (consumedChunks - ackedChunks >= ackEvery || now - lastAckTs >= FLOW_ACK_EVERY_MS)) {
+          ackConsumed(now);
         }
 
         // Stage 41: the speed limit, and a pause on this device, slow down what this side
@@ -10272,6 +10331,7 @@ function createPeerLink() {
         // eslint-disable-next-line no-await-in-loop
         next = await reader.read();
       }
+      if (ackFlow && consumedChunks > ackedChunks) ackConsumed(0);
       // Nothing more comes in: what the row says from here on is how it ended.
       if (showHold) holdWatchers.delete(showHold);
 
@@ -10540,12 +10600,12 @@ function createPeerLink() {
         try {
           await sendReceiptOnce({ status: 'abort', reason: 'not_accepted' });
         } catch {}
-        // An older Ephera cannot offer its files first.
+        // An older Atonashi cannot offer its files first.
         if (askEachBatch && !fileOfferId && !peerSupportsOffers() && !legacyRefusalNoticeShown) {
           legacyRefusalNoticeShown = true;
           showNotice({
             tone: 'warn',
-            title: 'The other device runs an older Ephera',
+            title: 'The other device runs an older Atonashi',
             text: 'It cannot show you its files before sending them, so they were not taken. Ask them to reload the page, or untick “Ask me before each batch of files” to take their files without being asked.',
           });
         }
@@ -10657,11 +10717,13 @@ function createPeerLink() {
     destroy,
     get peerId() { return peerId; },
     get peerPresent() { return peerPresent; },
+    get peerMarker() { return peerMarker; },
     get deviceName() { return deviceName; },
     get securityCode() { return securityCode; },
     get securityDigest() { return securityDigest; },
-    bindPeer(id) {
+    bindPeer(id, marker) {
       peerId = id;
+      peerMarker = marker;
       peerPresent = true;
     },
     markPeerGone() { peerPresent = false; },
@@ -10804,14 +10866,14 @@ function linkOfPeer(peerId) {
 // for a device; else a new one. A room that takes one guest has one connection, whoever
 // comes.
 function linkForArrival(peerId, sid) {
-  let l = (sid && links.find((x) => x.peerSessionToken === sid))
+  let l = (sid && links.find((x) => x.peerMarker === sid))
     || links.find((x) => !x.peerPresent && !x.transportOpen && !x.linkRecoveryActive)
     || (multiDevice() ? null : link);
   if (!l) {
     l = createPeerLink();
     links.push(l);
   }
-  l.bindPeer(peerId);
+  l.bindPeer(peerId, sid);
   return l;
 }
 
@@ -11090,11 +11152,15 @@ function receiptWaitMs() {
   return Number.isFinite(t) && t > 0 ? t : RECEIPT_TIMEOUT_MS;
 }
 
-// Stage 22 flow control. The sender keeps at most FLOW_WINDOW_CHUNKS chunks
-// (~3 MiB) unacknowledged, which stays below the receiver's 4 MiB bounded
-// queue, so a slow receiver slows the sender down instead of overflowing.
+// Stage 22 flow control. The sender keeps at most FLOW_WINDOW_CHUNKS chunks (~3 MiB) of a
+// file unacknowledged, which stays below the receiver's 4 MiB bounded queue, so a slow receiver
+// slows the sender down instead of overflowing. What the receiver has consumed it confirms
+// chunk by chunk (Stage 51): the sender shows it, and keeps no more on its way than the
+// connection carries (client/flow.js). Through the relay every confirmation counts as a
+// message, so there it comes after so many chunks or after so long, whichever is first.
 const FLOW_WINDOW_CHUNKS = 48;
 const FLOW_ACK_EVERY_CHUNKS = 8;
+const FLOW_ACK_EVERY_MS = 250;
 const ACK_FRAME_BYTES = 13;
 
 // Control-only META frames (not associated with a TransferSession) MUST use
@@ -11110,7 +11176,7 @@ const HANDSHAKE_FORCE_MIN_MS = 400;
 // offering proof: the peer may still be typing theirs.
 const HANDSHAKE_RETRY_STEPS_MS = [1500, 2000, 3000, 4000, 5000];
 const HANDSHAKE_TYPING_SETTLE_MS = 600;
-// Each inbound handshake costs a PBKDF2 derivation; never do more than this.
+// Each inbound handshake costs a PBKDF2 derivation; never do more than one in this time.
 const HANDSHAKE_INBOUND_MIN_MS = 300;
 // After this long without proof, tell the person the passphrases differ.
 const CRYPTO_CHECK_SLOW_MS = 6000;
@@ -11233,6 +11299,16 @@ function scheduleSignalingReconnect() {
   }, delay);
 }
 
+// A network is there again: no reason to wait out the pause before the next attempt, and the
+// pauses begin again.
+function retrySignalingNow() {
+  signalingReconnectAttempts = 0;
+  if (!signalingReconnectTimer) return;
+  clearTimeout(signalingReconnectTimer);
+  signalingReconnectTimer = null;
+  scheduleSignalingReconnect();
+}
+
 /**
  * Messages that mean the same thing on the first signaling socket and on a
  * reconnected one. Returns true when the message was handled.
@@ -11263,13 +11339,14 @@ async function handleRoomMessage(msg) {
       }
     } else {
       setStatus('The other device is in touch with the server again');
+      l.transport.expectWord();
     }
     renderPeerState();
     updateSendButton();
     return true;
   }
 
-  // Stage 43: a ticket for Ephera's relay, or why there is none.
+  // Stage 43: a ticket for Atonashi's relay, or why there is none.
   if (msg.type === 'relay' || msg.type === 'relay-unavailable') {
     const l = linkOfPeer(msg.peer);
     if (!l) return true;
@@ -11837,10 +11914,10 @@ const E2E_CONNECT_DEADLINE_MS = (() => {
 })();
 
 const CONNECT_FAILED_TEXT = 'The two browsers could not find a direct route to each other. A strict firewall, a VPN or a mobile carrier is usually what blocks it. Try a different network on one of the devices, or turn the VPN off.';
-const RELAY_LIMIT_TEXT = 'The two browsers could not find a direct route to each other, and Ephera’s relay has carried all it can for today. It is back at midnight UTC. Until then, try a different network on one of the devices, or turn the VPN off.';
+const RELAY_LIMIT_TEXT = 'The two browsers could not find a direct route to each other, and Atonashi’s relay has carried all it can for today. It is back at midnight UTC. Until then, try a different network on one of the devices, or turn the VPN off.';
 
 // Stage 43: how long the device that made the room waits for a direct route before it moves
-// to Ephera's relay. Most direct connections open within a few seconds.
+// to Atonashi's relay. Most direct connections open within a few seconds.
 const RELAY_FALLBACK_MS = 8000;
 // Test-only: no direct route at all, and a shorter wait for one.
 const E2E_NO_DIRECT = IS_E2E && PARAMS.get('noDirect') === '1';
@@ -11858,14 +11935,14 @@ function handlePeerProtocolError(reason, l) {
   if (!endLink(l, {
     tone: 'error',
     title: `The connection to ${deviceLabel(l)} was closed`,
-    text: 'It sent data this version of Ephera does not understand. Reload the page there and connect it again. The other devices are still connected.',
+    text: 'It sent data this version of Atonashi does not understand. Reload the page there and connect it again. The other devices are still connected.',
   })) return;
   showNotice({
     tone: 'error',
     title: 'The connection was closed',
     text: hadLiveTransfers
-      ? 'The other device sent data this version of Ephera does not understand, so the connection was closed and the running transfer was stopped. Reload the page on both devices and connect again.'
-      : 'The other device sent data this version of Ephera does not understand. Reload the page on both devices and connect again.',
+      ? 'The other device sent data this version of Atonashi does not understand, so the connection was closed and the running transfer was stopped. Reload the page on both devices and connect again.'
+      : 'The other device sent data this version of Atonashi does not understand. Reload the page on both devices and connect again.',
   });
 }
 
@@ -11918,7 +11995,7 @@ function describeReceiverRefusal(reason) {
 
 const RESUME_DROP_TEXT = Object.freeze({
   cancelled: 'Cancelled while paused.',
-  unsupported: 'The other device runs a version of Ephera that cannot continue a file. Send it again.',
+  unsupported: 'The other device runs a version of Atonashi that cannot continue a file. Send it again.',
   different: 'A different device connected, so this file was not continued. Send it again if that device should have it.',
   expired: 'The connection did not come back in time. Send the file again.',
 });
@@ -12319,13 +12396,13 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- Calls and screens, whichever way they go (Stage 49) ----------
  *
  * Over a direct connection sound and pictures are the browser's work, and this page gives it a
- * transceiver for each. Through Ephera's relay they are this page's: sealed messages, whose lines
+ * transceiver for each. Through Atonashi's relay they are this page's: sealed messages, whose lines
  * (live-relay.js) have a `sender` and a `receiver` as a transceiver has, so that both are used
  * alike. Three things differ there: the two devices have no description to agree on, a picture
  * comes on a canvas of its own, and a line is given back when it is no longer used.
  */
 const relayMedias = new WeakMap(); // RelayChannel → RelayMedia
-const RELAY_LIVE_WHY = 'Through Ephera’s relay this needs an up-to-date browser and Ephera on both devices';
+const RELAY_LIVE_WHY = 'Through Atonashi’s relay this needs an up-to-date browser and Atonashi on both devices';
 
 function relayMedia(transport) {
   const { channel } = transport;
@@ -12357,7 +12434,7 @@ function letGo(line) {
  * it then asks for the picture with a description of its own, over the connection itself,
  * and the showing device answers with its screen. No server takes part. The picture goes in
  * the connection whose certificates the security code is worked out from, encrypted by it
- * end to end, or, through Ephera's relay, sealed as everything there is. Its sound goes along
+ * end to end, or, through Atonashi's relay, sealed as everything there is. Its sound goes along
  * when the browser can take it (Stage 49).
  */
 const SCREEN_MESSAGES = new Set(['ask', 'watch', 'answer', 'no', 'end', 'busy', 'redraw']);
@@ -12459,7 +12536,7 @@ async function sendRecording(file) {
 function screenWhyNot() {
   const open = sendTargets().filter((l) => l.transportOpen);
   if (open.length && open.every((l) => l.transport && l.transport.relay && !carriesLive(l))) return RELAY_LIVE_WHY;
-  if (open.length && open.every((l) => !peerSupportsFeature(l.peerCapabilities, FEATURE_SCREEN))) return 'The other device runs an older Ephera: reload it there to watch a screen';
+  if (open.length && open.every((l) => !peerSupportsFeature(l.peerCapabilities, FEATURE_SCREEN))) return 'The other device runs an older Atonashi: reload it there to watch a screen';
   if (open.length && open.every((l) => screenLinks.has(l))) return 'The other device is showing you its screen';
   return 'Once the two devices are connected and checked';
 }
@@ -13177,7 +13254,7 @@ document.addEventListener('keydown', (event) => {
  * asks for the call with a description of its own, over the connection itself, as Watch does for
  * a screen, and this device answers with its microphone. No server takes part. The sound and the
  * pictures go in the connection whose certificates the security code is worked out from,
- * encrypted by it end to end, or, through Ephera's relay, sealed as everything there is. Nothing
+ * encrypted by it end to end, or, through Atonashi's relay, sealed as everything there is. Nothing
  * is recorded anywhere. One call at a time; a screen can be shown during one.
  *
  * The devices in a room are connected to the one that made it, so that one alone can talk with
@@ -13281,9 +13358,9 @@ function renderTalkButton() {
 
 function talkWhyNot() {
   const open = sendTargets().filter((l) => l.transportOpen);
-  if (open.filter(canCall).length > 1) return 'Tick one device to talk live with: these run an older Ephera';
+  if (open.filter(canCall).length > 1) return 'Tick one device to talk live with: these run an older Atonashi';
   if (open.length && open.every((l) => l.transport && l.transport.relay && !carriesLive(l))) return RELAY_LIVE_WHY;
-  if (open.length && open.every((l) => !peerSupportsFeature(l.peerCapabilities, FEATURE_CALL))) return 'The other device runs an older Ephera: reload it there to talk live';
+  if (open.length && open.every((l) => !peerSupportsFeature(l.peerCapabilities, FEATURE_CALL))) return 'The other device runs an older Atonashi: reload it there to talk live';
   return 'Once the two devices are connected and checked';
 }
 
@@ -14010,9 +14087,9 @@ function personState(l, leg) {
   if (!leg) {
     const gate = l.getSendGateState({ ignoreFiles: true });
     if (!gate.enabled) return gate.reason;
-    if (!takesGroups(l)) return 'Runs an older Ephera: reload it there to talk';
+    if (!takesGroups(l)) return 'Runs an older Atonashi: reload it there to talk';
     if (!carriesLive(l)) return RELAY_LIVE_WHY;
-    if (!canBringIn(l)) return 'Cannot join: the device you are talking with runs an older Ephera';
+    if (!canBringIn(l)) return 'Cannot join: the device you are talking with runs an older Atonashi';
     return call.wanting.has(l) ? 'Wants to join' : 'Not in the call';
   }
   if (leg.role !== 'live') return leg.role === 'calling' ? 'Ringing…' : 'Connecting…';
@@ -14842,7 +14919,11 @@ if (offlinePairImageBtn && offlinePairImageInput) {
   };
 }
 if (offlinePairCancelBtn) offlinePairCancelBtn.onclick = () => { leaveOfflinePairing(); };
-window.addEventListener('online', () => renderExperience());
+window.addEventListener('online', () => {
+  renderExperience();
+  retrySignalingNow();
+  nearby.retryNow();
+});
 window.addEventListener('offline', () => renderExperience());
 
 /* ---------- Cleanup ---------- */
@@ -15094,7 +15175,7 @@ for (let i = 0; i < returnLandingEls.length; i++) {
   });
 }
 
-window.addEventListener('ephera:open-dashboard', (event) => {
+window.addEventListener('atonashi:open-dashboard', (event) => {
   requestDashboardView();
   // "Join with a code" on the landing page: straight to where the code is typed.
   if (event.detail && event.detail.join && joinCodeInput) {
@@ -15103,24 +15184,24 @@ window.addEventListener('ephera:open-dashboard', (event) => {
   }
 });
 
-window.addEventListener('ephera:return-landing', () => {
+window.addEventListener('atonashi:return-landing', () => {
   requestLandingView();
 });
 
-// "Install app" appears only while the browser offers to install Ephera (preloader-boot.js
+// "Install app" appears only while the browser offers to install Atonashi (preloader-boot.js
 // keeps that offer); pressing it opens the browser's own dialog.
 const installAppBtn = document.getElementById('install-app');
 function renderInstallOffer() {
   if (!installAppBtn) return;
-  const install = window.__epheraInstall;
+  const install = window.__atonashiInstall;
   installAppBtn.hidden = !(install && install.available());
 }
 if (installAppBtn) {
   installAppBtn.addEventListener('click', () => {
-    const install = window.__epheraInstall;
+    const install = window.__atonashiInstall;
     if (install) install.prompt();
   });
-  window.addEventListener('ephera:install-offer', renderInstallOffer);
+  window.addEventListener('atonashi:install-offer', renderInstallOffer);
   renderInstallOffer();
 }
 
@@ -15164,7 +15245,7 @@ function isFileDragEvent(event) {
 
 // Files dropped anywhere on the page go to the send list while the send box is on screen, as
 // if dropped on it. Any other file drop is refused: one the page does not cancel makes the
-// browser open the file in Ephera's place, which would end the session.
+// browser open the file in Atonashi's place, which would end the session.
 function canTakeDroppedFiles() {
   return !!sendDropzoneEl && sendDropzoneEl.getClientRects().length > 0;
 }
@@ -15383,7 +15464,7 @@ function renderNearby(state) {
   } else if (state.unavailable) {
     // Stage 46: this device comes through Tor (client/nearby.js).
     status = state.unavailable === 'tor'
-      ? 'Not shown through Tor: everyone on Tor shares a few addresses with strangers, so Ephera cannot tell which devices are near you. Use an invite link or a code instead.'
+      ? 'Not shown through Tor: everyone on Tor shares a few addresses with strangers, so Atonashi cannot tell which devices are near you. Use an invite link or a code instead.'
       : 'Nearby devices are not available here. Use an invite link or a code instead.';
   } else if (!state.on) {
     status = 'Looking for devices on this network…';
@@ -15393,7 +15474,7 @@ function renderNearby(state) {
       : `Waiting for ${state.asking.name} to answer…`;
   } else {
     status = state.self ? `This device appears as ${state.self.name}.` : '';
-    if (state.peers.length === 0) status += ' No other device here yet: open Ephera on it, on the same Wi\u2011Fi.';
+    if (state.peers.length === 0) status += ' No other device here yet: open Atonashi on it, on the same Wi\u2011Fi.';
   }
   nearbyStatusEl.textContent = `${state.note} ${status}`.trim();
 
@@ -15809,7 +15890,7 @@ sendFileBtn.onclick = sendSelectedFile;
  * For when someone else comes to the screen. One press, or Esc twice, blanks the page at
  * once, says goodbye to the room and puts an empty page in this one's place in the tab's
  * history, so Back does not return to it. Nothing is asked first: a transfer under way is
- * dropped. Ephera keeps nothing, so nothing is left behind to clear; the browser's own list
+ * dropped. Atonashi keeps nothing, so nothing is left behind to clear; the browser's own list
  * of sites visited is the browser's.
  */
 const quickExitBtn = document.getElementById('quick-exit');
@@ -15872,7 +15953,7 @@ function forgetSealed() {
 /* ---------- Forgets on its own (Stage 38) ----------
  *
  * A page left open is a page anybody can read. After IDLE_FORGET_MS without a touch, a
- * click or a key, Ephera warns; IDLE_WARN_MS later it leaves the session and clears all it
+ * click or a key, Atonashi warns; IDLE_WARN_MS later it leaves the session and clears all it
  * showed: transfers, messages, the activity log and the transfer list. Never while anything
  * is being sent or received. A page the phone put to sleep is judged when it wakes, so coming
  * back to it after long enough finds it already clear.
@@ -15918,7 +15999,7 @@ function hideIdleWarning() {
 
 function showIdleWarning(seconds) {
   if (idleWarningTextEl) {
-    idleWarningTextEl.textContent = `Nobody has used this page for a while. To leave nothing behind, Ephera clears it in ${seconds} second${seconds === 1 ? '' : 's'}.`;
+    idleWarningTextEl.textContent = `Nobody has used this page for a while. To leave nothing behind, Atonashi clears it in ${seconds} second${seconds === 1 ? '' : 's'}.`;
   }
   if (!idleWarned && idleWarningEl) idleWarningEl.hidden = false;
   idleWarned = true;
@@ -15954,7 +16035,7 @@ async function forgetEverything() {
     showNotice({
       tone: 'info',
       title: 'Cleared because nobody was using it',
-      text: 'Ephera left the session and cleared this page: transfers, messages and the activity log. Nothing of it is kept anywhere.',
+      text: 'Atonashi left the session and cleared this page: transfers, messages and the activity log. Nothing of it is kept anywhere.',
     });
     // Whoever comes back finds that said first.
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -16203,7 +16284,7 @@ if (shareJoinLinkBtn) {
     }
 
     try {
-      await navigator.share({ title: 'Ephera', text: translate('Ephera join link'), url: link });
+      await navigator.share({ title: 'Atonashi', text: translate('Atonashi join link'), url: link });
       setStatus('Shared');
     } catch (err) {
       if (err && err.name === 'AbortError') {
@@ -16257,7 +16338,7 @@ if (sharePassphraseBtn) {
     }
 
     try {
-      await navigator.share({ title: translate('Ephera passphrase'), text: p });
+      await navigator.share({ title: translate('Atonashi passphrase'), text: p });
       setStatus('Shared');
     } catch (err) {
       if (err && err.name === 'AbortError') {
@@ -16302,11 +16383,9 @@ function onPassphraseChanged() {
       try { l.sendReadySignal(); } catch {}
     }
 
-    // Prove the new passphrase once the person stops typing, then keep proving
-    // it until the peer answers with theirs.
-    if (l.transportOpen && getLocalCryptoMode() === 'passphrase') {
-      l.schedulePassphraseHandshakeAfterTyping();
-    }
+    // Prove the new passphrase, or the keys without one, once the person stops typing,
+    // then keep proving it until the peer answers with theirs.
+    if (l.transportOpen) l.schedulePassphraseHandshakeAfterTyping();
   }
 }
 
@@ -16490,7 +16569,7 @@ if (alertSoundInput) {
 }
 
 if (alertPopupsRow && alertPopupsInput && arrivalAlerts.popupsPossible) {
-  // Pop-ups allowed on an earlier visit are the browser's to remember, not Ephera's.
+  // Pop-ups allowed on an earlier visit are the browser's to remember, not Atonashi's.
   arrivalAlerts.popups = window.Notification.permission === 'granted';
   alertPopupsInput.checked = arrivalAlerts.popups;
   alertPopupsRow.hidden = false;
@@ -16618,10 +16697,12 @@ if (IS_E2E) {
     E2E_STATE.closeSignaling = () => {
       try { if (ws) ws.close(); } catch {}
     };
-    // Test-only: drop the peer-to-peer link the way a network failure does (both devices
+    // Test-only: drop the peer-to-peer links the way a network failure does (both devices
     // see the data channel close), while the room and signaling stay up.
     E2E_STATE.dropLink = () => {
-      try { if (link.transport && link.transport.channel) link.transport.channel.close(); } catch {}
+      for (const l of links) {
+        try { if (l.transport && l.transport.channel) l.transport.channel.close(); } catch {}
+      }
     };
     E2E_STATE.disconnect = () => {
       try { disconnectBtn.click(); } catch {}

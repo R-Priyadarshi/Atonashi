@@ -1,5 +1,5 @@
 /**
- * EPHERA — In-Memory Room Lifecycle (Room Store)
+ * ATONASHI — In-Memory Room Lifecycle (Room Store)
  *
  * ZERO-MEMORY GUARANTEES:
  * - All state exists only in RAM

@@ -1,8 +1,8 @@
 /**
- * EPHERA — Nearby Devices (Stage 32)
+ * ATONASHI — Nearby Devices (Stage 32)
  *
  * Devices whose connections come from the same network address see each other while
- * Ephera's first screen is open, each under a random name. One asks to connect; the other
+ * Atonashi's first screen is open, each under a random name. One asks to connect; the other
  * accepts or declines; on acceptance the first hands the second the room it has just made.
  *
  * GUARANTEES:

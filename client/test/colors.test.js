@@ -1,5 +1,5 @@
 /**
- * EPHERA — Colours Test (Stage 48)
+ * ATONASHI — Colours Test (Stage 48)
  *
  * GOAL:
  * Every colour the app writes text in can be read on every surface it is written on, in the

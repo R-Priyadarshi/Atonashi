@@ -1,5 +1,5 @@
 /**
- * EPHERA — The headers every response carries, wherever Ephera is served from: the app
+ * ATONASHI — The headers every response carries, wherever Atonashi is served from: the app
  * server (server/serve.js) and the Cloudflare copy (cloudflare/, whose `_headers` file is
  * written from this one by scripts/build-cloudflare.cjs).
  *

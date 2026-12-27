@@ -53,7 +53,7 @@ function stop(server) {
 // The site at a local address: Pages in front, the Worker behind it. Each start has its own
 // list of running Workers (WRANGLER_REGISTRY_PATH), so the site reaches this Worker only.
 async function startSite(vars) {
-  const registry = fs.mkdtempSync(path.join(os.tmpdir(), 'ephera-wrangler-'));
+  const registry = fs.mkdtempSync(path.join(os.tmpdir(), 'atonashi-wrangler-'));
   const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1', WRANGLER_REGISTRY_PATH: registry };
   let log = '';
   const launch = (args, cwd) => {

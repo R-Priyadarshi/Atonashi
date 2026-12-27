@@ -2,7 +2,7 @@
 /**
  * Staging smoke validation gate (manual workflow target).
  *
- * Verifies against an already deployed Ephera environment:
+ * Verifies against an already deployed Atonashi environment:
  * 1) create + join room
  * 2) WebRTC transport open
  * 3) small file transfer success
@@ -173,7 +173,7 @@ async function closeContext(ctx) {
 
 async function getE2EState(page) {
   try {
-    return await page.evaluate(() => window.__epheraE2E || null);
+    return await page.evaluate(() => window.__atonashiE2E || null);
   } catch {
     return null;
   }
@@ -232,33 +232,33 @@ async function main() {
     try {
       await sender.goto(scenario.senderUrl, { waitUntil: 'domcontentloaded' });
       await sender.waitForFunction(
-        () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created',
+        () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created',
         null,
         { timeout: waitTimeoutMs }
       );
 
       await receiver.goto(scenario.receiverUrl, { waitUntil: 'domcontentloaded' });
       await receiver.waitForFunction(
-        () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-joined',
+        () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-joined',
         null,
         { timeout: waitTimeoutMs }
       );
 
       await Promise.all([
         sender.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.transportOpen === true,
+          () => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true,
           null,
           { timeout: waitTimeoutMs }
         ),
         receiver.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.transportOpen === true,
+          () => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true,
           null,
           { timeout: waitTimeoutMs }
         ),
       ]);
 
       await sender.waitForFunction(
-        () => window.__epheraE2E && window.__epheraE2E.peerReady === true,
+        () => window.__atonashiE2E && window.__atonashiE2E.peerReady === true,
         null,
         { timeout: waitTimeoutMs }
       );
@@ -293,7 +293,7 @@ async function main() {
     await runCheck(summary, 'create_join_transport', async () => {
       const opened = await openPair({ label: 'smoke' });
       const [senderState, receiverState] = await Promise.all([getE2EState(opened.sender), getE2EState(opened.receiver)]);
-      if (!senderState || !receiverState) throw new Error('Missing __epheraE2E state after transport open');
+      if (!senderState || !receiverState) throw new Error('Missing __atonashiE2E state after transport open');
       return {
         roomId: opened.scenario.roomId,
         senderSignaling: senderState.signaling,
@@ -332,19 +332,19 @@ async function main() {
 
       await Promise.all([
         sender.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.sentDoneCount >= 1,
+          () => window.__atonashiE2E && window.__atonashiE2E.sentDoneCount >= 1,
           null,
           { timeout: transferTimeoutMs }
         ),
         receiver.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.recvDoneCount >= 1,
+          () => window.__atonashiE2E && window.__atonashiE2E.recvDoneCount >= 1,
           null,
           { timeout: transferTimeoutMs }
         ),
       ]);
 
       const [senderState, receiverState] = await Promise.all([getE2EState(sender), getE2EState(receiver)]);
-      if (!senderState || !receiverState) throw new Error('Missing __epheraE2E state after small transfer');
+      if (!senderState || !receiverState) throw new Error('Missing __atonashiE2E state after small transfer');
       if (senderState.error) throw new Error(`Sender reported error: ${senderState.error}`);
       if (receiverState.error) throw new Error(`Receiver reported error: ${receiverState.error}`);
       if (senderState.sentTotalBytes < SMALL_FILE_BYTES) {
@@ -374,7 +374,7 @@ async function main() {
 
       const senderBefore = await getE2EState(sender);
       const receiverBefore = await getE2EState(receiver);
-      if (!senderBefore || !receiverBefore) throw new Error('Missing baseline __epheraE2E state for abort check');
+      if (!senderBefore || !receiverBefore) throw new Error('Missing baseline __atonashiE2E state for abort check');
 
       const sentDoneBase = Number(senderBefore.sentDoneCount || 0);
       const recvDoneBase = Number(receiverBefore.recvDoneCount || 0);
@@ -402,7 +402,7 @@ async function main() {
       await Promise.all([
         sender.waitForFunction(
           ({ minSentBytes, sentDoneCount }) => {
-            const s = window.__epheraE2E;
+            const s = window.__atonashiE2E;
             return !!(s && s.sentBytes > minSentBytes && s.sentDoneCount === sentDoneCount);
           },
           { minSentBytes: sentBytesBase, sentDoneCount: sentDoneBase },
@@ -410,7 +410,7 @@ async function main() {
         ),
         receiver.waitForFunction(
           ({ minRecvBytes, recvDoneCount: expectedRecvDone }) => {
-            const s = window.__epheraE2E;
+            const s = window.__atonashiE2E;
             return !!(s && s.recvBytes > minRecvBytes && s.recvDoneCount === expectedRecvDone);
           },
           { minRecvBytes: recvBytesBase, recvDoneCount: recvDoneBase },
@@ -434,7 +434,7 @@ async function main() {
 
       await sender.waitForFunction(
         (baseAbortCount) => {
-          const s = window.__epheraE2E;
+          const s = window.__atonashiE2E;
           return !!(s && (s.sentAbortCount > baseAbortCount || s.error));
         },
         sentAbortBase,
@@ -443,7 +443,7 @@ async function main() {
 
       const senderAfter = await getE2EState(sender);
       const receiverAfter = await getE2EState(receiver);
-      if (!senderAfter || !receiverAfter) throw new Error('Missing final __epheraE2E state for abort check');
+      if (!senderAfter || !receiverAfter) throw new Error('Missing final __atonashiE2E state for abort check');
       if (senderAfter.sentAbortCount <= sentAbortBase) {
         throw new Error(`Expected sender sentAbortCount > ${sentAbortBase}, got ${senderAfter.sentAbortCount}`);
       }

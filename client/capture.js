@@ -1,5 +1,5 @@
 /**
- * EPHERA — Camera and voice (Stage 40).
+ * ATONASHI — Camera and voice (Stage 40).
  *
  * A photo, a video or a voice note made in the page and handed straight to the send list:
  * never saved to the device's gallery, or anywhere else. A photo is a frame of the camera

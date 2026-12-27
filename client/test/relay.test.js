@@ -1,5 +1,5 @@
 /**
- * EPHERA — Ephera's relay, the devices' side (Stage 43)
+ * ATONASHI — Atonashi's relay, the devices' side (Stage 43)
  *
  * GOAL:
  * Two RelayChannels (client/relay.js) joined by a relay that is played here: they agree on
@@ -28,7 +28,7 @@ import {
   RELAY_QUIET_MS,
   RELAY_READY,
 } from '../relay.js';
-import { EpheraTransport, LinkLiveness } from '../transport.js';
+import { AtonashiTransport, LinkLiveness, LIVENESS_QUIET_MS } from '../transport.js';
 
 const require = createRequire(import.meta.url);
 const desk = require('../../server/relay-desk.js');
@@ -406,8 +406,8 @@ async function testLive() {
 async function testTransport() {
   const relay = new PlayedRelay();
   await withRelay(relay, async () => {
-    const A = new EpheraTransport(null);
-    const B = new EpheraTransport(null);
+    const A = new AtonashiTransport(null);
+    const B = new AtonashiTransport(null);
     assert(!A.relay && A.quietMs < RELAY_QUIET_MS, 'direct until told otherwise');
     B.awaitRelay();
     assert(B.relay && !B.channel && B.certificates() === null, 'waiting for a ticket');
@@ -433,6 +433,21 @@ async function testTransport() {
     assert(same(got[0], bytes(1000, 7)) && same(got[1], bytes(3, 8)), 'transport frames intact');
     await A.flushed(500);
     assert(A.channel.bufferedAmount === 0, 'flushed');
+
+    // Stage 51: asked for a word at once, it may be no quieter than a direct connection until it
+    // has answered, and it answers (what else counts is in liveness.test.js).
+    A.startLiveness(bytes(1, 7));
+    A.channel.ping();
+    assert(A.channel._pings.length === 0, 'heard a moment ago, it is not asked without a reason');
+    A.expectWord();
+    assert(A._liveness.quietMs === LIVENESS_QUIET_MS, 'an answer has to come soon');
+    await until(() => A._liveness.quietMs === RELAY_QUIET_MS, 'the answer');
+    assert(!A.destroyed && A.channel._pings.length === 0, 'nothing is waited for any more');
+    const direct = new AtonashiTransport(null);
+    direct.startLiveness(bytes(1, 7));
+    direct.expectWord();
+    assert(direct._liveness.quietMs === LIVENESS_QUIET_MS, 'a direct connection says a word every second anyway');
+    direct.destroy();
 
     let closed = 0;
     B.onClose = () => { closed += 1; };
@@ -471,7 +486,7 @@ function testSharedRules() {
 }
 
 export async function runRelayTest() {
-  console.log('\n=== EPHERA RELAY TEST (Stage 43) ===\n');
+  console.log('\n=== ATONASHI RELAY TEST (Stage 43) ===\n');
   testSharedRules();
   await testRoundTrip();
   await testTampering();

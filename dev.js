@@ -1,5 +1,5 @@
 /**
- * Ephera local dev runner.
+ * Atonashi local dev runner.
  *
  * Starts:
  * - Static client server (http://localhost:3000 by default)
@@ -55,7 +55,7 @@ const server = http.createServer((req, res) => {
     if (pathname === '/healthz') {
       writeJson(res, 200, {
         ok: true,
-        service: 'ephera-dev',
+        service: 'atonashi-dev',
         signalingReady: true,
         stopping: !!stopping,
       });

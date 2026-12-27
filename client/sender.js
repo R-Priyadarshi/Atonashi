@@ -1,5 +1,5 @@
 /**
- * EPHERA — Sender Stream Adapter (Canonical)
+ * ATONASHI — Sender Stream Adapter (Canonical)
  *
  * ZERO-MEMORY GUARANTEES:
  * - Streaming only
@@ -18,13 +18,14 @@
  *   receiver that is slower than the sender overflows its bounded queue and
  *   has to abort.
  * - With a flow window, the sender keeps at most `flowWindowChunks` chunks
- *   unacknowledged. The receiver acknowledges chunks as it finishes consuming
- *   them (MSG_ACK), which opens the window again.
- * - The window is O(1) state: two counters, no buffering.
+ *   unacknowledged, and fewer where the connection carries fewer (Stage 51, client/flow.js).
+ *   The receiver acknowledges chunks as it finishes consuming them (MSG_ACK), which opens the
+ *   window again. On an empty road a few beats (MSG_ALIVE) follow a chunk, to push it.
+ * - Sizes and times of what is on its way, no buffering.
  *
  * PAUSE AND SPEED LIMIT (Stage 41, local only):
- * - A paused sender holds its next CHUNK at the same gate as the flow window. Nothing is
- *   buffered and nothing times out: the receiver simply waits for the next frame.
+ * - A paused sender holds its next CHUNK, as a full window does. Nothing is buffered and
+ *   nothing times out: the receiver simply waits for the next frame.
  * - A pace (client/pace.js) spaces CHUNK frames out to a chosen rate, and may keep them small.
  */
 
@@ -36,6 +37,8 @@ import {
   GCM_TAG_BYTES,
   MAX_CHUNK_INDEX,
 } from './crypto.js';
+import { Share } from './flow.js';
+import { encodeAliveFrame } from './receiver.js';
 
 // Protocol message types
 const MSG_START = 0x01;
@@ -71,7 +74,7 @@ function createTransferTerminationError(reason) {
       : 'Transfer cancelled'
   );
   err.name = 'AbortError';
-  err.code = 'EPHERA_TRANSFER_CANCELLED';
+  err.code = 'ATONASHI_TRANSFER_CANCELLED';
   return err;
 }
 
@@ -199,7 +202,7 @@ function encodeMeta(transferId, flags, metaPayload) {
   return msg;
 }
 
-class EpheraSender {
+class AtonashiSender {
   constructor(transport, weightOrOptions = 1, maybeOptions = null) {
     this.transport = transport;
 
@@ -208,6 +211,8 @@ class EpheraSender {
     let kdfIterations = null;
     let meta = null;
     let flowWindowChunks = 0;
+    let flow = null;
+    let ahead = false;
     let deriveKey = null;
     let paused = false;
     let pace = null;
@@ -218,6 +223,8 @@ class EpheraSender {
       kdfIterations = weightOrOptions.kdfIterations ?? null;
       meta = weightOrOptions.meta ?? null;
       flowWindowChunks = weightOrOptions.flowWindowChunks ?? 0;
+      flow = weightOrOptions.flow ?? null;
+      ahead = weightOrOptions.ahead === true;
       deriveKey = weightOrOptions.deriveKey ?? null;
       paused = weightOrOptions.paused === true;
       pace = weightOrOptions.pace ?? null;
@@ -239,27 +246,25 @@ class EpheraSender {
 
     this.weight = Number.isFinite(weight) ? Math.max(1, Math.floor(weight)) : 1;
 
-    // Stage 22: receiver-driven flow window (0 = disabled; peer did not negotiate it).
-    this._flowWindow = Number.isFinite(flowWindowChunks) && flowWindowChunks >= 1
-      ? Math.min(MAX_FLOW_WINDOW_CHUNKS, Math.floor(flowWindowChunks))
-      : 0;
-    this._ackedChunks = 0;
-    // The pull() parked at the gate (flow window or pause), if any.
-    this._gateWaiter = null;
+    // Stage 22: what may be on its way (0 = no limit; the peer did not negotiate it), and
+    // Stage 26: how much of it the receiver has confirmed storing, which is where a resumed
+    // transfer starts. It outlives the sender: whatever is still to be confirmed after
+    // everything went out is counted on it until the receipt arrives.
+    this.share = new Share({
+      flow,
+      ahead,
+      weight: this.weight,
+      most: Number.isFinite(flowWindowChunks) && flowWindowChunks >= 1
+        ? Math.min(MAX_FLOW_WINDOW_CHUNKS, Math.floor(flowWindowChunks))
+        : 0,
+    });
+    // The pull() held by a pause, if any.
+    this._resume = null;
 
     // Stage 41: held by the person, and the speed limit shared by every transfer.
     this._paused = paused;
     this._pace = pace && typeof pace.delay === 'function' ? pace : null;
 
-    // Stage 26: plaintext bytes the receiver has confirmed storing, from its ACKs. Kept
-    // after the sender is destroyed: it is where a resumed transfer starts. Only the
-    // sizes of chunks still waiting for an ACK are held (at most one flow window).
-    this._unackedChunkBytes = [];
-    this.ackedBytes = 0;
-    // Stage 28: after a transfer that went out completely, the sizes of the chunks the
-    // receiver had not acknowledged yet, and how many it had. A caller that keeps
-    // counting ACKs until the receipt arrives takes them from here. Numbers only.
-    this.ackTail = null;
     // Set when the transport closed under this transfer (not a cancel or a refusal).
     this.linkLost = false;
 
@@ -302,10 +307,6 @@ class EpheraSender {
     this.stream = readableStream;
     this.transferId = generateTransferId();
     this.chunkIndex = 0;
-    this._ackedChunks = 0;
-    this._unackedChunkBytes = [];
-    this.ackedBytes = 0;
-    this.ackTail = null;
     this.completed = false;
 
     // Serialize metadata once per transfer (small, bounded).
@@ -377,59 +378,36 @@ class EpheraSender {
     this.destroy();
   }
 
-  /**
-   * Stage 22: the receiver has finished consuming chunks [0, ackedChunks).
-   * Peer input is never trusted beyond what was actually sent, and an ACK can
-   * only move the window forward.
-   */
-  handleAck(ackedChunks) {
-    if (this.destroyed || !this.active) return;
-    if (!Number.isInteger(ackedChunks) || ackedChunks < 0) return;
-
-    const next = Math.min(ackedChunks, this.chunkIndex);
-    if (next <= this._ackedChunks) return;
-
-    for (let i = this._ackedChunks; i < next; i++) {
-      this.ackedBytes += this._unackedChunkBytes.shift() || 0;
-    }
-    this._ackedChunks = next;
-    this._openGate();
-  }
-
   /** Stage 41: hold the next chunk, or let it go. */
   setPaused(paused) {
     if (this.destroyed) return;
     this._paused = paused === true;
-    if (!this._paused) this._openGate();
+    if (!this._paused) this._letGo();
   }
 
   get paused() {
     return this._paused;
   }
 
-  _mustWait() {
-    return this._paused || (this._flowWindow > 0 && (this.chunkIndex - this._ackedChunks) >= this._flowWindow);
+  // What `bytes` more have to wait for: the person's pause, or room on the connection; null when
+  // they may go now.
+  _held(bytes) {
+    if (this.destroyed) return null;
+    if (this._paused) return new Promise((resolve) => { this._resume = resolve; });
+    return bytes === 0 || this.share.room(bytes) ? null : this.share.wait();
   }
 
-  _waitAtGate() {
-    return new Promise((resolve) => {
-      this._gateWaiter = resolve;
-    });
+  _letGo() {
+    if (this._resume) this._resume();
+    this._resume = null;
   }
 
-  _openGate() {
-    if (!this._gateWaiter) return;
-    const resume = this._gateWaiter;
-    this._gateWaiter = null;
-    try { resume(); } catch {}
-  }
-
-  // Resolves when `bytes` more may go under the speed limit; null when they may go now.
   // How many bytes the next CHUNK may hold.
   _piece(most) {
     return Math.max(1, Math.min(most, Math.floor(this._pace?.piece ?? Infinity)));
   }
 
+  // Resolves when `bytes` more may go under the speed limit; null when they may go now.
   _paced(bytes) {
     const wait = this._pace ? this._pace.delay(bytes) : 0;
     return wait > 0 ? new Promise((resolve) => setTimeout(resolve, wait)) : null;
@@ -440,9 +418,10 @@ class EpheraSender {
     this.destroyed = true;
     this.active = false;
 
-    // Release a pull() that is parked at the gate so it can observe the
-    // termination instead of waiting for an ACK or a resume that will never matter.
-    this._openGate();
+    // Release a pull() that waits, so it can observe the termination instead of waiting for an
+    // ACK or a resume that will never matter.
+    if (!this.completed) this.share.close();
+    this._letGo();
 
     // Send ABORT if transfer started but did not complete normally
     if (this.transferId && !this.completed && !this._suppressAbort) {
@@ -472,17 +451,9 @@ class EpheraSender {
     this.stream = null;
     this._inputReader = null;
 
-    // Everything went out: keep what was still unacknowledged (see the constructor).
-    this.ackTail = this.completed
-      ? { ackedChunks: this._ackedChunks, sizes: this._unackedChunkBytes }
-      : null;
-
-    // Clear protocol state (ackedBytes, ackTail and linkLost stay readable: see the
-    // constructor)
+    // Clear protocol state (share and linkLost stay readable: see the constructor)
     this.transferId = null;
     this.chunkIndex = 0;
-    this._ackedChunks = 0;
-    this._unackedChunkBytes = [];
     this.completed = false;
 
     // Clear crypto state
@@ -554,6 +525,7 @@ class EpheraSender {
         if (!startSent) {
           controller.enqueue(encodeStart(transferId));
           startSent = true;
+          self.share.begin();
           return;
         }
 
@@ -585,14 +557,43 @@ class EpheraSender {
           }
         }
 
-        // Stage 22: hold the next CHUNK until the receiver has consumed
-        // enough of the previous ones, and (Stage 41) while paused. START/META
-        // above are never gated.
-        while (self._mustWait() && !self.destroyed) {
-          // eslint-disable-next-line no-await-in-loop
-          await self._waitAtGate();
-        }
+        // Nothing is read, and nothing ends, while paused.
+        let held;
+        while ((held = self._held(0))) await held;
         if (stopIfTerminated(controller)) return;
+
+        if (!pending) {
+          let readResult;
+          try {
+            readResult = await reader.read();
+          } catch (err) {
+            if (!stopIfTerminated(controller)) {
+              // Propagate input stream error as a protocol stream error.
+              try { controller.error(err); } catch {}
+            }
+            try { reader.releaseLock(); } catch {}
+            reader = null;
+            self._inputReader = null;
+            return;
+          }
+
+          if (stopIfTerminated(controller)) return;
+
+          const { done, value } = readResult;
+
+          if (done) {
+            // Send END message — marks successful completion
+            controller.enqueue(encodeEnd(transferId, self.chunkIndex));
+            controller.close();
+            try { reader.releaseLock(); } catch {}
+            reader = null;
+            self._inputReader = null;
+            return;
+          }
+
+          pending = value instanceof Uint8Array ? value : new Uint8Array(value);
+          pendingOffset = 0;
+        }
 
         // The chunk index is a 32-bit wire field and doubles as the AES-GCM
         // nonce counter. Fail closed long before it could wrap or collide
@@ -602,89 +603,19 @@ class EpheraSender {
           return;
         }
 
-        // If we have pending bytes from a previously-read source chunk,
-        // emit the next slice without reading more.
-        if (pending) {
-          const end = Math.min(
-            pendingOffset + self._piece(maxPlainBytes),
-            pending.byteLength
-          );
-          const slice = pending.subarray(pendingOffset, end);
-          const paced = self._paced(slice.byteLength);
-          if (paced) {
-            await paced;
-            if (stopIfTerminated(controller)) return;
-          }
-          const idx = self.chunkIndex;
-
-          let payload = slice;
-          if (self._aesKey) {
-            try {
-              payload = await encryptChunk(self._aesKey, transferId, idx, slice);
-            } catch (err) {
-              try { controller.error(err); } catch {}
-              return;
-            }
-          }
-
-          if (stopIfTerminated(controller)) return;
-
-          controller.enqueue(encodeChunk(transferId, idx, payload));
-          self.chunkIndex++;
-          if (self._flowWindow > 0) self._unackedChunkBytes.push(slice.byteLength);
-
-          pendingOffset = end;
-          if (pendingOffset >= pending.byteLength) {
-            pending = null;
-            pendingOffset = 0;
-          }
-          return;
-        }
-
-        // Read next chunk from source
-        let readResult;
-        try {
-          readResult = await reader.read();
-        } catch (err) {
-          if (stopIfTerminated(controller)) {
-            try { reader.releaseLock(); } catch {}
-            reader = null;
-            self._inputReader = null;
-            return;
-          }
-          // Propagate input stream error as a protocol stream error.
-          try { controller.error(err); } catch {}
-          try { reader.releaseLock(); } catch {}
-          reader = null;
-          self._inputReader = null;
-          return;
-        }
-
+        const most = Math.min(maxPlainBytes, pending.byteLength - pendingOffset);
+        while ((held = self._held(most))) await held;
         if (stopIfTerminated(controller)) return;
 
-        const { done, value } = readResult;
-
-        if (done) {
-          // Send END message — marks successful completion
-          controller.enqueue(encodeEnd(transferId, self.chunkIndex));
-          controller.close();
-          try { reader.releaseLock(); } catch {}
-          reader = null;
-          self._inputReader = null;
-          return;
-        }
-
-        // Normalize the source chunk, then emit its first slice.
-        pending = value instanceof Uint8Array ? value : new Uint8Array(value);
-        pendingOffset = 0;
-
-        const end = Math.min(self._piece(maxPlainBytes), pending.byteLength);
-        const slice = pending.subarray(0, end);
+        const end = Math.min(pendingOffset + self._piece(maxPlainBytes), pending.byteLength);
+        const slice = pending.subarray(pendingOffset, end);
         const paced = self._paced(slice.byteLength);
         if (paced) {
           await paced;
           if (stopIfTerminated(controller)) return;
         }
+        // Counted before anything else is waited for, or another transfer would take the same room.
+        const pushes = self.share.take(slice.byteLength);
         const idx = self.chunkIndex;
 
         let payload = slice;
@@ -704,7 +635,7 @@ class EpheraSender {
 
         controller.enqueue(encodeChunk(transferId, idx, payload));
         self.chunkIndex++;
-        if (self._flowWindow > 0) self._unackedChunkBytes.push(slice.byteLength);
+        for (let i = 0; i < pushes; i++) controller.enqueue(encodeAliveFrame());
 
         pendingOffset = end;
         if (pendingOffset >= pending.byteLength) {
@@ -770,7 +701,7 @@ class EpheraSender {
 }
 
 export {
-  EpheraSender,
+  AtonashiSender,
   sanitizeMeta,
   MSG_START,
   MSG_CHUNK,

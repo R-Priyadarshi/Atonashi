@@ -1,5 +1,5 @@
 /**
- * EPHERA — In-Memory Download Sink (Stage 23)
+ * ATONASHI — In-Memory Download Sink (Stage 23)
  *
  * WHY THIS EXISTS:
  * Streaming a received file straight to disk needs the File System Access API,
@@ -10,7 +10,7 @@
  * WHAT IT IS (AND IS NOT):
  * - An explicit, opt-in receive mode chosen by the receiving person.
  * - RAM only: nothing is written to disk, a database or browser storage by
- *   Ephera. The bytes live in a Blob the browser manages for this tab.
+ *   Atonashi. The bytes live in a Blob the browser manages for this tab.
  * - Bounded: one hard byte budget shared by every held file. Exceeding it
  *   fails closed before or during the transfer; it never grows unbounded.
  * - Session scoped: every held file is released on removal, on disconnect and
@@ -83,7 +83,7 @@ class DownloadBudgetExceededError extends Error {
   constructor(limitBytes) {
     super('Download mode memory limit reached');
     this.name = 'DownloadBudgetExceededError';
-    this.code = 'EPHERA_DOWNLOAD_LIMIT';
+    this.code = 'ATONASHI_DOWNLOAD_LIMIT';
     this.limitBytes = limitBytes;
   }
 }

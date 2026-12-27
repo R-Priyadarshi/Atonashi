@@ -1,12 +1,12 @@
 /**
- * EPHERA — Receiver Backpressure Overflow Test (Stage 3.3)
+ * ATONASHI — Receiver Backpressure Overflow Test (Stage 3.3)
  *
  * PURPOSE:
  * Prove that if the receiver consumer does not read, the per-session stream
  * buffering remains bounded by aborting deterministically (no unbounded queue).
  */
 
-import { EpheraReceiver, MSG_START, MSG_CHUNK } from '../receiver.js';
+import { AtonashiReceiver, MSG_START, MSG_CHUNK } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
 
 function sleep(ms) {
@@ -38,7 +38,7 @@ export async function runReceiverBackpressureOverflowTest() {
   console.log('--- STARTING RECEIVER BACKPRESSURE OVERFLOW TEST ---');
 
   const transport = new MockTransport();
-  const receiver = new EpheraReceiver(transport);
+  const receiver = new AtonashiReceiver(transport);
   const sessionManager = new SessionManager();
 
   receiver.onSessionEvent = (event) => sessionManager.handleEvent(event);

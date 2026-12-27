@@ -1,5 +1,5 @@
 /**
- * EPHERA — Sealed notes, on the page (Stage 46)
+ * ATONASHI — Sealed notes, on the page (Stage 46)
  *
  * The sheet that seals a short note into a link and opens one; client/sealed-note.js does the
  * sealing. It needs no room, no other device and no server: the note travels inside the link,
@@ -11,8 +11,8 @@ import { SEAL_WORDS, makeSealWords, readSealWords } from './sealed.js';
 import { NOTE_MAX_BYTES, noteLength, noteLink, openNote, readNoteLink, sealNote } from './sealed-note.js';
 
 const OPEN_FAILED = Object.freeze({
-  'not-sealed': 'This is not a sealed note from Ephera.',
-  newer: 'This note was sealed by a newer Ephera: reload the page and try again.',
+  'not-sealed': 'This is not a sealed note from Atonashi.',
+  newer: 'This note was sealed by a newer Atonashi: reload the page and try again.',
   damaged: 'This link is damaged or cut short. Ask for it again.',
   words: 'These words do not open this note. Check them, or ask for the link again: it may have been changed on the way.',
 });
@@ -188,7 +188,7 @@ export class NoteSheet {
     const value = this.openWordsInput.value;
     const typed = readSealWords(value);
     const finished = /[^a-z]$/i.test(value) ? typed.unknown : typed.unknown.filter((place) => place < typed.words.length);
-    if (finished.length) this.setState(`Word ${finished[0]} is not one Ephera uses: check it.`, 'warn');
+    if (finished.length) this.setState(`Word ${finished[0]} is not one Atonashi uses: check it.`, 'warn');
     else if (typed.words.length > SEAL_WORDS) this.setState(`That is ${typed.words.length} words: a sealed note has ${SEAL_WORDS}.`, 'warn');
     else this.setState('');
   }

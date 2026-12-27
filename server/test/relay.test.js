@@ -1,5 +1,5 @@
 /**
- * EPHERA — Ephera's relay on the app server (Stage 43)
+ * ATONASHI — Atonashi's relay on the app server (Stage 43)
  *
  * The desk (relay-desk.js): tickets that work once per side and run out, the waiting cap,
  * the daily allowance and its UTC day. The rooms (signaling-core.js 'relay'): tickets for the

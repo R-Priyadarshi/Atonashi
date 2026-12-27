@@ -1,5 +1,5 @@
 /**
- * EPHERA — Signaling on Node's `ws` (the app server, the dev runners and the tests)
+ * ATONASHI — Signaling on Node's `ws` (the app server, the dev runners and the tests)
  *
  * The rooms and their rules live in signaling-core.js, which the Cloudflare Worker runs
  * too (cloudflare/worker/worker.js). This file only opens the WebSocket server they run on.
@@ -23,7 +23,7 @@ function upgradeUrl(req) {
 }
 
 /**
- * `relay`: whether Ephera's relay runs at /relay (Stage 43; on unless false).
+ * `relay`: whether Atonashi's relay runs at /relay (Stage 43; on unless false).
  * `relayMessagesPerDay`: what it may pass in a UTC day (relay-desk.js); 0, the default, for
  * no limit.
  */

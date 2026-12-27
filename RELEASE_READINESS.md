@@ -1,4 +1,4 @@
-# Ephera Release Readiness
+# Atonashi Release Readiness
 
 Date: 2026-11-28  
 Scope: the whole application (transfer engine, signaling and app server, dashboard)  
@@ -13,7 +13,7 @@ between 900 and 1279 px. Stage 27 (one line for a whole batch of files) was that
 deploy, and Stages 28 and 29 (what the page says while files move; the front door) its fifth.
 A sixth followed within the hour: a corrected comment in the code, which came with a fix to a
 test (see the `CI` row under "Gates"). Stage 30 (what search engines can read) came that
-evening; every gate below was run on it before it was pushed. Stage 31 (Ephera can be
+evening; every gate below was run on it before it was pushed. Stage 31 (Atonashi can be
 installed as an app) came after it; the rows under "Gates" that name Stage 31 were run on it
 before it was pushed. Stage 32 (nearby devices, messages, thumbnails, the security code, and
 the speed and time left) followed on 2026-12-16, with the same rule for the rows that name it,
@@ -21,8 +21,12 @@ and Stage 33 (accept or decline each batch, join codes, and a lost device notice
 the same day, with the same rule again, and Stage 34 (several devices at once) after it, with
 the same rule. Stage 35 (where a photo or video was taken, removed before it is sent; alerts
 when something arrives; the site moved to Cloudflare; and a public check that it serves this
-repository) came next, with the same rule. Since Stage 35 the public site is
-`https://ephera.pages.dev`, and the old address sends every request there.
+repository) came next, with the same rule. Since Stage 35 the public site was
+`https://ephera.pages.dev`, and the old address sent every request there.
+
+Until Stage 51 the app was called Ephera. This record uses its new name throughout, beside the
+addresses it had at the time. The public site is `https://atonashi.pages.dev`; both old addresses
+send every visit there.
 
 Everything below describes the code in this repository, and the public site serves it: after
 each of the six deploys of 2026-11-28 the client files it serves were compared with this
@@ -30,7 +34,7 @@ repository byte for byte (33 of 33 after the last), and the smoke test passed ag
 version replaced on 2026-11-27 could be stopped by a single malformed request or WebSocket
 frame (see the first two items below).
 
-Since Stage 35 anyone can check that: `node scripts/verify-live.cjs https://ephera.pages.dev`
+Since Stage 35 anyone can check that: `node scripts/verify-live.cjs https://atonashi.pages.dev`
 fetches every file the site serves and compares it, and the page's security headers, with the
 newest commits here, and the `Live check` workflow on GitHub does the same every hour. After
 the Stage 35 deploy (`1bdf984`) it passed against the site on Cloudflare: all 48 files and the
@@ -38,8 +42,8 @@ headers the same. In the first minute after the deploy two of the files answered
 again, they matched. After the move to `https://ephera.pages.dev` (`2a8c47f`) it passed there:
 all 48 files and the headers the same, on this machine and in the workflow on GitHub. After
 the second Search Console tag (`093cc1a`) it passed again, as did the smoke test and every job
-of `CI`. So did `19c0d62`, whose second block of structured data, saying Ephera is a free web
-app, is gone again: Google expects user ratings or reviews with it, and Ephera collects neither.
+of `CI`. So did `19c0d62`, whose second block of structured data, saying Atonashi is a free web
+app, is gone again: Google expects user ratings or reviews with it, and Atonashi collects neither.
 After `53dc84d`, which took that block out, it passed again (all 48 files and the headers), as
 did the smoke test and every job of `CI`.
 
@@ -113,7 +117,7 @@ fonts the gate failed the same way, and with Noto Sans Devanagari added it passe
 and computer has a font for Hindi, so the runner now installs Android's before the layout gate,
 and with it every job of `CI` passed (`45c0c40`).
 
-Stage 43 (Ephera's own relay, for two devices that cannot reach each other directly, sealed so
+Stage 43 (Atonashi's own relay, for two devices that cannot reach each other directly, sealed so
 that it cannot read what it carries; Hide my address with no TURN server of one's own; and
 Cloudflare's STUN server in place of Google's) follows on 2026-12-19. Every frame between
 devices stays as it was; what is new passes between a device and the rooms (asking for the
@@ -139,7 +143,7 @@ the Worker had not changed. The live check passed (all 70 files and the headers 
 so did the smoke test and every job of `CI`.
 
 Stage 46 (Talk live, a call between two connected devices; a sealed note, locked with seven
-words into a link; and Tor Browser, or any browser without WebRTC, through Ephera's relay)
+words into a link; and Tor Browser, or any browser without WebRTC, through Atonashi's relay)
 follows on 2026-12-23. A call's messages go only to a device that offers `call-v1`, and a
 sealed note never reaches a server. The rooms answer a visit through Tor with `nearby-off`, so
 the Worker changes as well as the files. Its gates are under "Gates". It went live on
@@ -162,7 +166,7 @@ servers. Its gates are under "Gates". It went live on 2026-12-24 (`20477b5`). On
 were deployed: the Worker had not changed. The live check passed (all 72 files and the headers
 the same), and so did the smoke test and every job of `CI`.
 
-Stage 49 (calls and screens through Ephera's relay; a screen's sound, in Chrome and Edge; calls
+Stage 49 (calls and screens through Atonashi's relay; a screen's sound, in Chrome and Edge; calls
 of several devices; and the sound of a call in packets of one size, with no loudness beside
 them) follows on 2026-12-25. What is new passes between the devices, inside the connection they
 have, and goes only to a device that offers `live-relay-v1` or `group-call-v1`; nothing changes
@@ -173,11 +177,27 @@ Firefox, and every job of `CI`.
 
 Stage 50 (the landing page and the intro drawn afresh: the page opens with its promise, "Nobody in
 between.", and two devices beside it show files, messages, a call and a shared screen in turn; a
-comparison of eleven questions and a list of everything Ephera does; the full guide set out again;
+comparison of eleven questions and a list of everything Atonashi does; the full guide set out again;
 the dashboard's cards on one grid, level in every state; a button that goes to what has arrived out
 of view; plain words in what the dashboard says; bars that need no blur; a message where a part of
 the app did not arrive; and Hindi hints in the fields) follows on 2026-12-26. Nothing that passes
-between devices or servers changes, so only the files are deployed. Its gates are under "Gates".
+between devices or servers changes, so only the files are deployed. Its gates are under "Gates". It
+went live the same day (`ffa011b`): the live check passed (all 77 files and the headers the same),
+and so did the smoke test and every job of `CI`. The scheduled `CI` run of 25 December, on Stage 49,
+had failed in one job: a scenario looks for the name of a video that may be seen once in all that
+the page logs, the video was called "clip", and that is also one of the 1,296 words from which the
+security code is read as four (about one run in 320). Nothing had leaked, and the video has another
+name since Stage 51.
+
+Stage 51 (the app is called Atonashi, and its address is `https://atonashi.pages.dev`) follows.
+What devices, files and servers already agree on keeps the first name, so that pages, files and
+links from before go on working (`docs/ARCHITECTURE_FREEZE_STAGE_51.0.md`). The app was then tried
+between two networks with the speed, the length and the queues of real lines, and there the first
+file on a fresh connection stood still for seconds, as it does on Stage 50: on some lines most of it
+had not arrived when the test gave up. What a connection has on its way now follows what it carries,
+no packet waits by itself for its confirmation, and a sending row counts what has arrived. The files
+and the Worker are deployed. The Worker names the site in its own address and in `/healthz`, and lets
+a device back in from another network at once. Its gates are under "Gates".
 
 What changed since the last checkpoint (details in `CHANGELOG.md`, 2026-11-27 and 2026-11-28):
 
@@ -221,8 +241,8 @@ What changed since the last checkpoint (details in `CHANGELOG.md`, 2026-11-27 an
   not to be kept in an index. On a join link the dashboard now shows at once, where an empty
   area a screen tall used to stand above it until the app's script had run. One box on the
   landing page says what it means: "Limits". A second deploy that evening added a table that
-  compares Ephera with Bluetooth, AirDrop and Quick Share, and upload links (Stage 30).
-- Ephera can be installed as an app: Chrome and Edge on a computer and Chrome on Android
+  compares Atonashi with Bluetooth, AirDrop and Quick Share, and upload links (Stage 30).
+- Atonashi can be installed as an app: Chrome and Edge on a computer and Chrome on Android
   install it, Safari adds it to the Home Screen or the Dock. It opens in a window of its own,
   on the dashboard, and is otherwise the website: no service worker, nothing kept. "Install
   app" appears while the browser offers it, except on phones and while a room is open
@@ -403,7 +423,7 @@ with a GPS position, ticked and unticked, and count a message and a file that ar
 nobody looks); the layout gate; the cross-browser gate; the relay gate (73 scenario checks:
 the full list's 72 and `relay-runtime-config`); the 100 MB run (peak heap growth about 1.5 MB,
 within 0.26 MB of the start after GC, peak `bufferedAmount` 2.9 MB); and the Cloudflare copy
-(see its row). Pillow, an image library that is not Ephera's, read JPEG, PNG, WebP and TIFF
+(see its row). Pillow, an image library that is not Atonashi's, read JPEG, PNG, WebP and TIFF
 files before and after: the GPS block was gone, the camera's make was still there, the pixels
 were identical, and 41 to 45 bytes had changed in each. In scratch copies, 32 changes were made
 to the location and alert code in turn, and 7 to the live check and the old address's
@@ -459,7 +479,7 @@ was fetched with the first file, too late once the server was gone (it now start
 connect screen); and a guest that typed a wrong join code sent passphrase proofs the host
 derived ahead of the code's seal, so in 2 runs of 5 the host saw it leave before it could say
 the code was wrong (6 of 6 after). A file dropped beside the send box was opened by the
-browser in Ephera's place, ending the session; the page now takes it. `forged-message` now
+browser in Atonashi's place, ending the session; the page now takes it. `forged-message` now
 uses a sender from before Stage 37, as its tamper needs metadata in plaintext, which two
 current devices no longer send. Two runs of the offline gate each failed in one pairing on a
 message the browser logs by itself: WebKit's "Error sending binary data through
@@ -604,7 +624,7 @@ yet" after a reconnect, though their passphrases matched. Every X25519 key is no
 one function that tries again on that failure; in WebKit, 3,000 keys and 300 quantum-safe
 exchanges then all succeeded, 8 refusals made good.
 
-Then, on Stage 43 (Ephera's own relay), these were run again and passed, on Node 22: the
+Then, on Stage 43 (Atonashi's own relay), these were run again and passed, on Node 22: the
 zero-memory scan; `npm test`, with the new tests of the relay's channel (its exchange, the
 commitment, a record changed, dropped, repeated or reordered, and two sessions joined by a relay
 in the middle, where nothing opens), of the desk and the relay on the server (tickets, the
@@ -613,11 +633,11 @@ waiting cap, the day's allowance, text refused, a message too large), and of `/r
 fast E2E (63 scenario checks) and the full E2E (90 scenario checks and the GC check), each with
 the new `relay-fallback` (no direct route: the relay after the wait, and an 8 MiB file cut off
 partway, finished on the relay with a new security code and the same fingerprint) and
-`hide-address-ephera-relay` from either device (the device that hides sends no offer, answer or
+`hide-address-atonashi-relay` from either device (the device that hides sends no offer, answer or
 candidate), and the full one with `relay-limit` (the day's allowance spent: the next two devices
 are both told at once, and the host keeps its room); every text those two showed in Hindi
 (9,239 and 12,331), checked for English left in it; the cross-browser gate, 9 pairings, 3 of
-them with the address hidden and through Ephera's relay; the offline gate, all 9 pairings; the
+them with the address hidden and through Atonashi's relay; the offline gate, all 9 pairings; the
 Cloudflare copy's tests, with the relay pipe's own, and its remote E2E (11 fast, 62 full); the
 100 MB performance check (peak heap growth about 1.4 MB on the sending page and 0.9 MB on the
 receiving one, back near the baseline after GC, peak `bufferedAmount` 3.1 MB); the soak; and the
@@ -630,10 +650,10 @@ way: the relay's count for the day lived in the pipe's memory, and Cloudflare ma
 pipe to sleep, which lost it; the count now goes with each socket, and a test that lets the pipe
 fall asleep shows the allowance still ends. A device whose relay was refused waited out its own
 deadline after the other had given up; both now stop at once. The footer and the landing page
-still said that Ephera's server never receives a file; they now say what it does. With the
+still said that Atonashi's server never receives a file; they now say what it does. With the
 relay's sentence always shown, the start page at 320 px in DejaVu Sans was 2,872 px tall (as the
 live site, with its TURN server, already was); the footer now says it all in two paragraphs, at
-2,786 px. A test that needed a device that never connects asked only for a relay; Ephera's relay
+2,786 px. A test that needed a device that never connects asked only for a relay; Atonashi's relay
 now connects it, and on Node 20 did so before the test let go, so that test runs on a server
 without the relay. Run locally, workerd ends a connection its Durable Object closed about ten
 seconds later; Cloudflare itself does in about 50 ms, and Chromium reports the close after
@@ -676,7 +696,7 @@ live and stopped from either side, and a file sealed and opened, in memory and t
 every refusal said; every text those two showed in Hindi (9,426 and 12,337), checked for
 English left in it; the cross-browser gate, all 9 pairings, each now also showing a screen
 both ways (where WebKit shows its own, up to the picture going: its test build makes no frames
-from a canvas) and through Ephera's relay not offering one; the offline gate, all 9 pairings;
+from a canvas) and through Atonashi's relay not offering one; the offline gate, all 9 pairings;
 the checks of Stages 41 and 42 in all 9 pairings, and a new one for Stage 45 in the 6 pairings
 of two different engines: a file sealed in one and opened in the other byte for byte, and a
 video, a recording and a text seen once; the Cloudflare copy's tests and its remote E2E (11
@@ -699,7 +719,7 @@ in DejaVu Sans, and the layout gate's limit moved from 2,850 px to 3,350 px. In 
 every gate, one pairing of the cross-browser gate failed (WebKit making the room, Chromium
 joining): WebKit's press of Show my screen left no trace on either page. In about 450 pairings
 run since, with logging and without, it failed once more, the other way round (Chromium's
-picture not shown by WebKit within 20 s), and never again; the cause was not found in Ephera.
+picture not shown by WebKit within 20 s), and never again; the cause was not found in Atonashi.
 A failed check now also prints each page's screen button and the picture it is showing. Run
 again, the gate passed in all 9 pairings.
 
@@ -715,14 +735,14 @@ and a call ringing and then live with both cameras on at every width, in English
 never over the end of the page; the fast E2E (74 scenario checks) and the full E2E (101 and the
 GC check), among them a call (asked first, with nothing sent; voice both ways; mute; the camera
 on, switched and off; a screen during it; declined, unanswered and missed; both pressing at
-once; a hang-up racing the answer; a dropped connection; an older device), Ephera in a browser
-without WebRTC (joining, making a room, both at once, files each way through Ephera's relay
+once; a hang-up racing the answer; a dropped connection; an older device), Atonashi in a browser
+without WebRTC (joining, making a room, both at once, files each way through Atonashi's relay
 with the same security code), a sealed note (sealed, opened from its link with the fragment
 gone from the address bar, the wrong words refused, nothing sent anywhere, closing clearing
 it), nearby devices off through Tor, and a page given blank pictures; every text those two
 showed in Hindi (9,845 and 13,109), checked for English left in it; the cross-browser gate, 15
 pairings: the 6 direct ones each now also making a call both ways, each side hearing the other
-by the browser's own count of sound packets, the 3 through Ephera's relay offering neither a
+by the browser's own count of sound packets, the 3 through Atonashi's relay offering neither a
 call nor a screen, and 6 with a Firefox set up as Tor Browser 16 is at its Safer level (WebRTC,
 camera and microphone off, fingerprinting resisted, no JIT, WebAssembly or downloaded fonts),
 which made a room by link for each engine and joined each one's room by code, through the
@@ -737,7 +757,7 @@ the full E2E with `relay-runtime-config` and Hide my address through the relay, 
 checks. Found on the way: closing the sealed note's window cleared what it held, but the page
 went on showing the note, the link and the words, out of sight, until it was opened again; the
 page is cleared as it closes now. In a browser without WebRTC, the browser check was drawn
-before the page knew that Ephera's relay was there, and stayed at "Blocked: WebRTC
+before the page knew that Atonashi's relay was there, and stayed at "Blocked: WebRTC
 unavailable"; it is drawn again once the page knows. Show my screen was offered in a browser
 without WebRTC, where it cannot work; it is not now. Stopping a screen at the moment the other
 device pressed Watch could leave the next screen unable to show; a request that carries an
@@ -758,10 +778,10 @@ card holding Talk live and Show my screen 20 px after Send at every width from 3
 and clipped at none; the fast E2E (74 scenario checks) and the full E2E (101 and the GC check),
 among them the call, where at 1280 px the card sits under Receive (the same left edge, 20 px
 under it) and beside Send, holds both buttons and says nothing while both can be pressed, and
-Ephera through its relay with one or both browsers lacking WebRTC, where a browser that has it
+Atonashi through its relay with one or both browsers lacking WebRTC, where a browser that has it
 sees the card say why both buttons are off and one without sees no card; every text those two
 showed in Hindi (9,780 and 12,990), checked for English left in it; the cross-browser gate, 15
-pairings, where every pairing through Ephera's relay also finds the card saying why, and the
+pairings, where every pairing through Atonashi's relay also finds the card saying why, and the
 Firefox set up as Tor Browser finds no card; the offline gate, all 9 pairings; the checks of
 Stages 41, 42 and 45 across engines (9, 9 and 6 pairings); the Cloudflare copy's tests and its
 remote E2E (17 fast, 73 full); the 100 MB performance check (peak heap growth about 1.2 MB on
@@ -792,11 +812,11 @@ download, while the file chosen under Send stays chosen; there the transfer scre
 in one after another, the connect dot rings, what arrived has its tick, none of it moves with
 less motion asked for, and the recording dissolves when closed with its button; the call, where
 at 1280 px the card runs under Receive and Send (the same edges, 20 px under the taller); and
-Ephera through its relay with one or both browsers lacking WebRTC, where a browser that has it
+Atonashi through its relay with one or both browsers lacking WebRTC, where a browser that has it
 sees the card say why both buttons are off and one without is offered a recording; every text
 those two showed in Hindi (9,988 and 13,515), checked for English left in it; the cross-browser
 gate, in three parts of two engines each that between them hold its 15 pairings, each screen
-shown twice and the cameras on in both calls, where every pairing through Ephera's relay finds
+shown twice and the cameras on in both calls, where every pairing through Atonashi's relay finds
 the card saying why its buttons are off, and the Firefox set up as Tor Browser is offered a
 recording instead; the offline gate, all 9 pairings; the checks of Stages 41, 42 and 45 across
 engines (9, 9 and 6 pairings); the Cloudflare copy's tests and its remote E2E (17 fast, 74 full);
@@ -848,7 +868,7 @@ had its window open on nothing. Shown again and again in one room, the first scr
 seen and none of the other seven, in 6 rooms of 6, while WebKit received and decoded every frame.
 The camera went the same way: on Stage 47's code, the second to fourth calls on one connection
 stayed blank from Chromium, and from Firefox took 7.0 s, 7.8 s and more than the 8 s allowed.
-Without Ephera, a WebKit video attached after its picture had begun drew nothing, and nor did 16
+Without Atonashi, a WebKit video attached after its picture had begun drew nothing, and nor did 16
 of 16 pages that started their first at the same moment, for 9 s, with about 220 frames decoded
 in each. What brought the picture, there and in all 16, was a whole frame from the sender.
 Switching the track off and on, tried first, only seemed to: the video then has a size, but stays
@@ -872,7 +892,7 @@ same colour on the app and `#050b14` on the landing page, and a card's line 1 px
 screen and, in WebKit, half a pixel at 2x and one device pixel at 3x; a file sent across showed
 its tick on Received.
 
-Then, on Stage 49 (calls and screens through Ephera's relay, a screen's sound in Chrome and Edge,
+Then, on Stage 49 (calls and screens through Atonashi's relay, a screen's sound in Chrome and Edge,
 calls of several devices, and the sound of a call in packets of one size), these were run again
 and passed, on Node 22, after the last change to the app: the zero-memory scan; `npm test`, with
 the new tests of the live engine, on a line played in played time, and of the packets of one
@@ -881,14 +901,14 @@ call of three and its list of people at every width from 320 to 768 px, in Engli
 the fast E2E (77 scenario checks) and the full E2E (104 and the GC check, in three parts side by
 side), among them a screen with its sound, a tone in each ear; the call, whose packets of sound
 are all of one size each way with no loudness beside them, also after the connection is made
-again during it; a call, a camera, a screen with its sound and a file at once through Ephera's
+again during it; a call, a camera, a screen with its sound and a file at once through Atonashi's
 relay, there also after a dropped connection, with a browser that has none of the encoders, and
 with a device from before this stage, which is left out and told so; and a room of four, one of
 them from before this stage, where each of the others hears and sees all but itself while one
 declines, is brought in, is taken out, calls meanwhile, and drops; every text those showed in
 Hindi (17,784 and 10,729), checked for English left in it; the cross-browser gate, in three parts
 of two engines each that between them hold its 15 pairings, now calling and showing a screen both
-ways through Ephera's relay as well as directly, before and after a call, each device told apart
+ways through Atonashi's relay as well as directly, before and after a call, each device told apart
 by its tone, with a call of three around each engine, and the Firefox set up as Tor Browser
 watching a screen; the offline gate, all 9 pairings; the checks of Stages 41, 42 and 45 across
 engines (9, 9 and 6 pairings); the Cloudflare copy's tests and its remote E2E (19 fast, 76 full);
@@ -916,7 +936,7 @@ drawn by that browser itself, moved. GStreamer's own log named the reason: on th
 WebKit's Linux build hands VP8 to GStreamer's decoder for the NVIDIA chip (`nvvp8dec`, 1.24.2).
 With the build's own decoder that place passed four times in four, and in six calls in a row the
 camera was drawn after 0.1 s (0.3 s the first time). The blank picture described under Stage 48
-was that decoder's too, and not WebKit's, as said there: without Ephera, the third and fourth
+was that decoder's too, and not WebKit's, as said there: without Atonashi, the third and fourth
 cameras on one connection were blank in 10 of 10 with it, and drawn in 10 of 10 without. The
 gates now start WebKit with its own decoder; the app still asks for a whole frame when a picture
 comes and is not drawn, which the full E2E checks.
@@ -998,18 +1018,127 @@ before. The browser suites then ran in a network of their own (`docs/GATES.md`).
 the test's own: that no QR library is part of the page load was read after another page had loaded
 too, by when the page had fetched them on purpose.
 
+Then, on Stage 51 (the app's new name and address), these were run again and passed, on Node 22,
+after the last change to the app: the zero-memory scan; `npm test`; the landing page's prerendered
+HTML; the layout gate, and again with DejaVu Sans; the fast E2E (78 scenario checks) and the full
+E2E (105 and the GC check, in four parts side by side); every text the full one showed, checked for
+English left in it in Hindi (20,557 in its four parts); the cross-browser gate in its three parts
+(15 pairings); the offline gate, all 9 pairings; the checks of Stages 41, 42 and 45 across engines
+(9, 9 and 6 pairings); the Cloudflare copy's tests and its remote E2E (19 fast, 78 full); the 100 MB
+performance check (peak heap growth about 2.2 MB on the sending page and 1.5 MB on the receiving
+one, 0.2 to 0.3 MB above the start after GC, peak `bufferedAmount` 0.39 MB, where Stage 50 had 3.08);
+and the soak. The scan, `npm test`, the fast E2E and the layout gate passed on Node 20 too. The
+relay gate ran again, against a coturn 4.6.2 container on this machine with a secret made for the
+run: 108 scenario checks.
+
+A new name should change what people read and nothing else, so that was looked at from the other end.
+With the name turned back, the tree differs from Stage 50 in the lines meant to differ and in no
+other. Four things a plain replacement had changed too are as they were: the name inside the relay's
+certificate, which is part of the security code (an old page and a new one would have shown different
+ones); the start of the QR codes used without internet; the name of the Render service, which would
+have made a second one; and the name by which the Cloudflare tests reach the rooms.
+
+The suites join browsers on one machine, where nothing takes time and nothing is lost, so they had
+never shown how a file leaves over a real line. For this stage two browsers stood in networks of
+their own, with a router between them that the kernel's `netem` gave the speed, the length and the
+queue of one, and Stage 50 and the new page took turns on it. The window had been worked out by
+calculation first, and the browsers showed what that had left out. Chrome hands out four packets at
+a time. A message before a file put off the next look at the way by two minutes. A page busy for
+half a second was taken for a loss. In front of a slow line the queue was taken for the way after
+some seconds, and a message then waited up to 18. And between continents one packet by itself, a
+beat or the last frame of a greeting, left the connection crippled before its first file; packets
+recorded at the router showed that one, and Chrome's source why. The other browsers added two more.
+Safari's engine lost packets of a second file because the answer to its announcement came late and
+was taken for a longer way. Firefox 141, which the suites use, crawled between continents once beats
+went in twos: until version 146 Firefox sent with other code, which then took a late answer for a
+loss. Firefox 161 does not, and an old one sends single beats, as before.
+`client/test/flow.test.js`, `liveness.test.js` and the scenario `vanished` hold each of them, and of
+55 faults put into the rule one at a time the first finds every one. What came of it is in
+`docs/ARCHITECTURE_FREEZE_STAGE_51.0.md`.
+
+The page of Stage 50 was then joined with the new one in front of the same Worker: Chromium with
+Firefox and with WebKit, each on either side, by link and by code, directly and through the relay.
+All eight showed the same security code on both devices, and files went both ways with equal SHA-256,
+as did screens and calls. A note sealed on either page opens on the other. The old address was tried
+in Cloudflare's runtime as it will be deployed: every page visit goes on with its query, every other
+file of Stage 50 is served as it was, and a page left open there still reaches the rooms.
+
+One of them stopped once: WebKit had both tones of a screen's sound in one ear. The sound arrived in
+two channels, and what WebKit played, recorded at the sound server, had each tone on its own side,
+with a sound that began three seconds late too. It was the ear of the test. WebKit's Linux build goes
+on listening to a stream in as many channels as it had at first, and before any sound has come that
+is one. The test listens afresh each second now until it is right, and still notices a sound that is
+the same on both sides.
+
+The cross-browser gate, run again with that ear, stopped in a call of three: the picture that WebKit
+sent through the relay did not move. Three suites were running at once then, one more than this
+machine is given when WebKit is among them, and the same call passed four times out of four by
+itself. Held to four processors it failed in one round of two, and counting what each page did
+showed why. The app had a fault here since Stage 49: a page that was busy measured the time between
+two pictures in the beats it had time in, so one that was due five times a second went once. It goes
+by the clock now (`docs/ARCHITECTURE_FREEZE_STAGE_51.0.md`). The new check in `live-relay.test.js`
+fails on the code before, and notices each of five faults put into the new lines one at a time.
+
+The full E2E after that stopped in `plain`, where a passphrase is taken out while two devices are
+connected: one of them still said “Checking…” when its file had arrived. The scenario passed 75
+times in a row. Taking the passphrase out at 48 moments around the next proof of the keys met it
+twice, and the steps the page wrote down showed a good proof passed over because it came 80 ms after
+one made with the old passphrase. The same look showed that a device whose passphrase is taken out
+sent no proof unasked. Both are put right (`docs/ARCHITECTURE_FREEZE_STAGE_51.0.md`), and
+`hostile-peer` has a part that fails with either left out.
+
+The next round stopped in the Cloudflare gate, in all four parts within the same seconds: the
+machine had run out of memory, as its journal says, and every page stood still. That was no fault of
+the app, but one page went on wrongly after it. Its device had lost the server and the other device
+together, was back under a new name, and stood in the host's list twice. In a room of three a
+scenario that takes the whole network away showed the same every time, on Stage 50 too: the file
+never went on. Measured between two networks, a device that changes its network waited close to
+50 s in a room of two as well, since the server held its seat for a connection that was dead. Both
+are put right (`docs/ARCHITECTURE_FREEZE_STAGE_51.0.md`): about 5 s, in every kind of room, directly
+and through the relay. 205,000 random moves, drops, returns, leaves and strangers in 6,000 rooms
+agreed with a model of who should be in each.
+
+Reading that change once more turned up a fault older than it. A guest who gave a host key of the
+right length, in letters that take two bytes each, made the comparison throw, and a server run with
+Node ended, with everyone's rooms. On Cloudflare, tried on this machine with the live version's code,
+it cost only the connection it came from. It is a wrong key like any other now, whatever goes wrong
+over a message costs its sender only, and 900,000 random messages and 12,000 broken requests found
+nothing else.
+
+The gates passed after that, and on the test address the smoke test then took 27 s where it had taken 8.
+This laptop's sound service had stopped answering, and the page stood still at its first click until
+the browser gave up on it; Stage 50 did the same. The chime that tells of an arrival is made ready
+another way now, which never holds the page (`docs/ARCHITECTURE_FREEZE_STAGE_51.0.md`). Recorded at a
+sound server, it sounds as before in all three engines. The gates above ran once more after that
+change.
+
+The fast E2E failed once in the last check of a call of three ("heard 700 on 2 player(s)"), as one
+run had on Stage 50. In a loop, that moment passed in the first eight rounds of two runs and fell
+silent in eight of the nine after them. The pretend microphone of the tests opened a sound for every
+call and let none of them go, and a browser plays only so many at once: the clock of one more stood
+still. With the sound ended together with its track, as a device's is, 16 rounds of 16 passed. The
+app closes its own when a call ends.
+
+The run with 100 MB stopped once in `resume-slow-receiver`, which cuts the link while the receiver is
+still writing two files. They leave side by side, and on the busy machine the shorter one was whole
+before the last chunk of the other had gone, so there was nothing left to test. The scenario runs
+again in that case now, as it did when the cut itself came too late. The fast E2E stopped there as
+well, after three tries in a row. The link was cut once the sender's browser had taken everything, and
+in 22 of 32 tries, counted, not all of it had reached the other page. The scenario waits for that now,
+and 32 of 32 tested what it is for. All the gates ran again after that, the last change of this stage.
+
 | Gate | Command | Result |
 |---|---|---|
 | Zero-memory scan | `npm run scan` | pass (Node 22 and Node 20) |
 | Engine + server tests | `npm test` | pass (Node 22 and Node 20) |
 | Fast E2E | `npm run e2e:fast` | pass (Node 22 and Node 20) |
 | Full E2E | `npm run e2e` | pass, 59 scenario checks (9 of them Stage 26, 1 Stage 27 and 28, 1 Stage 29), 213 s. Every scenario that connects also checks the route the page reports. Test pages ask for the dashboard with `?e2e=1` or `?dashboard=1` since Stage 30 |
-| Layout gate | `npm run e2e:mobile` | pass (Node 22 and Node 20): 5 widths up to 768 px with a two-device session, which includes the folded encryption card, the overall line under the title on both devices, a long line that has to wrap without being cut off, the send hint and the footer; the landing page alone at 900, 1024, 1180, 1280 and 1440 px, with its guide folded and open; and the Stage 29 checks: the intro in every way it opens or fails to, a dashboard link, "About Ephera", fonts, the page without JavaScript and the page head; and the Stage 30 checks: what a search engine reads in the HTML alone, what it is shown when it runs the page in an automated browser dated five years on (the landing page, its HTML taken over and not drawn again, no errors), join and dashboard links before `app.js` has run, `robots.txt`, `sitemap.xml`, the IndexNow key and the structured data, and the comparison's seven columns and eight rows, folded to three on a phone until asked. Also passed with every system font of the page replaced by DejaVu Sans, the wide default font of a bare Linux machine such as a CI runner |
+| Layout gate | `npm run e2e:mobile` | pass (Node 22 and Node 20): 5 widths up to 768 px with a two-device session, which includes the folded encryption card, the overall line under the title on both devices, a long line that has to wrap without being cut off, the send hint and the footer; the landing page alone at 900, 1024, 1180, 1280 and 1440 px, with its guide folded and open; and the Stage 29 checks: the intro in every way it opens or fails to, a dashboard link, "About Atonashi", fonts, the page without JavaScript and the page head; and the Stage 30 checks: what a search engine reads in the HTML alone, what it is shown when it runs the page in an automated browser dated five years on (the landing page, its HTML taken over and not drawn again, no errors), join and dashboard links before `app.js` has run, `robots.txt`, `sitemap.xml`, the IndexNow key and the structured data, and the comparison's seven columns and eight rows, folded to three on a phone until asked. Also passed with every system font of the page replaced by DejaVu Sans, the wide default font of a bare Linux machine such as a CI runner |
 | Performance, 100 MB | `npm run e2e:perf` | pass: peak heap growth about 1.2 MB, back to baseline after GC, peak `bufferedAmount` 3.0 MB, within the 3 MiB flow window. A page's heap before a transfer is about 3 MB smaller than with Stage 28, because a dashboard visit no longer loads the landing page or the QR libraries |
 | Soak | `npm run e2e:soak` | pass: 60 s idle session then a 10 MB transfer; 20 connect/disconnect cycles with every session collectible |
-| Cross-browser | `npm run e2e:cross-browser` | pass: Chromium 149, Firefox 141, WebKit 26.0: the front door in each (the intro, the landing page and the invite QR code fetched when needed, a failed fetch tried again, and since Stage 30 the landing page's HTML taken over, not drawn again, by an automated browser), then all 6 pairings, both directions, SHA-256 verified. Since Stage 37 each pairing also agrees quantum-safe keys, since Stage 45 shows a screen both ways (twice each since Stage 48), and since Stage 46 makes a call both ways (with the cameras on since Stage 48). Since Stage 46, too, a Firefox set up as Tor Browser is at its Safer level connects with each engine through Ephera's relay, and a note sealed in any of the four opens in every other. Since Stage 48 the browser without WebRTC is offered a recording of its screen. Since Stage 49 the calls and the screens go both ways through Ephera's relay too, each device told apart by its tone; every packet of a call's sound is of one size; each engine is the middle of a call of three; and the browser without WebRTC watches a screen and hears it |
+| Cross-browser | `npm run e2e:cross-browser` | pass: Chromium 149, Firefox 141, WebKit 26.0: the front door in each (the intro, the landing page and the invite QR code fetched when needed, a failed fetch tried again, and since Stage 30 the landing page's HTML taken over, not drawn again, by an automated browser), then all 6 pairings, both directions, SHA-256 verified. Since Stage 37 each pairing also agrees quantum-safe keys, since Stage 45 shows a screen both ways (twice each since Stage 48), and since Stage 46 makes a call both ways (with the cameras on since Stage 48). Since Stage 46, too, a Firefox set up as Tor Browser is at its Safer level connects with each engine through Atonashi's relay, and a note sealed in any of the four opens in every other. Since Stage 48 the browser without WebRTC is offered a recording of its screen. Since Stage 49 the calls and the screens go both ways through Atonashi's relay too, each device told apart by its tone; every packet of a call's sound is of one size; each engine is the middle of a call of three; and the browser without WebRTC watches a screen and hears it |
 | Without internet | `npm run e2e:offline` | pass on Stage 36: Chromium 149, Firefox 141 and WebKit 26.0, all 9 pairings with the server stopped: the page says the server cannot be reached, the two devices swap QR codes read from pictures, check the same security code, send files both ways (SHA-256 verified), continue a 16 MiB file cut off at 20 % or more after swapping new codes, and leave; each engine with the network switched off shows the way to connect without it. Again with addresses hidden behind `.local` names (`OFFLINE_HIDE_ADDRESSES=1`, `OFFLINE_SCAN_PAUSE_MS=20000`). In CI with Chromium, in `fast-checks`. Again on Stage 37, all 9 pairings, the file that was cut off with one fingerprint on both devices, and on Stage 38 |
-| TURN relay | `npm run e2e:relay:required` | pass on Stage 30, and again on Stages 32, 33, 34, 35, 36, 37, 38, 46, 47, 48, 49 and 50, against a coturn 4.6.2 container on this machine, with a secret made for each run (59, 62, 69, 70, 73, 73, 79, 84, 103, 103, 104, 106 and 107 scenario checks; `relay-runtime-config` requires the page to say "Connected through a relay"). In CI: see the `CI` row |
+| TURN relay | `npm run e2e:relay:required` | pass on Stage 30, and again on Stages 32, 33, 34, 35, 36, 37, 38, 46, 47, 48, 49, 50 and 51, against a coturn 4.6.2 container on this machine, with a secret made for each run (59, 62, 69, 70, 73, 73, 79, 84, 103, 103, 104, 106, 107 and 108 scenario checks; `relay-runtime-config` requires the page to say "Connected through a relay"). In CI: see the `CI` row |
 | Cloudflare copy | `npm --prefix cloudflare test`, then `npm --prefix cloudflare run e2e`, with and without `E2E_FAST=1` | pass on Stage 35, in `workerd`, Cloudflare's runtime, run by Wrangler on this machine: the same 48 files, bytes and headers as the app server, the same answers to the health checks and `/runtime-config`, and the same rooms, refusals, pings and nearby devices; then the remote E2E against it, with its server pinging every 2 s (8 scenario checks fast, 46 full). Again with Cloudflare Pages in front of the Worker (`wrangler pages dev`), for the move to `ephera.pages.dev`: the same files and headers (Pages' own `Access-Control-Allow-Origin: *` taken off), nearby devices grouped by the address Pages passes on and kept apart from another, the Worker's own address sending visitors on to the same path of the site, and the remote E2E (8 fast, 46 full). Again on Stage 37 (8 fast, 50 full) and Stage 38 (8 fast, 55 full) |
 | Live check | `npm run verify:live -- <site>` | pass on Stage 35, in `npm test` (a repository made for the test: its newest commit, an older one, too few commits, a changed file, a missing file, a weaker header and bad usage), and against the app server serving this stage, committed in a scratch clone: all 48 files and the four security headers the same. On GitHub, the `Live check` workflow runs it against the public site every hour; it passed after the Stage 35 deploy (`1bdf984`), all 48 files the same. On Stage 36, against the test address and then the public site (`305955f`), all 49 files the same |
 | Deployed-site smoke test, against a local `npm start` | `STAGING_BASE_URL=http://127.0.0.1:<port> npm run e2e:staging-smoke` | pass on Stage 30 (3 checks); the remote fast list, `npm run e2e:remote:fast`, passed against the same server (8 scenarios) |
@@ -1046,7 +1175,7 @@ Also checked, outside the gates:
   automated browsers to the dashboard again, showing the landing page's HTML on a join link,
   a join link without `noindex` or with its canonical address, drawing the landing page anew
   instead of taking it over, a bundle built from changed words without the HTML, the intro or
-  "About Ephera" waiting for the HTML instead of `data-ready`, a style attribute in the HTML,
+  "About Atonashi" waiting for the HTML instead of `data-ready`, a style attribute in the HTML,
   the search files not served, no structured data, a `robots.txt` that shuts everything out,
   a wrong sitemap address, no `data-ready` mark, a year read from the clock, the guide drawn
   only in the browser, and the motion setting read in the first drawing): a gate failed each
@@ -1057,11 +1186,11 @@ Also checked, outside the gates:
   Developers' key, driven through Marionette with its own Tor client, against the test address
   at its Standard and Safer levels (Stage 46). Tor's own check saw the visit come through Tor,
   and Cloudflare showed no challenge. The page found no WebRTC and no camera or microphone,
-  said "Ready through Ephera's relay (WebRTC is off here)", showed nearby devices as off
+  said "Ready through Atonashi's relay (WebRTC is off here)", showed nearby devices as off
   through Tor (Cloudflare's mark, seen for real), and offered no call, screen, camera or
   connecting without internet; at Safer, MathML was off, as that level turns it off. A note
   sealed there opened in Chromium. A room made there by link and joined from Chromium connected
-  through Ephera's relay, each page naming the route in its own words; messages went both ways,
+  through Atonashi's relay, each page naming the route in its own words; messages went both ways,
   3 MiB arrived in Tor Browser with the same fingerprint on both devices, and 1 MiB came back
   byte for byte. In one earlier run the page had not shown nearby devices as off within 60 s,
   and what it showed instead was not recorded; in the five runs since, which record it on a
@@ -1084,7 +1213,7 @@ Also checked, outside the gates:
   internet have not been tried by hand.
 - **Stage 37 on real devices.** Quantum-safe keys were agreed between Chromium, Firefox and
   WebKit on Linux, where WebKit exports an X25519 public key that is not the one it derives
-  with (Ephera works the key out itself). Safari on macOS and iOS has not been tried. Hide my
+  with (Atonashi works the key out itself). Safari on macOS and iOS has not been tried. Hide my
   address was tested against a coturn container, not the public site's relay, and cleaned
   Word, Excel and PowerPoint files were checked by their structure, not opened in Office.
 - **A relayed session on the public site.** "Connected through a relay" was tested with a
@@ -1128,7 +1257,8 @@ Also checked, outside the gates:
   inspection, the rich results test) need the owner's account and were not used, and whether
   the site is in their indexes is up to them.
 - **Alerts on real devices** (Stage 35). The chime, the count in the title and the pop-ups
-  were tested in Chrome on Linux, and the vibration with a stand-in.
+  were tested in Chrome on Linux, the chime since Stage 51 in Firefox and WebKit there too, and the
+  vibration with a stand-in.
   Whether a phone really vibrates, whether Safari plays the chime after the first tap, and
   how Windows, macOS and Linux draw the pop-up have not been seen.
 - **Location in files straight from phones** (Stage 35). Tested with files the tests build
@@ -1162,7 +1292,7 @@ checked on the deployed code (for the third of these, see the `CI` row under "Ga
 
 1. One manual session on real hardware: a phone on mobile data and a laptop on Wi-Fi, in both
    directions, including Safari on iOS in download mode, a folder sent to Chrome on Windows, and
-   several files dropped at once. Install Ephera as an app on both devices and send once from
+   several files dropped at once. Install Atonashi as an app on both devices and send once from
    the installed app (Stage 31). Send a photo taken with the phone's location on and check
    the received copy (Stage 35), and leave the receiving page in the background to hear the
    chime, feel the vibration and see the count in its title.
@@ -1175,10 +1305,12 @@ checked on the deployed code (for the third of these, see the `CI` row under "Ga
    and submitted `sitemap.xml`, which Google read at once. On 2026-12-16, after the move, the
    owner added `https://ephera.pages.dev/` the same way; Google gave it a tag of its own, which
    sits beside the first. Google verified it, took `sitemap.xml` (listed at first as "Couldn't
-   fetch") and showed the home page as indexed, all that day. The repository's website link on
-   GitHub names the new address. Left: Bing Webmaster Tools can import the site from Search
-   Console, which covers Bing and the engines that use its index; if `sitemap.xml` still reads
-   "Couldn't fetch" after a few days, submit it again.
+   fetch") and showed the home page as indexed, all that day. Left, since Stage 51: add
+   `https://atonashi.pages.dev/` the same way (its tag goes beside the two others), submit
+   `sitemap.xml` there, and once the old address sends its visits on, file a Change of Address
+   from `https://ephera.pages.dev/` to it (Settings, in the old property), which asks for the
+   301 on the old home page and the same owner on both. After that, Bing Webmaster Tools can
+   import the site from Search Console, which covers Bing and the engines that use its index.
 4. Connecting without internet (Stage 36) on real devices, at the test address: two phones,
    or a phone and a laptop, with mobile data and Wi-Fi off and one device on the other's
    hotspot. Each reads the other's code with its camera, a file goes each way, and Leave is
@@ -1209,7 +1341,7 @@ checked on the deployed code (for the third of these, see the `CI` row under "Ga
   passphrase still protects the files then, and the security card does not say
   "Quantum-safe".
 - **Pop-ups only on computers** (Stage 35): a phone's browser shows them only through a
-  service worker, which Ephera does not have. The chime plays after the first tap or key
+  service worker, which Atonashi does not have. The chime plays after the first tap or key
   press on the page, and vibration only where the browser offers it, as Chrome on Android
   does, while the page is in view.
 - **The rooms' time awake is limited too.** Cloudflare's free plan allows the account 13,000
@@ -1221,7 +1353,7 @@ checked on the deployed code (for the third of these, see the `CI` row under "Ga
   twice, Cloudflare does not say), and 100,000 Durable Object requests, of which its billing
   counts an incoming WebSocket message as one twentieth (whether the free plan's limit does,
   it does not say). Past either, connecting fails until midnight UTC; the page still loads.
-  Files pass through it only on Ephera's relay, sealed (Stage 43).
+  Files pass through it only on Atonashi's relay, sealed (Stage 43).
 
 - **The host's upload is shared** (Stage 34): it sends each device its own copy, so the
   devices it sends to divide its upload speed between them.
@@ -1249,11 +1381,11 @@ checked on the deployed code (for the third of these, see the `CI` row under "Ga
 - **A message is at most 64 KB** and is kept nowhere: it is not continued after a drop and is
   gone when the tab is closed (Stage 32).
 - **The installed app is the website in a window of its own** (Stage 31). It needs the
-  internet, sleeps when the site does, and belongs to the address `ephera.onrender.com`:
-  moving the site would mean installing it again. On iPhone and iPad it is added by hand from
+  internet, and belongs to the address it was installed from: one installed at an earlier address
+  has to be installed again. On iPhone and iPad it is added by hand from
   Safari's Share menu. The page offers "Install app" only where the browser offers it, and not
   on phones or, on the landing page, between 768 and 1023 px.
-- **Ephera's relay has a daily allowance.** Since Stage 43 the public site carries a connection
+- **Atonashi's relay has a daily allowance.** Since Stage 43 the public site carries a connection
   that finds no direct route through its own relay, up to 50,000 messages a UTC day shared by
   everyone, about 2.7 GB of files, so that on Cloudflare's free plan the rooms keep their share
   of requests even if every WebSocket message counts whole. Most connections go direct and use
@@ -1268,8 +1400,9 @@ checked on the deployed code (for the third of these, see the `CI` row under "Ga
 - **A weak hand-typed passphrase can be guessed offline** by someone inside the channel who
   recorded a proof. Generated passphrases (the default) are out of reach. Closing this for typed
   ones needs a password-authenticated key exchange.
-- **A host whose network changes** (Wi-Fi to mobile data) can find its own old connection still
-  holding its seat in the room for up to a minute; the invite works again once the server notices.
+- **A page that is closed without a network** leaves its seat taken for up to a minute, until the
+  server notices, and an invite for that seat works again after that. A device whose page stays open
+  takes its own seat back at once, from whichever network it returns (Stage 51).
 - **Sharing an address still means sharing its connection slots.** One client cannot get others
   disconnected any more, but 64 sockets from one address is the cap for everybody behind it.
 - **TURN credentials are handed to any caller of `/runtime-config`** when a TURN server is
@@ -1283,16 +1416,22 @@ checked on the deployed code (for the third of these, see the `CI` row under "Ga
   for the connection and ten minutes per file. Reloading or closing either page loses it, because
   nothing is stored. A browser may still suspend a page it has put in the background; the screen
   wake lock only prevents the screen from locking.
-- **A device that vanishes is noticed after about 16 seconds.** A page that closes normally
-  closes its connection, and the other device knows at once. When it is killed, or its network
-  is cut, nothing arrives: the browser reports the connection as interrupted after about 5
-  seconds, and the app gives it 10 more to recover before it says the connection was lost. A
-  goodbye relayed by the signaling server does not shorten this, because the server is not
-  trusted to end a connection that is open between the two devices.
-- **The sending line counts what is confirmed.** It trails the receiving device by what is in
-  flight, and a file smaller than about 512 KiB is confirmed in one step, by its receipt.
+- **A device that vanishes is noticed after three seconds, or after thirty through the relay.** A
+  page that closes normally closes its connection, and the other device knows at once. When it is
+  killed, or its network is cut, nothing arrives: two devices joined directly tell each other every
+  second that they are there (Stage 33), and through the relay every ten, since each message costs
+  its allowance. The page then says that it is reconnecting, and gives up after two minutes. A
+  goodbye relayed by the signaling server does not shorten this, because the server is not trusted
+  to end a connection that is open between the two devices.
+- **The sending line and each row count what is confirmed.** They trail the receiving device by
+  what is in flight, and a file smaller than 64 KiB is confirmed in one step. Towards a device from
+  before Stage 51 only the line does, in steps of 512 KiB.
   The speed and the time left (Stage 32) are averaged over the last five seconds, so they
   follow a change of speed a few seconds late, and the time left assumes the speed holds.
+- **A very long way fills slowly** (Stage 51). Between continents the first file of a connection
+  takes about a second longer than on Stage 50 when nothing was lost there, and the ones after it
+  less (`docs/ARCHITECTURE_FREEZE_STAGE_51.0.md` has the times). After a lost packet a browser sends
+  half as much at once and takes back little with each round trip.
 - **The route shown is what the browser reports.** The page says "Connected" without a route
   when the statistics do not name the pair in use or one end is peer-reflexive, and a route
   that changes shows up to 15 seconds later. The other device's candidate type is the one
@@ -1302,10 +1441,10 @@ checked on the deployed code (for the third of these, see the `CI` row under "Ga
 - **Received file names are made portable.** Characters Windows refuses (`< > : " | ? *`) become
   `_` on every platform, and very long names are shortened.
 - **The old address sleeps at night.** Since Stage 35 the site runs on Cloudflare and answers at
-  once. `https://ephera.onrender.com` only sends visitors on to it; the `keep-awake` workflow
+  once. `https://ephera.onrender.com`, its first address, only sends visitors on to it; the `keep-awake` workflow
   keeps it running from 06:00 to 02:00 India time, and outside those hours, or when a run is
   late, a visitor who uses it waits about half a minute before being sent on.
-- **Connecting without internet** (Stage 36) needs both devices to have opened Ephera while
+- **Connecting without internet** (Stage 36) needs both devices to have opened Atonashi while
   online, since the page keeps nothing for later; a camera on each, or a photo of the other
   code; and a network that lets the two reach each other, which guest and public Wi-Fi often
   does not. It connects two devices only. See "Known Limits Left Open" in

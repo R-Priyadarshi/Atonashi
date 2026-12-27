@@ -1,5 +1,5 @@
 /**
- * EPHERA — Who may use Ephera's relay, and how much of it is left today (Stage 43)
+ * ATONASHI — Who may use Atonashi's relay, and how much of it is left today (Stage 43)
  *
  * When two devices cannot reach each other directly, or one of them hides its address, the
  * device that offers the connection asks the rooms for a relay session (signaling-core.js,

@@ -1,5 +1,77 @@
 # Changelog
 
+Entries before 27 December 2026 call the app by its first name, Ephera.
+
+## 2026-12-27
+
+### Ephera is now Atonashi (Stage 51)
+
+- **A name of its own.** Other apps are called Ephera too. *Atonashi* is Japanese: *ato* means
+  “trace” and *nashi* means “without”. The opening screen draws the eight letters, with
+  “Direct. Yours. Without a trace.” under them, and the foot of the landing page says what the two
+  words mean, in English and in Hindi. The pictures for shared links and for the install window
+  carry the new name.
+- **A new address, https://atonashi.pages.dev.** Both old ones send every visit on to it with
+  its path and query, and a browser carries over what follows the `#`, so invites and sealed notes
+  that were already sent still open. An installed app belongs to the address it was installed from
+  and has to be installed again.
+- **What was made before goes on working.** Sealed files and notes from before open as they did; a
+  new sealed file is called `sealed.atonashi`. A page still open from before connects with a new
+  one, through a room, as a nearby device or by QR codes without internet, and both show the same
+  security code. For that, the labels inside keys and codes, the first line of a sealed file and
+  the names of the Workers on Cloudflare stay as they were:
+  `docs/ARCHITECTURE_FREEZE_STAGE_51.0.md` lists them.
+- **The first file no longer stands still.** A browser sends what a page hands it as fast as it
+  dares. On a connection that had only just opened, three megabytes at once were more than a router
+  or the browser itself could hold: packets were lost by the hundred, and after each loss a browser
+  waits longer. What is on its way now follows what the connection has been seen to carry
+  (`client/flow.js`). On a home line with 20 Mbit/s up, the first 8 MB take 3.8 seconds in place of
+  11.8. On a line of 50 Mbit/s to a device far away, 12 MB take 3.0 seconds, and before they had
+  not arrived after 30.
+- **A phone that changes from Wi-Fi to mobile data carries on.** In the middle of a file that took 50
+  seconds, because the server kept the phone's seat for a connection that was already dead. In a
+  room of three the phone came back as a second entry in the list, and its file never went on. It now
+  takes its own place at once: the file stands still for about 5 seconds, also through Atonashi's
+  relay. After a lift or a tunnel, a page tries again as soon as there is a network.
+- **A message does not wait behind a file, and Pause takes hold at once.** On the same home line a
+  message sent during a large file arrives after a tenth of a second. It took more than a second,
+  and the first one more than four. On a line of 4 Mbit/s it takes less than half a second in place
+  of six to ten. Pause let another 2.7 MB through, and now less than 0.2.
+- **A row says what has arrived.** A sending row, its speed and the time left counted what the
+  browser had taken, so a small file said 100 % from its first second. They count what the other
+  device has confirmed.
+- **A camera or a screen moves better on a slow device.** Through Atonashi's relay the page sends
+  the pictures itself. While it was busy it lost count of the time, and one that was due five times
+  a second went once. They go by the clock now: in a call of three on a slowed-down computer, 2.6 a
+  second in place of 1.0.
+- **A passphrase taken out again is noticed sooner.** With two devices connected, clearing it could
+  leave one of them on “Checking…” for seconds after files were already going through. Both now say
+  what is so in about a second. Nothing was ever sent or opened that should not have been.
+- **One crafted message could stop a server run with Node.** A guest who gave a host key of the right
+  length, in letters that take two bytes each, made the comparison throw, and that ended the process
+  with everyone's rooms. It is a wrong key like any other now, and whatever goes wrong over a message
+  costs only the connection it came from. On Cloudflare, where the site runs, it never went further
+  than that.
+- **The first click never waits for the sound service.** At the first click the page makes ready the
+  chime that tells of an arrival, in a way that waits for the computer's sound service. Where that had
+  stopped answering, the whole page stood still for 5 to 20 seconds. The same two notes are now played
+  in a way that never holds the page. Safari keeps the old way, the only one it allows a page that is
+  out of sight.
+- **Lines that break well with the longer name.** “Atonashi cannot read it, and keeps none of
+  it.” no longer parts “read” from “it” on a phone and in the picture for shared links, the foot
+  of the page is one line on a wide screen and centred on a narrow one, and the example's two
+  devices keep room between the name and “Connected directly”.
+- **A test that failed one time in 320.** It looks for the name of a video that may be seen once in
+  everything the page logs, and the video was called “clip”, which is also one of the 1,296 words
+  a spoken code is drawn from. It has another name now. Nothing had leaked.
+- **A test that fell silent.** The pretend microphone of the call tests opened a sound for every
+  call and let none of them go, and a browser plays only so many at once: after enough calls on one
+  page, the last check heard one voice of two. The sound now ends with its track, as a device's
+  does. The app itself always let go of its own.
+- **Two tests that looked at the wrong moment.** One cut the link when a file was already whole,
+  or before all of it had arrived. The other listened to a screen in Safari's engine before any sound
+  had come, and went on hearing one channel; what the page played had two.
+
 ## 2026-12-26
 
 ### "Nobody in between.": the landing page drawn afresh, with calls and screens, and a fuller comparison (Stage 50)

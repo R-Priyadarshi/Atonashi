@@ -44,4 +44,4 @@ class Ear extends AudioWorkletProcessor {
   }
 }
 
-registerProcessor('ephera-ear', Ear);
+registerProcessor('atonashi-ear', Ear);

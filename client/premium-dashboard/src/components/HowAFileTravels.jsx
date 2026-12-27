@@ -5,13 +5,13 @@ import usePlay from '../usePlay';
 // What happens when someone presses Send, in four steps, as the app does it: the server
 // introduces the two (client/app.js, signalling), keys are agreed over the connection itself
 // (client/pq-link.js, client/crypto.js), the file crosses in sealed pieces (client/sender.js),
-// through Ephera's relay where there is no direct route (client/relay.js), and the receiver
+// through Atonashi's relay where there is no direct route (client/relay.js), and the receiver
 // checks each one and answers with a receipt.
 const CODE = '7KQ2 M9XD';
 const STEPS = [
   {
     title: 'The server introduces them',
-    text: "The two browsers find each other through Ephera's server. It passes on how to connect, and never learns a file name or the passphrase.",
+    text: "The two browsers find each other through Atonashi's server. It passes on how to connect, and never learns a file name or the passphrase.",
     server: 'Introducing',
     sender: 'Joining',
     receiver: 'Joining'
@@ -244,7 +244,7 @@ export default function HowAFileTravels() {
 
       <div className="mech-body">
         <div className="mech-stage" data-step={step} data-play={play} aria-hidden="true">
-          <Label side="server" name="Ephera’s server" state={now.server} run={run} />
+          <Label side="server" name="Atonashi’s server" state={now.server} run={run} />
           <Picture step={step} run={run} pair={pair} />
           <div className="mech-labels">
             <Label side="from" name={pair.from[1]} state={now.sender} run={run} />

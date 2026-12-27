@@ -128,6 +128,7 @@
   - Cancel, abort and channel death must release a sender waiting on the window
   - Without negotiated `flow-v1`, no `MSG_ACK` is sent and no window is applied
   - Flow control must not add buffering on either side
+  - Since Stage 51 a connection has a window of its own as well; see "What Is On Its Way" below
 
 - Download Mode (Stage 23):
   - Holding a received file in memory is allowed only in the receiver-selected download mode
@@ -144,9 +145,10 @@
   - A failure before a room is entered must leave no open socket and no disabled control behind
   - A host that has shared an invite keeps its room through a peer drop-out and through a signaling outage
   - Recovery state is RAM-only and is cleared on cleanup
-  - Passphrase verification must converge whenever both devices hold the same passphrase, however it was entered;
-    inbound handshake work must stay rate limited
-  - ABORT and META control frames must be processed in arrival order
+  - Passphrase verification must converge whenever both devices hold the same passphrase, or none, however they
+    came to it; a device whose passphrase changes or is taken out must prove itself unasked
+  - Inbound handshake work must stay rate limited; of the proofs that come too soon, the newest waits for its turn
+  - ABORT and META control frames must be processed in arrival order, except for a proof that waits for its turn
   - Every session ending the person did not ask for must be explained on screen
   - The dashboard must state one next action for every reachable state
 
@@ -273,7 +275,7 @@
   - The browser's first drawing of the landing page must match that HTML exactly; the landing
     page's script takes it over and must not draw it again. Nothing in that first drawing may
     depend on the device, the clock or the window
-  - The intro and "About Ephera" must wait for the landing page's `data-ready` mark, never for
+  - The intro and "About Atonashi" must wait for the landing page's `data-ready` mark, never for
     its HTML, which is there from the start
   - How a browser is driven must not change what it is shown: search engines run pages in
     automated browsers. Test pages ask for the dashboard with `?e2e=1` or `?dashboard=1`
@@ -285,19 +287,19 @@
   - Nothing written into the HTML may need a style attribute: the Content Security Policy
     refuses them
   - The comparison may say only what anyone can check about the other products, must keep
-    the questions on which Ephera answers No, and must say when something else is the
+    the questions on which Atonashi answers No, and must say when something else is the
     better choice. It stays a table named by its heading, readable down to 320 px
   - `robots.txt` must not keep search engines out of the page or of anything it needs to be
     drawn; the server serves it, `sitemap.xml` and `indexnow-key.txt` by name at the top only
 - Installable as an App (Stage 31):
-  - Ephera must be installable without a service worker, and nothing may be kept on the
+  - Atonashi must be installable without a service worker, and nothing may be kept on the
     device to make it so
   - The manifest is served only by its name at the top, as `application/manifest+json`, and
     every icon and screenshot it names must exist at the size it names
   - The installed app opens on the dashboard and is otherwise the website
   - "Install app" may show only while the browser offers it, never in the HTML, never while a
     room is open, and only where its bar keeps to one row. Pressing it opens the browser's own
-    dialog, which Ephera neither imitates nor suppresses
+    dialog, which Atonashi neither imitates nor suppresses
 - Nearby Devices, Messages and Speed (Stage 32):
   - A message is shown and never saved, joins no run, is not continued after a drop, and is
     sent only to a peer that advertises `text-v1`; the receiver refuses one that says, or
@@ -372,7 +374,7 @@
   - Cleaning happens on the device before sending; a file that cannot be cleaned without
     breaking it is sent as it is, and the summary says so
   - Nothing of this is kept anywhere but the page's memory
-- Ephera's Relay (Stage 43):
+- Atonashi's Relay (Stage 43):
   - Data goes through the relay only when no direct route has opened (8 seconds, or the
     connection has failed), or when a device hides its address or takes only relays and has no
     TURN server of its own
@@ -396,20 +398,20 @@
     seal, and words that sealed something are not used again
   - Each piece is sealed with AES-256-GCM, bound to the header and to its place, under a key
     from the words by PBKDF2-SHA-256 at 600,000 rounds and a new salt each time
-  - A header outside what Ephera makes (another version, rounds outside 100,000 to
+  - A header outside what Atonashi makes (another version, rounds outside 100,000 to
     10,000,000, pieces outside 64 KiB to 16 MiB) is refused before any work is done
   - Nothing of a sealed file that does not open, or is cut short, is saved
   - Show only takes photos, videos, recordings and texts, known by their bytes on both
     devices: at most ten at once and 200 MiB held unseen; a photo up to 25 MiB, a video or a
     recording up to 100 MiB, a text up to 1 MiB; anything but a photo goes only to a device
     that offers `view-media-v1`
-  - A screen is offered only on a checked connection that is not through Ephera's relay, and
+  - A screen is offered only on a checked connection that is not through Atonashi's relay, and
     nothing of it is sent until the other device presses Watch and asks for it
   - The descriptions for a screen go over the connection itself and carry no addresses
   - A connection carries one screen at a time, and once nobody is watching or asked to, the
     browser stops taking the screen
 - Talk Live, Sealed Notes, Browsers Without WebRTC (Stage 46):
-  - A call is offered only on a checked connection that is not through Ephera's relay, to one
+  - A call is offered only on a checked connection that is not through Atonashi's relay, to one
     device at a time that offers `call-v1`, and nothing of it is sent until that device
     presses Answer
   - The microphone is asked for only by a press of Talk live or Answer, and the camera only by
@@ -428,9 +430,70 @@
     seven words of 1,296 (72 bits), PBKDF2-SHA-256 and AES-256-GCM with its 18-byte header as
     associated data; a version, rounds or size outside these is refused before any work
   - Closing the note sheet clears the note, the link and the words from the page
-  - A browser without WebRTC connects through Ephera's relay from the start, or not at all; it
+  - A browser without WebRTC connects through Atonashi's relay from the start, or not at all; it
     is never offered a call or a screen
   - The rooms show no device as nearby whose visit Cloudflare marks as through Tor (T1), and
     only the site's own front sets that mark: one a visitor sends is dropped
+- The App's First Name (Stage 51):
+  - The app was called Ephera until December 2026. The name stays wherever devices, files and
+    servers already agree on it, so that pages still open, sealed files and links already sent go
+    on working: in the labels of the keys, the security code, the spoken codes and the relay's
+    certificates, at the start of a QR code that connects without internet or checks the security
+    code, in the first line of a sealed file, in the header the site's front sends the rooms, and
+    in the names of the Workers and of the object that holds the rooms
+  - A sealed file ending in `.ephera` can be chosen like one ending in `.atonashi`; the old ending
+    is not written any more
+  - The old address goes on carrying the rooms and the relay for pages still open there, and sends
+    every page visit on to the new one with its path and query
+- What A Message Can Cost (Stage 51):
+  - Whatever goes wrong over a message closes the connection it came from (`1011`) and touches no
+    other: one server holds everyone's rooms
+  - Secrets are compared by their bytes, in the same time whatever they hold, and at any length
+- The First Click (Stage 51):
+  - Nothing is made ready then that can hold the page. An audio context, which waits for the
+    computer's sound service, is made only as a person calls, answers or watches, with several devices
+    or through the relay, and in Safari for the chime
+- Back From Another Network (Stage 51):
+  - A device that enters a room it is already in takes the place of its old connection, which is
+    closed: known by the room's host key, or by the session marker it entered with, and always with
+    the room's join key. Nobody else gets in that way, nor does a device that gave no marker
+  - The room has as many devices, the same owner and the same seats afterwards. The guests are not
+    told that a host left which only changed its connection, and the room passes to nobody
+  - The host knows a device that comes back by its marker, whether or not the connection with it
+    broke: it is the same line in the list, and its transfers go on
+  - A device back at the server whose connection goes through the relay is asked for a word at once,
+    and until it answers may be no quieter than on a direct connection. Bytes that were still on
+    their way are no answer
+  - When the browser says that there is a network again, the next attempt does not wait, and the
+    pauses after it begin again
+- What Is On Its Way, And What A Row Says (Stage 51):
+  - Between two devices that both advertise `flow-v2`, not through Atonashi's relay, everything one
+    sends the other shares one window (`client/flow.js`) on top of each transfer's own 48 chunks. It
+    follows what the connection has been seen to carry, and is never more than 384 KiB on a short
+    way, or 32 KiB for each millisecond of a longer one's round trip, of which at most a second counts
+  - Looking for room and taking it are one step: two transfers never take the same room
+  - The window never holds everything back: with nothing on its way one chunk may always go, and one
+    chunk of a message or an offer may go whatever is on its way
+  - A way that has run empty is filled at the best speed seen, two chunks ahead at most. A chunk
+    that waits for its time goes at that time or at the next confirmation, whichever comes first, so
+    a page whose timers are slowed down goes on sending
+  - The beats that push a chunk are those of Stage 33 and say nothing. They follow a chunk only under
+    this window, at most 14 of them, and only until the first chunk on the empty way is confirmed
+  - On a connection of its own to a device that advertises `alive-v1`, no packet waits alone until the
+    other browser confirms it: beats go in twos, and two answer the end or the abort of a transfer,
+    every message about one, and the confirmation that leaves nothing of one on its way. Firefox
+    before version 146, which sends with other code, sends single beats and no such answer. A beat
+    is never answered, so two devices never go on answering each other
+  - What it follows is only ever what the other device confirmed, and confirming early, late or never
+    can change how fast that device is sent to, and nothing else. An answer that confirms no chunk
+    only says how long the way is, and never that it has become longer
+  - While a transfer goes on, its way counts as longer only when two chunks say so, the second sent
+    after the first was confirmed, and both found the line idle: a queue in front of it is no way
+  - It holds sizes and times, nothing of what is sent, and starts from nothing on a new connection
+    and whenever this one may have taken another way
+  - A sending row, its speed and the time left count what the other device has confirmed. Towards a
+    device without `flow-v2` they count what was handed over, as they always did, and its files keep
+    to the 48 chunks alone; so do files through the relay, where every confirmation counts as a
+    message
 
 If a behavior is not listed here, it is forbidden.

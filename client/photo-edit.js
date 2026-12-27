@@ -1,5 +1,5 @@
 /**
- * EPHERA — Black out and crop, before a photo is sent (Stage 40).
+ * ATONASHI — Black out and crop, before a photo is sent (Stage 40).
  *
  * Boxes are solid black and are drawn into the pixels of a new image: unlike a blur, there
  * is nothing under them left to bring back. The new image is drawn on a canvas, which keeps

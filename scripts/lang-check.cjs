@@ -16,13 +16,13 @@ const CLIENT = path.join(__dirname, '..', 'client');
 
 // Said the same way in every language the page has.
 const SAME_EVERYWHERE = [
-  'Ephera', 'ephera.pages.dev', 'files.zip', 'AES-256-GCM', 'X25519', 'ML-KEM-768', 'SHA-256', 'CPace',
+  'Atonashi', 'atonashi.pages.dev', 'files.zip', 'AES-256-GCM', 'X25519', 'ML-KEM-768', 'SHA-256', 'CPace',
   'WebRTC', 'STUN', 'TURN', 'ICE', 'DTLS', 'JSON', 'QR', 'PDFs', 'PDF', 'JPEG', 'PNG', 'GIF', 'WebP', 'HEIC', 'EXIF', 'ZIP',
   'MB/s', 'KB/s', 'GB', 'MB', 'KB', 'B/s', 'ms', 'Wi-Fi', 'VPNs', 'VPN', 'Chrome', 'Edge', 'Firefox', 'Safari', 'Opera', 'Tor Browser', 'Tor',
   'Samsung Internet', 'Android', 'iPhone', 'iPad', 'iOS', 'Windows', 'macOS', 'Mac', 'Linux', 'Chromebook', 'PC',
   'LocalSend', 'PairDrop', 'Wormhole', 'WeTransfer', 'AirDrop', 'Quick Share', 'Google', 'Apple', 'Word', 'Excel',
   'PowerPoint', 'OpenDocument', 'Office', 'Esc', 'Ctrl', 'Enter', 'Shift', 'ID', 'URL', 'UTF-8', 'EFF', 'Start', 'Dock',
-  'Share', 'Add to Home Screen', 'Add to Home screen', 'Add to Dock', 'File', 'Install app', 'Install Ephera', 'RTCIceServer',
+  'Share', 'Add to Home Screen', 'Add to Home screen', 'Add to Dock', 'File', 'Install app', 'Install Atonashi', 'RTCIceServer',
   'IP', 'CRC', 'UTC', 'R Priyadarshi', 'Cloudflare', 'Render',
 ];
 const ALLOWED = new RegExp(

@@ -1,5 +1,5 @@
 /**
- * EPHERA — Scheduler Liveness Test (Stage 4)
+ * ATONASHI — Scheduler Liveness Test (Stage 4)
  *
  * GOAL:
  * Prove the transport scheduler does not deadlock when one producer's
@@ -9,9 +9,9 @@
  * can block progress for all other producers.
  */
 
-import { EpheraTransport } from '../transport.js';
-import { EpheraSender } from '../sender.js';
-import { EpheraReceiver } from '../receiver.js';
+import { AtonashiTransport } from '../transport.js';
+import { AtonashiSender } from '../sender.js';
+import { AtonashiReceiver } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
 
 const _dec = new TextDecoder();
@@ -70,8 +70,8 @@ async function drainStream(stream) {
 export async function runSchedulerLivenessTest() {
   console.log('--- STARTING SCHEDULER LIVENESS TEST ---');
 
-  const transportA = new EpheraTransport();
-  const transportB = new EpheraTransport();
+  const transportA = new AtonashiTransport();
+  const transportB = new AtonashiTransport();
 
   transportA.onSend = (data) => transportB._handleIncoming(data);
   transportB.onSend = (data) => transportA._handleIncoming(data);
@@ -79,7 +79,7 @@ export async function runSchedulerLivenessTest() {
   await transportA.open();
   await transportB.open();
 
-  const receiver = new EpheraReceiver(transportB);
+  const receiver = new AtonashiReceiver(transportB);
   const sessionManager = new SessionManager();
   receiver.onSessionEvent = (event) => sessionManager.handleEvent(event);
   receiver.start();
@@ -102,8 +102,8 @@ export async function runSchedulerLivenessTest() {
     };
   };
 
-  const senderStalled = new EpheraSender(transportA, { weight: 1, meta: { name: 'stalled' } });
-  const senderFast = new EpheraSender(transportA, { weight: 1, meta: { name: 'fast' } });
+  const senderStalled = new AtonashiSender(transportA, { weight: 1, meta: { name: 'stalled' } });
+  const senderFast = new AtonashiSender(transportA, { weight: 1, meta: { name: 'fast' } });
 
   // Start both; do not await the stalled transfer.
   senderStalled.start(createStalledStream()).catch(() => {});

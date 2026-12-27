@@ -1,5 +1,5 @@
 /**
- * EPHERA — App Server (Static Client + Same-Origin Signaling)
+ * ATONASHI — App Server (Static Client + Same-Origin Signaling)
  *
  * Purpose:
  * - Serve the browser client (static files)
@@ -110,9 +110,9 @@ function requestHost(req) {
     .replace(/^\[|\]$/g, '');
 }
 
-// Stage 35: Ephera runs on Cloudflare now (cloudflare/), where it never sleeps. A visitor to
+// Stage 35: Atonashi runs on Cloudflare now (cloudflare/), where it never sleeps. A visitor to
 // an old address is sent on, path and query kept; the health checks still answer here.
-const MOVED = new Map([['ephera.onrender.com', 'https://ephera.pages.dev']]);
+const MOVED = new Map([['ephera.onrender.com', 'https://atonashi.pages.dev']]);
 
 function setSecurityHeaders(res) {
   // No request logging; no identifying headers.
@@ -166,7 +166,7 @@ function onRequest(req, res) {
     if (pathname === '/healthz') {
       writeJson(res, 200, {
         ok: true,
-        service: 'ephera-app',
+        service: 'atonashi-app',
         signalingReady: !!signalingReady,
         stopping: !!stopping,
       });
@@ -222,7 +222,7 @@ function trackSocket(socket) {
   });
 }
 
-// Same-origin signaling is the default deployment target. Ephera's relay (Stage 43) runs at
+// Same-origin signaling is the default deployment target. Atonashi's relay (Stage 43) runs at
 // /relay unless RELAY=off; createRuntimeConfig above has already refused any other value.
 signaling = createSignalingServer({
   server,

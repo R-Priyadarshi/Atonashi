@@ -1,4 +1,4 @@
-// Stage 49: a call or a screen through Ephera's own relay (client/relay.js), for two devices
+// Stage 49: a call or a screen through Atonashi's own relay (client/relay.js), for two devices
 // that cannot reach each other directly, or one that hides its address.
 //
 // A direct connection carries sound and pictures by itself. The relay carries sealed messages
@@ -377,7 +377,7 @@ class SoundSender {
     if (this._taking !== taking) return;
     const { ctx } = hold;
     taking.source = ctx.createMediaStreamSource(new MediaStream([track]));
-    taking.node = new AudioWorkletNode(ctx, 'ephera-ear', { channelCount: this._channels, channelCountMode: 'explicit' });
+    taking.node = new AudioWorkletNode(ctx, 'atonashi-ear', { channelCount: this._channels, channelCountMode: 'explicit' });
     taking.node.port.onmessage = ({ data }) => this._block(taking, data);
     // Only what leads to the speakers is run; nothing comes out of it but silence.
     taking.source.connect(taking.node).connect(ctx.destination);
@@ -567,7 +567,7 @@ class PictureSender {
     video.playsInline = true;
     video.srcObject = new MediaStream([track]);
     const canvas = document.createElement('canvas');
-    this._taking = { video, canvas, draw: canvas.getContext('2d', { alpha: false }), encoder: null, beats: 0, whole: true, cut: false, busy: false, last: null, nextAt: 0 };
+    this._taking = { video, canvas, draw: canvas.getContext('2d', { alpha: false }), encoder: null, whole: true, cut: false, busy: false, last: null, nextAt: 0 };
     this._media.sending(this, true);
     video.play().catch(() => {});
   }
@@ -614,15 +614,16 @@ class PictureSender {
     const { video, canvas } = taking;
     const [side, beats, bitrate] = this._steps[this._step];
     const now = performance.now();
-    taking.beats += 1;
     if (this._media.held(this._line, now) > LONG_WAIT_MS * (this._media.takes(this._bits) ? LONGER : 1)) {
       this._media.narrow(now);
       return;
     }
     if (this._media.waiting(this._line) > Math.max(FEW_BYTES, (this._bits * FEW_MS) / 8000)) return;
-    if (taking.beats % (this._plain ? PLAIN_BEATS[+this._screen] : beats) || taking.busy || now < taking.nextAt) return;
+    if (taking.busy || now < taking.nextAt) return;
     if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth) return;
     if (taking.encoder && taking.encoder.encodeQueueSize > 1) return;
+    // By the clock: a page that is busy has time for pictures in few beats, and one goes in each.
+    taking.nextAt = now + ((this._plain ? PLAIN_BEATS[+this._screen] : beats) - 0.5) * BEAT_MS;
     const most = this._plain ? Math.min(side, PLAIN_SIDE[+this._screen]) : side;
     const scale = Math.min(1, most / Math.max(video.videoWidth, video.videoHeight));
     // Even sides, which the encoder works in.
@@ -682,7 +683,7 @@ class PictureSender {
       if (!taking.whole && last && last.length === bytes.length && last.every((b, i) => b === bytes[i])) return;
       taking.whole = false;
       taking.last = bytes;
-      taking.nextAt = performance.now() + (bytes.length * 8000) / this._bits;
+      taking.nextAt = Math.max(taking.nextAt, performance.now() + (bytes.length * 8000) / this._bits);
       this._media.put(this._line, t, PLAIN, bytes);
     } finally {
       taking.busy = false;

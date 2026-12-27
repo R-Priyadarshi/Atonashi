@@ -1,5 +1,5 @@
 /**
- * EPHERA — Stateless Signaling Server (CLI)
+ * ATONASHI — Stateless Signaling Server (CLI)
  *
  * ZERO-MEMORY GUARANTEES:
  * - No disk writes
@@ -39,5 +39,5 @@ process.on('SIGTERM', shutdown);
 
 /**
  * Intentionally silent.
- * If Ephera logs, Ephera remembers.
+ * If Atonashi logs, Atonashi remembers.
  */

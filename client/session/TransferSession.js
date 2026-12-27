@@ -1,5 +1,5 @@
 /**
- * EPHERA — TransferSession (Stage 3.2, CANONICAL)
+ * ATONASHI — TransferSession (Stage 3.2, CANONICAL)
  *
  * RESPONSIBILITIES:
  * - Own exactly one transfer lifecycle

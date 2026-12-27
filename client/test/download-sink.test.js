@@ -1,5 +1,5 @@
 /**
- * EPHERA — Download Sink Test (Stage 23)
+ * ATONASHI — Download Sink Test (Stage 23)
  *
  * GOAL:
  * Download mode is the one place received bytes are held instead of streamed
@@ -84,7 +84,7 @@ function testBudgetIsEnforcedWhileStreaming() {
   for (let i = 0; i < 16; i++) sink.write(pattern(64 * 1024, i)); // exactly 1 MiB
   expectThrow(
     () => sink.write(pattern(1)),
-    (e) => e instanceof DownloadBudgetExceededError && e.code === 'EPHERA_DOWNLOAD_LIMIT' && e.limitBytes === 1 * MIB,
+    (e) => e instanceof DownloadBudgetExceededError && e.code === 'ATONASHI_DOWNLOAD_LIMIT' && e.limitBytes === 1 * MIB,
     'write past the budget'
   );
   if (sink.bytes !== 1 * MIB) throw new Error('FAIL: a rejected write was still counted');

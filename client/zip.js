@@ -1,5 +1,5 @@
 /**
- * EPHERA — A batch of downloads as one zip (Stage 41)
+ * ATONASHI — A batch of downloads as one zip (Stage 41)
  *
  * In "Download when finished" mode each file is held in this tab's memory until it is
  * complete and then handed to the browser, so a batch of fifty photos is fifty downloads.

@@ -1,5 +1,5 @@
 /**
- * EPHERA — Resume after a dropped connection (Stage 26)
+ * ATONASHI — Resume after a dropped connection (Stage 26)
  *
  * A transfer cut off by a dropped connection continues from where the receiver
  * stopped, once the same room is connected again and the new connection has passed

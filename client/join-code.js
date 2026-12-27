@@ -1,5 +1,5 @@
 /**
- * EPHERA — Join codes (Stage 33)
+ * ATONASHI — Join codes (Stage 33)
  *
  * A code such as 427 913 802 is read out on one device and typed on the other. The first
  * group is the room number the server hands out (three digits, more when many rooms are

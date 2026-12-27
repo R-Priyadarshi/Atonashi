@@ -1,27 +1,27 @@
 # Deployment Notes
 
-Ephera is designed to be deployed as a **single origin**:
+Atonashi is designed to be deployed as a **single origin**:
 
 - Static client: `GET /`
 - Signaling WebSocket: `WS /signal` (upgrade; the app server accepts it on any path)
 
-- Ephera's relay: `WS /relay` (Stage 43), for two devices that cannot reach each other directly
+- Atonashi's relay: `WS /relay` (Stage 43), for two devices that cannot reach each other directly
 
-File bytes pass through the server only on Ephera's relay, and only sealed: each message is
+File bytes pass through the server only on Atonashi's relay, and only sealed: each message is
 encrypted end to end by the two devices (AES-256-GCM, keys from their own ML-KEM-768 and X25519
 exchange) before it leaves one, and the relay passes it on and keeps nothing. `RELAY=off` turns
 it off; `RELAY_MESSAGES_PER_DAY` caps what it passes in a UTC day (no cap on the app server
 unless set; 50,000 messages on Cloudflare, see `cloudflare/worker/worker.js`).
 
 A TURN server is optional and off by default. If one is configured (`ICE_SERVERS_JSON`, or the
-TURN variables below), the devices use it in place of Ephera's relay; it sees ciphertext only,
+TURN variables below), the devices use it in place of Atonashi's relay; it sees ciphertext only,
 WebRTC's DTLS, plus AES-256-GCM underneath it when a passphrase is set. The public site has none
 since Stage 43.
 
 ## Recommended Deployment
 
 1. Terminate TLS at a reverse proxy (so browsers see `https://...` and `wss://...`).
-2. Forward all requests (including WebSocket upgrades) to the Ephera app server (`npm start`).
+2. Forward all requests (including WebSocket upgrades) to the Atonashi app server (`npm start`).
 3. Disable access logs at the reverse proxy if you want the strongest "no metadata retention" posture.
 
 Why TLS matters:
@@ -30,7 +30,7 @@ Why TLS matters:
 
 ## Cloudflare (The Public Site, Stage 35)
 
-The public site, https://ephera.pages.dev, runs on Cloudflare's free plan, which needs no card.
+The public site, https://atonashi.pages.dev, runs on Cloudflare's free plan, which needs no card.
 Cloudflare Pages serves the files (`cloudflare/pages/`) and passes `/signal`, `/relay`,
 `/healthz`, `/readyz` and `/runtime-config` to one Worker (`cloudflare/worker/`) with two kinds
 of Durable Object: `Signaling`, one object that holds every room, and `RelayPipe`, one object
@@ -44,9 +44,9 @@ Once:
 
 1. `npm ci --prefix cloudflare` (Wrangler needs Node 22.19 or newer).
 2. `npx --prefix cloudflare wrangler login`, which opens the browser to sign in to Cloudflare.
-3. `npx --prefix cloudflare wrangler pages project create ephera --production-branch main`;
-   the site is then `https://ephera.pages.dev`.
-4. A TURN server of your own, if any, in place of Ephera's relay:
+3. `npx --prefix cloudflare wrangler pages project create atonashi --production-branch main`;
+   the site is then `https://atonashi.pages.dev`.
+4. A TURN server of your own, if any, in place of Atonashi's relay:
    `npx --prefix cloudflare wrangler secret put ICE_SERVERS_JSON --cwd cloudflare/worker`
    reads the JSON from its input. `ICE_TRANSPORT_POLICY` and the `TURN_*` settings of the app
    server below work the same way.
@@ -81,13 +81,36 @@ its page. A busy object takes the new code within five minutes, not at once (Clo
 default since 2026-10-30), and so does a change of secret: a live check of something new in
 the rooms waits that long.
 
+The address before Stage 51, https://ephera.pages.dev, is a Pages project of its own, `ephera`,
+bound to the same Worker. It was deployed once more after the move and needs no release since: the
+files of its last stage, which a page left open there may still ask for, and a `_redirects` file
+that sends every page visit on. To make it again, in a clone at that commit (`ffa011b`):
+
+1. `npm ci --prefix cloudflare`, then `node scripts/build-cloudflare.cjs`.
+2. Put these lines in `cloudflare/pages/dist/_redirects` (the query goes along by itself, and the
+   browser keeps what follows the `#`):
+
+   ```
+   / https://atonashi.pages.dev/ 301
+   /index.html https://atonashi.pages.dev/ 301
+   /privacy https://atonashi.pages.dev/privacy 301
+   /privacy.html https://atonashi.pages.dev/privacy 301
+   /terms https://atonashi.pages.dev/terms 301
+   /terms.html https://atonashi.pages.dev/terms 301
+   ```
+
+3. `npx --prefix cloudflare wrangler pages deploy --cwd cloudflare/pages --branch main`.
+
+Its `robots.txt` and `sitemap.xml` stay as they were, so that search engines visit the old pages
+again and find where they went.
+
 `cloudflare/test/worker.test.cjs` (`npm --prefix cloudflare test`) runs the site and the Worker
 locally (`wrangler pages dev`, `wrangler dev`) beside the app server and compares them;
 `npm --prefix cloudflare run e2e` runs the browser suite against them.
 
 ## Quick Public Staging (No Custom Domain)
 
-You can deploy Ephera to a public `https://` URL without buying a domain first.
+You can deploy Atonashi to a public `https://` URL without buying a domain first.
 
 This repo includes a Render blueprint:
 
@@ -135,7 +158,7 @@ Repository dispatch payload shape:
 {
   "event_type": "staging_deployed",
   "client_payload": {
-    "base_url": "https://ephera.pages.dev",
+    "base_url": "https://atonashi.pages.dev",
     "signal_url": "",
     "mode": "fast"
   }
@@ -149,7 +172,7 @@ Behavior:
 - `full` runs `npm run e2e:remote`.
 - Same-origin signaling is used by default unless `signal_url` is provided.
 
-## Ephera App Server
+## Atonashi App Server
 
 Run the combined static + signaling server:
 
@@ -164,8 +187,8 @@ TLS_KEY_PATH=/path/key.pem TLS_CERT_PATH=/path/cert.pem PORT=3000 npm start
 ```
 
 NOTE:
-- If you run Ephera behind a TLS reverse proxy, you normally do **not** set `TLS_*` here.
-- Ephera is intentionally silent by default. Set `VERBOSE=1` if you want startup output.
+- If you run Atonashi behind a TLS reverse proxy, you normally do **not** set `TLS_*` here.
+- Atonashi is intentionally silent by default. Set `VERBOSE=1` if you want startup output.
 - App-server mode enforces same-origin WebSocket `Origin` by default (`ENFORCE_SAME_ORIGIN=1`).
   Keep `Host` and `X-Forwarded-Proto` forwarded correctly from your reverse proxy.
 - Health endpoints are available for orchestration:
@@ -189,7 +212,7 @@ Behavior:
 
 ### Recommended: Dynamic TURN Credentials (No Static TURN Password In Clients)
 
-When using coturn REST auth (`use-auth-secret`), configure Ephera to mint short-lived TURN credentials per request:
+When using coturn REST auth (`use-auth-secret`), configure Atonashi to mint short-lived TURN credentials per request:
 
 ```bash
 TURN_URLS_JSON='["turn:turn.example.net:3478?transport=udp","turns:turn.example.net:5349?transport=tcp"]' \
@@ -202,7 +225,7 @@ npm start
 Behavior:
 - Each `GET /runtime-config` call mints a fresh TURN `username` + `credential` pair in RAM.
 - Credentials are HMAC-SHA1 signed and expire after `TURN_TTL_SECONDS`.
-- No TURN credential history is persisted by Ephera.
+- No TURN credential history is persisted by Atonashi.
 - The endpoint answers any caller (the page needs the credentials before it joins a room), so
   anybody can obtain a short-lived credential for your relay. Keep `TURN_TTL_SECONDS` short and
   cap what a credential is worth on the relay itself: in coturn, `total-quota`, `user-quota`
@@ -236,17 +259,17 @@ a platform load balancer that address is the proxy's, so **every visitor shares 
 concurrent signaling sockets in total, and one person hammering "join" puts everyone into the
 cooldown.
 
-`TRUST_PROXY` is the **number of proxies in front of Ephera that you trust** (`0`, the default,
+`TRUST_PROXY` is the **number of proxies in front of Atonashi that you trust** (`0`, the default,
 trusts none; `1`, `true`, `yes` and `on` all mean one).
 
 - Each proxy appends the address it received the request from to `X-Forwarded-For`. With
-  `TRUST_PROXY=N`, Ephera takes the Nth entry **from the right**. Whatever a client wrote into the
+  `TRUST_PROXY=N`, Atonashi takes the Nth entry **from the right**. Whatever a client wrote into the
   header itself sits further left and is ignored, so a client cannot choose the address its limits
   are counted under. (Before Stage 25 the left-most entry was used, which a client can forge
   whenever the proxy appends instead of overwriting.)
 - The value has to be an IP address; anything else falls back to the connecting socket's address.
   IPv6 clients are counted per /64 network.
-- Set it only if Ephera is reachable **solely** through those proxies. If clients can also reach
+- Set it only if Atonashi is reachable **solely** through those proxies. If clients can also reach
   the port directly, they can write the header themselves.
 - One proxy you run yourself (the Nginx and Caddy examples below): `TRUST_PROXY=1`.
 - If you set the number too low you get the address of one of your own proxies (limits are shared
@@ -258,7 +281,7 @@ and then Render's own proxy, which appends the address it saw: a Cloudflare edge
 visitors (a published example from February 2026: `X-Forwarded-For: 99.61.165.29, 104.22.17.40`,
 the visitor, then the edge). So when the entry a trusted proxy gives is one of Cloudflare's
 published addresses (the list in `server/signaling.js`, taken from cloudflare.com/ips on
-2026-12-16), Ephera takes the visitor from `CF-Connecting-IP`, which Cloudflare sets itself. From
+2026-12-16), Atonashi takes the visitor from `CF-Connecting-IP`, which Cloudflare sets itself. From
 anywhere else that header is ignored, since a client could write it. This matters most for nearby
 devices, which are grouped by this address (Stage 32). If Cloudflare adds ranges, add them to the
 list; until then an edge in a new range is counted as before. Not yet measured on the live service:
@@ -298,7 +321,7 @@ npm start
 
 ## TURN Compose Profile (Reference)
 
-This repo includes a local production-like profile with Ephera + coturn:
+This repo includes a local production-like profile with Atonashi + coturn:
 
 ```bash
 cp deploy/turn.env.example deploy/.env
@@ -307,7 +330,7 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.turn.yml up --bui
 
 Notes:
 - Set `PUBLIC_TURN_HOST` to an address reachable by browsers (not container-internal DNS).
-- Set `TURN_AUTH_SECRET` in `deploy/.env` (compose profile uses coturn REST auth + dynamic Ephera runtime credentials).
+- Set `TURN_AUTH_SECRET` in `deploy/.env` (compose profile uses coturn REST auth + dynamic Atonashi runtime credentials).
 - Open TURN relay UDP range (`TURN_MIN_PORT` to `TURN_MAX_PORT`) in your firewall/security group.
 - No persistent TURN log volume is configured (stdout only).
 
@@ -369,7 +392,7 @@ example.com {
 
 ## Operational Notes
 
-- Ephera signaling rooms are RAM-only. Restarting the server destroys all rooms.
+- Atonashi signaling rooms are RAM-only. Restarting the server destroys all rooms.
 - Keep the signaling + static server same-origin if possible (simplest and safest).
 - For NAT traversal at scale, prefer server-driven defaults (`TURN_URLS_JSON`/`TURN_AUTH_SECRET` + `ICE_TRANSPORT_POLICY`) over URL params.
 - On Render's free plan the service stops after 15 idle minutes. Since Stage 35 the service there only sends visitors on to Cloudflare, and `.github/workflows/keep-awake.yml` keeps old links quick: it opens `/healthz` every 10 minutes from 06:00 to 02:00 India time. Change the window in its `cron` lines, keeping in mind that the plan's 750 free hours a month are shared by every service on the account and that running out suspends all of them until the next month.

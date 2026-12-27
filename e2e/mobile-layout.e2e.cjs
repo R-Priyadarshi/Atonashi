@@ -239,7 +239,7 @@ function watchVisit() {
   }
   window.addEventListener('load', markReady);
   observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-ready'] });
-  window.addEventListener('ephera:preloader-complete', () => { visit.doneAt = performance.now(); });
+  window.addEventListener('atonashi:preloader-complete', () => { visit.doneAt = performance.now(); });
 }
 
 // The landing page is in front and works: its script has taken over the HTML.
@@ -555,26 +555,26 @@ async function assertVisible(page, selectors, label) {
 // `releaseLanding` lets the held landing page through (holdLanding). Until it is called the
 // intro has to stay, whatever is clicked: it is the loading screen.
 async function assertPreloader(page, width, releaseLanding) {
-  const preloader = page.locator('#ephera-preloader');
+  const preloader = page.locator('#atonashi-preloader');
   await preloader.waitFor({ state: 'visible', timeout: 2_000 });
   await assertVisible(page, [
-    '#ephera-preloader-enter',
-    '#ephera-preloader-title svg',
-    '.ephera-preloader-tagline',
-    '#ephera-preloader-status',
-    '#ephera-preloader-skip',
+    '#atonashi-preloader-enter',
+    '#atonashi-preloader-title svg',
+    '.atonashi-preloader-tagline',
+    '#atonashi-preloader-status',
+    '#atonashi-preloader-skip',
   ], `preloader ${width}px`);
 
   const report = await page.evaluate(() => {
     const tolerance = 1;
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     const selectors = [
-      '#ephera-preloader',
-      '#ephera-preloader-enter',
-      '#ephera-preloader-title',
-      '.ephera-preloader-tagline',
-      '#ephera-preloader-status',
-      '#ephera-preloader-skip',
+      '#atonashi-preloader',
+      '#atonashi-preloader-enter',
+      '#atonashi-preloader-title',
+      '.atonashi-preloader-tagline',
+      '#atonashi-preloader-status',
+      '#atonashi-preloader-skip',
     ];
     const outsideViewport = selectors.filter((selector) => {
       const rect = document.querySelector(selector).getBoundingClientRect();
@@ -603,7 +603,7 @@ async function assertPreloader(page, width, releaseLanding) {
   assert(report.appHiddenFromAssistiveTech, `preloader ${width}px: application is exposed behind the intro`);
 
   assert.strictEqual(
-    await page.locator('#ephera-preloader-status').textContent(),
+    await page.locator('#atonashi-preloader-status').textContent(),
     'Loading',
     `preloader ${width}px: status while the page loads`,
   );
@@ -624,7 +624,7 @@ async function assertPreloader(page, width, releaseLanding) {
     const visit = await page.evaluate(() => window.__visit);
     assert(visit.doneAt >= 1_700, `preloader ${width}px was gone after ${Math.round(visit.doneAt)} ms, before it had played`);
   } else {
-    await page.locator(width === VIEWPORTS[1] ? '#ephera-preloader-enter' : '#ephera-preloader-skip').click();
+    await page.locator(width === VIEWPORTS[1] ? '#atonashi-preloader-enter' : '#atonashi-preloader-skip').click();
     await page.waitForTimeout(300);
     await stillLoading('at a click');
     releaseLanding();
@@ -633,8 +633,8 @@ async function assertPreloader(page, width, releaseLanding) {
   assert.strictEqual(await page.locator(LANDING_READY).count(), 1, `preloader ${width}px opened before the landing page worked`);
 
   const released = await page.evaluate(() => ({
-    enabledClass: document.documentElement.classList.contains('ephera-preloader-enabled'),
-    revealingClass: document.documentElement.classList.contains('ephera-preloader-revealing'),
+    enabledClass: document.documentElement.classList.contains('atonashi-preloader-enabled'),
+    revealingClass: document.documentElement.classList.contains('atonashi-preloader-revealing'),
     appInert: document.querySelector('main.app').inert,
     appAriaHidden: document.querySelector('main.app').hasAttribute('aria-hidden'),
   }));
@@ -947,7 +947,7 @@ async function runViewport(browser, baseUrl, width) {
 
     try {
       await peer.goto(joinLink, { waitUntil: 'domcontentloaded' });
-      assert.strictEqual(await peer.locator('#ephera-preloader').isVisible(), false, `join link ${width}px showed the intro`);
+      assert.strictEqual(await peer.locator('#atonashi-preloader').isVisible(), false, `join link ${width}px showed the intro`);
       await peer.locator('#transfer-controls').waitFor({ state: 'visible', timeout: 20_000 });
       await peer.waitForFunction(() => document.querySelector('#security-chip').textContent.includes('Passphrase needed'), null, { timeout: 10_000 });
       await assertVisible(peer, ['#security-card', '#passphrase', '#receive-card', '#send-card', '#transfers-card'], `peer needs passphrase ${width}px`);
@@ -987,7 +987,7 @@ async function runViewport(browser, baseUrl, width) {
       await peer.locator('#ready-download').click();
       await page.locator('#file-input').setInputFiles([
         { name: 'a-file-with-a-fairly-long-descriptive-name-2026.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(300 * 1024, 5) },
-        { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('ephera\n'.repeat(400)) },
+        { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('atonashi\n'.repeat(400)) },
       ]);
       await page.waitForFunction(() => !document.querySelector('#send-file').disabled, null, { timeout: 15_000 });
       assertLayout(await readLayout(page, 'dashboard'), `host ready to send ${width}px`);
@@ -1408,7 +1408,7 @@ async function runReducedMotion(browser, baseUrl) {
   const { context, page } = await landingVisit(browser, { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   try {
     await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
-    await page.locator('#ephera-preloader').waitFor({ state: 'hidden', timeout: 6_000 });
+    await page.locator('#atonashi-preloader').waitFor({ state: 'hidden', timeout: 6_000 });
     await waitForLanding(page);
     assert.strictEqual(await page.evaluate(() => document.querySelector('main.app').inert), false, 'reduced motion: the intro did not release the page');
     const visit = await page.evaluate(() => window.__visit);
@@ -1429,8 +1429,8 @@ async function runIntroPlays(browser, baseUrl) {
   const { context, page } = await landingVisit(browser, { viewport: { width: 390, height: 844 } });
   try {
     await page.goto(baseUrl, { waitUntil: 'commit' });
-    await page.locator('#ephera-preloader').waitFor({ state: 'visible', timeout: 5_000 });
-    await page.locator('#ephera-preloader').waitFor({ state: 'hidden', timeout: 10_000 });
+    await page.locator('#atonashi-preloader').waitFor({ state: 'visible', timeout: 5_000 });
+    await page.locator('#atonashi-preloader').waitFor({ state: 'hidden', timeout: 10_000 });
     await page.waitForFunction(() => window.__visit.readyAt > 0 && window.__visit.doneAt > 0);
     const visit = await page.evaluate(() => window.__visit);
     assert(visit.doneAt >= 1_700, `the intro was gone after ${Math.round(visit.doneAt)} ms, before it had played`);
@@ -1438,7 +1438,7 @@ async function runIntroPlays(browser, baseUrl) {
     const waited = visit.doneAt - Math.max(visit.readyAt, 1_700);
     assert(waited < 1_500, `the intro stayed ${Math.round(waited)} ms after it had played and the page was there`);
     assert.strictEqual(await landingWorks(page), true, 'the intro opened onto a landing page that did not work');
-    assert.strictEqual(await page.evaluate(() => document.querySelector('#ephera-preloader-status').textContent), 'Ready', 'intro: status once the page is there');
+    assert.strictEqual(await page.evaluate(() => document.querySelector('#atonashi-preloader-status').textContent), 'Ready', 'intro: status once the page is there');
     console.log('PASS intro plays and opens by itself');
   } finally {
     await context.close();
@@ -1450,9 +1450,9 @@ async function runSkipIntro(browser, baseUrl) {
   const { context, page } = await landingVisit(browser, { viewport: { width: 390, height: 844 } });
   try {
     await page.goto(baseUrl, { waitUntil: 'commit' });
-    await page.locator('#ephera-preloader-skip').click();
+    await page.locator('#atonashi-preloader-skip').click();
     const clickedAt = await page.evaluate(() => performance.now());
-    await page.locator('#ephera-preloader').waitFor({ state: 'hidden', timeout: 8_000 });
+    await page.locator('#atonashi-preloader').waitFor({ state: 'hidden', timeout: 8_000 });
     await page.waitForFunction(() => window.__visit.readyAt > 0 && window.__visit.doneAt > 0);
     const visit = await page.evaluate(() => window.__visit);
     // Gone within the time its exit takes, counted from the click or from the page being
@@ -1488,8 +1488,8 @@ async function runLandingFetchedAgain(browser, baseUrl) {
     });
     await page.goto(baseUrl, { waitUntil: 'commit' });
     // Seen first: an element that is not in the document yet also counts as hidden.
-    await page.locator('#ephera-preloader').waitFor({ state: 'visible', timeout: 5_000 });
-    await page.locator('#ephera-preloader').waitFor({ state: 'hidden', timeout: 12_000 });
+    await page.locator('#atonashi-preloader').waitFor({ state: 'visible', timeout: 5_000 });
+    await page.locator('#atonashi-preloader').waitFor({ state: 'hidden', timeout: 12_000 });
     assert.strictEqual(await landingWorks(page), true, 'landing fetched again: the intro opened onto a landing page that did not work');
     // The same clock on both sides: the page's time origin plus its own time.
     const doneAt = await page.evaluate(() => performance.timeOrigin + window.__visit.doneAt);
@@ -1513,8 +1513,8 @@ async function runLandingNeverArrives(browser, baseUrl) {
     await page.route(LANDING_SCRIPT, (route) => route.abort());
     await page.goto(baseUrl, { waitUntil: 'commit' });
     await page.waitForFunction(() => performance.now() > 6_000, null, { timeout: 10_000 });
-    assert.strictEqual(await page.locator('#ephera-preloader').isVisible(), true, 'landing never arrives: the intro gave up early');
-    await page.locator('#ephera-preloader').waitFor({ state: 'hidden', timeout: 12_000 });
+    assert.strictEqual(await page.locator('#atonashi-preloader').isVisible(), true, 'landing never arrives: the intro gave up early');
+    await page.locator('#atonashi-preloader').waitFor({ state: 'hidden', timeout: 12_000 });
     const doneAt = await page.evaluate(() => window.__visit.doneAt);
     assert(doneAt >= 12_000, `landing never arrives: the intro went after ${Math.round(doneAt)} ms`);
     await page.locator('.app-shell-dashboard').waitFor({ state: 'visible', timeout: 2_000 });
@@ -1571,7 +1571,7 @@ async function runPartMissing(browser, baseUrl) {
 }
 
 // A link straight to the dashboard, which is what a join link is: no intro, and nothing of
-// the landing page is fetched until "About Ephera" asks for it.
+// the landing page is fetched until "About Atonashi" asks for it.
 async function runDashboardLink(browser, baseUrl) {
   const context = await browser.newContext({ viewport: { width: 320, height: 900 } });
   const page = await context.newPage();
@@ -1579,7 +1579,7 @@ async function runDashboardLink(browser, baseUrl) {
   const requests = watchRequests(page, baseUrl);
   try {
     await page.goto(`${baseUrl}?dashboard=1`, { waitUntil: 'domcontentloaded' });
-    assert.strictEqual(await page.locator('#ephera-preloader').isVisible(), false, 'dashboard link showed the intro');
+    assert.strictEqual(await page.locator('#atonashi-preloader').isVisible(), false, 'dashboard link showed the intro');
     await page.locator('.app-shell-dashboard').waitFor({ state: 'visible' });
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => document.fonts.ready);
@@ -1602,11 +1602,11 @@ async function runDashboardLink(browser, baseUrl) {
     assert.deepStrictEqual(
       requests.paths().filter((entry) => entry.startsWith('/landing-react/landing-react.js')),
       ['/landing-react/landing-react.js'],
-      'About Ephera: fetches of the landing page',
+      'About Atonashi: fetches of the landing page',
     );
-    await assertVisible(page, LANDING_SECTIONS, 'About Ephera 320px');
-    assertLayout(await readLayout(page, 'landing'), 'About Ephera 320px');
-    assert.deepStrictEqual(await readFontProblems(page), [], 'About Ephera: fonts');
+    await assertVisible(page, LANDING_SECTIONS, 'About Atonashi 320px');
+    assertLayout(await readLayout(page, 'landing'), 'About Atonashi 320px');
+    assert.deepStrictEqual(await readFontProblems(page), [], 'About Atonashi: fonts');
 
     await page.locator('#hero').getByRole('button', { name: 'Start a private room' }).click();
     await page.locator('.app-shell-dashboard').waitFor({ state: 'visible' });
@@ -1615,17 +1615,17 @@ async function runDashboardLink(browser, baseUrl) {
     assert.strictEqual(
       requests.paths().filter((entry) => entry.startsWith('/landing-react/landing-react.js')).length,
       1,
-      'About Ephera fetched the landing page a second time',
+      'About Atonashi fetched the landing page a second time',
     );
     assert.deepStrictEqual(requests.outside(), [], 'dashboard link: requests that left the site');
     assert.deepStrictEqual(errors, [], 'dashboard link: console errors');
-    console.log('PASS dashboard link and About Ephera');
+    console.log('PASS dashboard link and About Atonashi');
   } finally {
     await context.close();
   }
 }
 
-// "About Ephera" when the landing page cannot be fetched: the dashboard stays, says why,
+// "About Atonashi" when the landing page cannot be fetched: the dashboard stays, says why,
 // and pressing again fetches again.
 async function runAboutCannotLoad(browser, baseUrl) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -1652,7 +1652,7 @@ async function runAboutCannotLoad(browser, baseUrl) {
       ['/landing-react/landing-react.js', '/landing-react/landing-react.js?attempt=1'],
       'About failed: fetches',
     );
-    console.log('PASS About Ephera when the landing page cannot be fetched');
+    console.log('PASS About Atonashi when the landing page cannot be fetched');
   } finally {
     await context.close();
   }
@@ -1667,7 +1667,7 @@ async function runWithoutJavaScript(browser, baseUrl) {
     const notice = page.locator('.no-app');
     assert.strictEqual(await notice.isVisible(), true, 'without JavaScript: no message');
     const text = (await notice.innerText()).replace(/\s+/g, ' ').trim();
-    assert(/Ephera needs JavaScript\./.test(text) && /reload the page/.test(text), `without JavaScript: message says "${text}"`);
+    assert(/Atonashi needs JavaScript\./.test(text) && /reload the page/.test(text), `without JavaScript: message says "${text}"`);
     const covers = await notice.evaluate((el) => {
       const rect = el.getBoundingClientRect();
       const top = document.elementFromPoint(window.innerWidth / 2, window.innerHeight - 20);
@@ -1709,32 +1709,32 @@ async function runPageHead(browser, baseUrl) {
         homeScreenName: attr('meta[name="apple-mobile-web-app-title"]', 'content'),
         thirdParty: [...document.querySelectorAll('script[src], link[href], img[src]')]
           .map((el) => el.getAttribute('src') || el.getAttribute('href'))
-          .filter((value) => /^(https?:)?\/\//.test(value) && !value.startsWith('https://ephera.pages.dev/')),
+          .filter((value) => /^(https?:)?\/\//.test(value) && !value.startsWith('https://atonashi.pages.dev/')),
       };
     });
-    assert(/^Ephera · /.test(head.title) && head.title.length <= 60, `page head: title "${head.title}"`);
+    assert(/^Atonashi · /.test(head.title) && head.title.length <= 60, `page head: title "${head.title}"`);
     assert(head.description && head.description.length >= 70 && head.description.length <= 200, `page head: description "${head.description}"`);
-    assert.strictEqual(head.canonical, 'https://ephera.pages.dev/', 'page head: canonical address');
-    assert.strictEqual(head.ogUrl, 'https://ephera.pages.dev/', 'page head: og:url');
+    assert.strictEqual(head.canonical, 'https://atonashi.pages.dev/', 'page head: canonical address');
+    assert.strictEqual(head.ogUrl, 'https://atonashi.pages.dev/', 'page head: og:url');
     assert.strictEqual(head.ogTitle, head.title, 'page head: og:title');
     assert(head.ogDescription && head.ogDescription.length >= 50, 'page head: og:description');
-    assert.strictEqual(head.ogImage, 'https://ephera.pages.dev/social.jpg', 'page head: og:image');
+    assert.strictEqual(head.ogImage, 'https://atonashi.pages.dev/social.jpg', 'page head: og:image');
     assert.strictEqual(head.card, 'summary_large_image', 'page head: twitter:card');
     assert.deepStrictEqual(head.icons, ['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png'], 'page head: icons, in the order browsers need');
     assert.deepStrictEqual(head.manifest, ['/manifest.webmanifest'], 'page head: the app description');
-    assert.strictEqual(head.homeScreenName, 'Ephera', 'page head: the name under the icon on an iPhone');
+    assert.strictEqual(head.homeScreenName, 'Atonashi', 'page head: the name under the icon on an iPhone');
     assert.deepStrictEqual(head.thirdParty, [], 'page head: the page points at another site');
     assert.strictEqual(head.robots, 'max-image-preview:large', 'page head: what search engines may show');
     // Google Search Console checks for this tag; without it the site stops being verified.
     // One tag per address the site was verified at: ephera.onrender.com, then ephera.pages.dev.
     assert.deepStrictEqual(head.googleVerification, ['aM9DEHQETxFH7RD9uPDNP0oakVHNk8IzuckNkKEiVzE', 'N0920fkCmr-IQg5Svr-8N5qA8XbKyN0C_lyoJpE2tfo'], 'page head: Google Search Console tags');
     // The site's name for search results, as structured data. Only that: Google expects an
-    // app's structured data to carry user ratings or reviews, and Ephera collects neither.
+    // app's structured data to carry user ratings or reviews, and Atonashi collects neither.
     assert.strictEqual(head.structured.length, 1, 'page head: structured data blocks');
     const site = JSON.parse(head.structured[0]);
     assert.deepStrictEqual(
       { context: site['@context'], type: site['@type'], name: site.name, url: site.url, description: site.description },
-      { context: 'https://schema.org', type: 'WebSite', name: 'Ephera', url: head.canonical, description: head.description },
+      { context: 'https://schema.org', type: 'WebSite', name: 'Atonashi', url: head.canonical, description: head.description },
       'page head: structured data',
     );
 
@@ -1745,7 +1745,7 @@ async function runPageHead(browser, baseUrl) {
     const robotsText = await robotsFile.text();
     assert(/^User-agent: \*$/m.test(robotsText) && /^Allow: \/$/m.test(robotsText), `robots.txt: ${robotsText}`);
     assert(!/^Disallow:/im.test(robotsText), 'robots.txt keeps search engines out of something');
-    assert(/^Sitemap: https:\/\/ephera\.pages\.dev\/sitemap\.xml$/m.test(robotsText), 'robots.txt: no sitemap');
+    assert(/^Sitemap: https:\/\/atonashi\.pages\.dev\/sitemap\.xml$/m.test(robotsText), 'robots.txt: no sitemap');
     const sitemapFile = await fetch(`${baseUrl}sitemap.xml`);
     assert.strictEqual(sitemapFile.status, 200, 'sitemap.xml is not served');
     assert.strictEqual(sitemapFile.headers.get('content-type'), 'application/xml; charset=utf-8', 'sitemap.xml: kind of file');
@@ -1813,11 +1813,11 @@ const GOOGLEBOT_SMARTPHONE = 'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/
 // language the app is in.
 async function runPrivacyAndTerms(browser, baseUrl) {
   const PAGES = [
-    { path: 'privacy', title: 'Privacy · Ephera', heading: 'Privacy', other: '/terms' },
-    { path: 'terms', title: 'Terms of use · Ephera', heading: 'Terms of use', other: '/privacy' },
+    { path: 'privacy', title: 'Privacy · Atonashi', heading: 'Privacy', other: '/terms' },
+    { path: 'terms', title: 'Terms of use · Atonashi', heading: 'Terms of use', other: '/privacy' },
   ];
   // Names that read the same in every language.
-  const SAME = /Ephera|R Priyadarshi|ephera\.pages\.dev|Cloudflare|Render|Tor Browser|Tor|STUN|TURN|IP/g;
+  const SAME = /Atonashi|Ephera|R Priyadarshi|atonashi\.pages\.dev|Cloudflare|Render|Tor Browser|Tor|STUN|TURN|IP/g;
   const read = (page) => page.evaluate(() => {
     const inSentence = (el) => el.closest('.doc-body :is(p, li)');
     const texts = [];
@@ -1868,7 +1868,7 @@ async function runPrivacyAndTerms(browser, baseUrl) {
         assert.strictEqual(now.lang, 'en', `${label}: language`);
         assert.strictEqual(now.title, doc.title, `${label}: title`);
         assert.strictEqual(now.heading, doc.heading, `${label}: heading`);
-        assert.strictEqual(now.canonical, `https://ephera.pages.dev/${doc.path}`, `${label}: canonical address`);
+        assert.strictEqual(now.canonical, `https://atonashi.pages.dev/${doc.path}`, `${label}: canonical address`);
         assert(now.links.includes('/') && now.links.includes(doc.other), `${label}: links home and to the other page: ${now.links}`);
         assert.strictEqual(now.documentWidth, width, `${label}: document is ${now.documentWidth}px wide`);
         assert.deepStrictEqual(now.outside, [], `${label}: elements outside the viewport`);
@@ -1910,7 +1910,7 @@ async function runPrivacyAndTerms(browser, baseUrl) {
     }
   }
 
-  // A link to another of Ephera's pages takes the language along only where that page would not
+  // A link to another of Atonashi's pages takes the language along only where that page would not
   // choose it by itself: on an English device, Hindi is asked for in the address.
   {
     const { context, page } = await open(`${baseUrl}privacy?lang=hi`, { locale: 'en-US', colorScheme: 'light' });
@@ -1975,7 +1975,7 @@ async function runSearchEngineView(browser, baseUrl) {
   for (const words of [
     '>Nobody in\u00a0between.</h1>',
     'Private file transfer, calls and screen sharing',
-    'Ephera cannot read it, and keeps none of it.',
+    'Atonashi cannot read\u00a0it, and keeps none of\u00a0it.',
     'Three steps, no sign-up.',
     'Every promise, and its limits.',
     'What happens when you press Send',
@@ -1985,7 +1985,7 @@ async function runSearchEngineView(browser, baseUrl) {
     'The complete feature manual.',
     'The only one here without a No.</h2>',
     'Can be downloaded later',
-    'Install Ephera as an app',
+    'Install Atonashi as an app',
     'Two devices are enough.',
   ]) {
     assert(landing.includes(words), `search engines: "${words}" is not in the HTML`);
@@ -2012,7 +2012,7 @@ async function runSearchEngineView(browser, baseUrl) {
     await page.goto(baseUrl, { waitUntil: 'load' });
     assert.strictEqual(await page.evaluate(() => navigator.webdriver), true, 'search engines: this browser does not say it is automated');
     assert.strictEqual(await page.evaluate(() => new Date().getFullYear()), 2031, 'search engines: the clock was not moved');
-    await page.locator('#ephera-preloader').waitFor({ state: 'hidden', timeout: 14_000 });
+    await page.locator('#atonashi-preloader').waitFor({ state: 'hidden', timeout: 14_000 });
     await waitForLanding(page);
     const view = await page.evaluate(() => ({
       landing: document.querySelector('main.app').classList.contains('app-shell-landing'),
@@ -2026,19 +2026,19 @@ async function runSearchEngineView(browser, baseUrl) {
       kept: true,
       heading: 'Nobody in\u00a0between.',
     }, 'search engines: what a rendering crawler is shown');
-    // The comparison: Ephera and six others, eleven questions, and every answer a plain word.
+    // The comparison: Atonashi and six others, eleven questions, and every answer a plain word.
     const compare = await page.evaluate(() => ({
       columns: [...document.querySelectorAll('#compare thead th')].map((th) => th.textContent.trim()),
       rows: [...document.querySelectorAll('#compare tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.querySelector('.compare-answer').textContent.trim())),
       name: document.querySelector('#compare table').getAttribute('aria-labelledby'),
     }));
-    assert.deepStrictEqual(compare.columns, ['Ephera', 'LocalSend', 'PairDrop', 'Wormhole', 'WeTransfer', 'AirDrop', 'Quick Share'], 'comparison: columns');
+    assert.deepStrictEqual(compare.columns, ['Atonashi', 'LocalSend', 'PairDrop', 'Wormhole', 'WeTransfer', 'AirDrop', 'Quick Share'], 'comparison: columns');
     assert.strictEqual(compare.name, 'compare-title', 'comparison: the table has no name');
     assert(
       compare.rows.length === 11 && compare.rows.every((row) => row.length === 7 && row.every((answer) => /^(Yes|No|Partly)$/.test(answer))),
       `comparison: answers ${JSON.stringify(compare.rows)}`,
     );
-    // Its title says that Ephera is the only one here without a No.
+    // Its title says that Atonashi is the only one here without a No.
     const noes = compare.columns.map((name, column) => compare.rows.filter((row) => row[column] === 'No').length);
     assert(noes[0] === 0 && noes.slice(1).every((count) => count > 0), `comparison: how often each one says No: ${noes}`);
     // How a file travels: from any device to any device, whichever pair the picture shows.
@@ -2099,7 +2099,7 @@ async function runDashboardVisitsBeforeTheApp(browser, baseUrl) {
   }
 }
 
-// Stage 31: Ephera can be installed as an app.
+// Stage 31: Atonashi can be installed as an app.
 
 // The pixel size written in a PNG or JPEG file.
 function readImageSize(buffer) {
@@ -2138,8 +2138,8 @@ async function runInstallableApp(browser, baseUrl) {
   assert.strictEqual(response.headers.get('content-type'), 'application/manifest+json; charset=utf-8', 'install: the app description\'s type');
   const manifest = await response.json();
   assert.strictEqual(manifest.id, '/', 'install: id');
-  assert.strictEqual(manifest.name, 'Ephera', 'install: name');
-  assert.strictEqual(manifest.short_name, 'Ephera', 'install: short name');
+  assert.strictEqual(manifest.name, 'Atonashi', 'install: name');
+  assert.strictEqual(manifest.short_name, 'Atonashi', 'install: short name');
   assert.strictEqual(manifest.start_url, '/?dashboard=1', 'install: the app opens on the dashboard');
   assert.strictEqual(manifest.scope, '/', 'install: scope');
   assert.strictEqual(manifest.display, 'standalone', 'install: a window of its own');
@@ -2171,7 +2171,7 @@ async function runInstallableApp(browser, baseUrl) {
 
   // Chrome's own verdict. An incognito profile is never offered an install, so this one is an
   // ordinary profile, thrown away afterwards.
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ephera-install-'));
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'atonashi-install-'));
   const ordinary = await chromium.launchPersistentContext(profile, { headless: true, executablePath: findChrome() });
   try {
     const page = ordinary.pages()[0] || await ordinary.newPage();
@@ -2187,7 +2187,7 @@ async function runInstallableApp(browser, baseUrl) {
       // eslint-disable-next-line no-await-in-loop
       await page.waitForTimeout(100);
     }
-    assert.deepStrictEqual(verdict, [], 'install: Chrome says Ephera cannot be installed');
+    assert.deepStrictEqual(verdict, [], 'install: Chrome says Atonashi cannot be installed');
     // Installable with nothing kept in the browser: no service worker.
     const workers = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
     assert.strictEqual(workers, 0, 'install: a service worker');
@@ -2202,7 +2202,7 @@ async function runInstallableApp(browser, baseUrl) {
     // eslint-disable-next-line no-await-in-loop
     const context = await browser.newContext({ viewport: { width, height: 800 } });
     // eslint-disable-next-line no-await-in-loop
-    await context.addInitScript(() => { window.__EPHERA_TEST_SKIP_PRELOADER__ = true; });
+    await context.addInitScript(() => { window.__ATONASHI_TEST_SKIP_PRELOADER__ = true; });
     // eslint-disable-next-line no-await-in-loop
     const page = await context.newPage();
     const errors = collectErrors(page);
@@ -2347,7 +2347,7 @@ async function runHindi(browser, baseUrl, width) {
     await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
     await waitForLanding(page);
     // The intro ends by flying its mark into the bar: measured before that, the bar has two.
-    await page.locator('#ephera-preloader').waitFor({ state: 'hidden', timeout: 14_000 });
+    await page.locator('#atonashi-preloader').waitFor({ state: 'hidden', timeout: 14_000 });
     await page.waitForFunction(() => !document.documentElement.classList.contains('translating'));
     await page.evaluate(() => document.fonts.ready);
     let now = await language();

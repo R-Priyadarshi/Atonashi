@@ -1,4 +1,4 @@
-// Ephera run tally: how far a whole batch of files has got, in one direction.
+// Atonashi run tally: how far a whole batch of files has got, in one direction.
 //
 // A "run" is everything sent with one press of Send, plus whatever is added while that is
 // still going. The sender counts its own run and states the totals in each file's metadata

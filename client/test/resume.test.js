@@ -1,5 +1,5 @@
 /**
- * EPHERA — Resume after a dropped connection (Stage 26)
+ * ATONASHI — Resume after a dropped connection (Stage 26)
  *
  * COVERS:
  * 1. Resume metadata: what is accepted, what is refused.
@@ -14,9 +14,9 @@
  *    offset on a new link under a new key, and the file comes out byte-identical.
  */
 
-import { EpheraTransport } from '../transport.js';
-import { EpheraSender } from '../sender.js';
-import { EpheraReceiver, encodeAckFrame } from '../receiver.js';
+import { AtonashiTransport } from '../transport.js';
+import { AtonashiSender } from '../sender.js';
+import { AtonashiReceiver, encodeAckFrame } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
 import { DownloadBudget, MemoryDownloadSink } from '../download-sink.js';
 import {
@@ -48,8 +48,8 @@ function throwsWith(fn, label) {
 }
 
 async function createLoopback() {
-  const a = new EpheraTransport();
-  const b = new EpheraTransport();
+  const a = new AtonashiTransport();
+  const b = new AtonashiTransport();
   a.onSend = (data) => b._handleIncoming(data);
   b.onSend = (data) => a._handleIncoming(data);
   await a.open();
@@ -158,7 +158,7 @@ function testReceiverDecisions() {
 
 async function testSenderCountsConfirmedBytes() {
   const { a, b } = await createLoopback();
-  const sender = new EpheraSender(a, { flowWindowChunks: 8, meta: { name: 'f.bin', size: 20 * CHUNK_BYTES, fid: FID } });
+  const sender = new AtonashiSender(a, { flowWindowChunks: 8, meta: { name: 'f.bin', size: 20 * CHUNK_BYTES, fid: FID } });
 
   // Receiver side: count what arrives, acknowledge by hand.
   let chunksSeen = 0;
@@ -169,30 +169,30 @@ async function testSenderCountsConfirmedBytes() {
   const done = sender.start(streamOf(patternBytes(20 * CHUNK_BYTES), CHUNK_BYTES)).then(() => 'done', (err) => err);
   const transferId = sender.transferId.slice();
   const ack = (n) => {
-    try { sender.handleAck(n); } catch {}
+    try { sender.share.confirm(n); } catch {}
   };
 
   // The window is 8: the sender parks there until something is acknowledged.
   for (let i = 0; i < 200 && chunksSeen < 8; i++) await sleep(5);
   await sleep(30);
   assert(chunksSeen === 8, `FAIL: sender should park on the window (saw ${chunksSeen} chunks)`);
-  assert(sender.ackedBytes === 0, 'FAIL: nothing is confirmed before the first ACK');
+  assert(sender.share.confirmedBytes === 0, 'FAIL: nothing is confirmed before the first ACK');
 
   ack(3);
-  assert(sender.ackedBytes === 3 * CHUNK_BYTES, `FAIL: 3 chunks confirmed should be ${3 * CHUNK_BYTES} bytes, got ${sender.ackedBytes}`);
+  assert(sender.share.confirmedBytes === 3 * CHUNK_BYTES, `FAIL: 3 chunks confirmed should be ${3 * CHUNK_BYTES} bytes, got ${sender.share.confirmedBytes}`);
 
   // Stale, negative, fractional and absurd ACKs change nothing or are clamped to what was sent.
   ack(2);
   ack(-5);
   ack(2.5);
-  assert(sender.ackedBytes === 3 * CHUNK_BYTES, 'FAIL: a stale or malformed ACK must not move the confirmed count');
+  assert(sender.share.confirmedBytes === 3 * CHUNK_BYTES, 'FAIL: a stale or malformed ACK must not move the confirmed count');
 
   for (let i = 0; i < 200 && chunksSeen < 11; i++) await sleep(5);
   await sleep(30);
   const sentSoFar = chunksSeen;
   ack(1_000_000);
-  assert(sender.ackedBytes <= sentSoFar * CHUNK_BYTES + CHUNK_BYTES, 'FAIL: an oversized ACK must be clamped to what was sent');
-  const confirmedBeforeDrop = sender.ackedBytes;
+  assert(sender.share.confirmedBytes <= sentSoFar * CHUNK_BYTES + CHUNK_BYTES, 'FAIL: an oversized ACK must be clamped to what was sent');
+  const confirmedBeforeDrop = sender.share.confirmedBytes;
   assert(confirmedBeforeDrop > 3 * CHUNK_BYTES, 'FAIL: the clamped ACK should still advance the count');
 
   // The link closes under the transfer.
@@ -201,13 +201,13 @@ async function testSenderCountsConfirmedBytes() {
   const outcome = await done;
   assert(outcome !== 'done', 'FAIL: a transfer whose link closed must not report success');
   assert(sender.linkLost === true, 'FAIL: a closed link must be reported as link loss');
-  assert(sender.ackedBytes === confirmedBeforeDrop, 'FAIL: the confirmed count must survive teardown');
+  assert(sender.share.confirmedBytes === confirmedBeforeDrop, 'FAIL: the confirmed count must survive teardown');
   assert(encodeAckFrame(transferId, 1), 'sanity: ack frame encodes');
 }
 
 async function testCancelIsNotLinkLoss() {
   const { a, b } = await createLoopback();
-  const sender = new EpheraSender(a, { flowWindowChunks: 4, meta: { name: 'f.bin', size: 10 * CHUNK_BYTES } });
+  const sender = new AtonashiSender(a, { flowWindowChunks: 4, meta: { name: 'f.bin', size: 10 * CHUNK_BYTES } });
   const done = sender.start(streamOf(patternBytes(10 * CHUNK_BYTES), CHUNK_BYTES)).then(() => 'done', (err) => err);
   await sleep(40);
   sender.cancel('Transfer cancelled by sender');
@@ -221,9 +221,9 @@ async function testNoWindowNoConfirmedBytes() {
   // Without a negotiated flow window the receiver sends no ACKs: nothing is ever
   // confirmed, so a resume would start from zero.
   const { a, b } = await createLoopback();
-  const sender = new EpheraSender(a, { meta: { name: 'f.bin', size: 3 * CHUNK_BYTES } });
+  const sender = new AtonashiSender(a, { meta: { name: 'f.bin', size: 3 * CHUNK_BYTES } });
   await sender.start(streamOf(patternBytes(3 * CHUNK_BYTES), CHUNK_BYTES));
-  assert(sender.ackedBytes === 0, 'FAIL: no window -> no confirmed bytes');
+  assert(sender.share.confirmedBytes === 0, 'FAIL: no window -> no confirmed bytes');
   a.destroy();
   b.destroy();
 }
@@ -272,7 +272,7 @@ async function runBoundTransfer({ data, meta, sink, dropAfterChunks = 0, passphr
   const secretA = await deriveLinkSecret(passphrase, nonceA, nonceB, { iterations: KDF_ITERATIONS });
   const secretB = await deriveLinkSecret(passphrase, nonceB, nonceA, { iterations: KDF_ITERATIONS });
 
-  const receiver = new EpheraReceiver(b);
+  const receiver = new AtonashiReceiver(b);
   const sessions = new SessionManager();
   receiver.onSessionEvent = (event) => sessions.handleEvent(event);
 
@@ -313,7 +313,7 @@ async function runBoundTransfer({ data, meta, sink, dropAfterChunks = 0, passphr
   });
   receiver.start();
 
-  const sender = new EpheraSender(a, {
+  const sender = new AtonashiSender(a, {
     flowWindowChunks: 8,
     deriveKey: (id) => deriveTransferKey(secretA, nonceA, nonceB, id),
     meta,
@@ -321,13 +321,13 @@ async function runBoundTransfer({ data, meta, sink, dropAfterChunks = 0, passphr
   a.addEventListener('chunk', (frame) => {
     if ((frame[0] & 0xff) !== 0x06 || frame.byteLength !== 13) return;
     const view = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
-    sender.handleAck(view.getUint32(9));
+    sender.share.confirm(view.getUint32(9));
   });
 
   const sendOutcome = await sender.start(streamOf(data)).then(() => 'sent', (err) => (err && err.message) || 'failed');
   const receiveOutcome = await received;
   result.linkLost = sender.linkLost;
-  result.ackedBytes = sender.ackedBytes;
+  result.ackedBytes = sender.share.confirmedBytes;
   result.sendOutcome = sendOutcome;
   result.receiveOutcome = receiveOutcome;
   try { a.destroy(); } catch {}

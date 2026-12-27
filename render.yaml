@@ -1,5 +1,7 @@
 services:
   - type: web
+    # The app's first name: another one here would make a second service. All this one does is
+    # send visitors of the first address on to the site (server/serve.js).
     name: ephera
     runtime: node
     plan: free

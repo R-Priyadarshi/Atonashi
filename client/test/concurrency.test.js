@@ -1,13 +1,13 @@
 /**
- * EPHERA — Concurrency Test (Stage 3.3, CANONICAL)
+ * ATONASHI — Concurrency Test (Stage 3.3, CANONICAL)
  *
  * PURPOSE:
  * Prove that multiple real transfers can run concurrently
- * through the full Ephera stack:
+ * through the full Atonashi stack:
  *
- *   EpheraSender
- *     → EpheraTransport
- *       → EpheraReceiver
+ *   AtonashiSender
+ *     → AtonashiTransport
+ *       → AtonashiReceiver
  *         → SessionManager
  *           → TransferSession
  *
@@ -18,9 +18,9 @@
  * - timing hacks
  */
 
-import { EpheraTransport } from '../transport.js';
-import { EpheraSender } from '../sender.js';
-import { EpheraReceiver } from '../receiver.js';
+import { AtonashiTransport } from '../transport.js';
+import { AtonashiSender } from '../sender.js';
+import { AtonashiReceiver } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
 
 /**
@@ -68,8 +68,8 @@ export async function runConcurrencyTest() {
 
     /* ---------- Transport Pair (Loopback) ---------- */
 
-    const transportA = new EpheraTransport();
-    const transportB = new EpheraTransport();
+    const transportA = new AtonashiTransport();
+    const transportB = new AtonashiTransport();
 
     // Wire transports together (loopback, no signaling server)
     transportA.onSend = (data) => transportB._handleIncoming(data);
@@ -80,7 +80,7 @@ export async function runConcurrencyTest() {
 
     /* ---------- Receiver + SessionManager ---------- */
 
-    const receiver = new EpheraReceiver(transportB);
+    const receiver = new AtonashiReceiver(transportB);
     const sessionManager = new SessionManager();
 
     receiver.onSessionEvent = (event) =>
@@ -102,9 +102,9 @@ export async function runConcurrencyTest() {
 
     /* ---------- Concurrent Senders ---------- */
 
-    const sender1 = new EpheraSender(transportA);
-    const sender2 = new EpheraSender(transportA);
-    const sender3 = new EpheraSender(transportA);
+    const sender1 = new AtonashiSender(transportA);
+    const sender2 = new AtonashiSender(transportA);
+    const sender3 = new AtonashiSender(transportA);
 
     const stream1 = createTestStream('A', 5);
     const stream2 = createTestStream('B', 5);

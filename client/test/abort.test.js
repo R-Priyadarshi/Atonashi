@@ -1,5 +1,5 @@
 /**
- * EPHERA — Abort Isolation Test (Stage 3.3, CANONICAL)
+ * ATONASHI — Abort Isolation Test (Stage 3.3, CANONICAL)
  *
  * PURPOSE:
  * Prove that aborting one real transfer does NOT:
@@ -8,9 +8,9 @@
  * - leak sessions
  */
 
-import { EpheraTransport } from '../transport.js';
-import { EpheraSender } from '../sender.js';
-import { EpheraReceiver } from '../receiver.js';
+import { AtonashiTransport } from '../transport.js';
+import { AtonashiSender } from '../sender.js';
+import { AtonashiReceiver } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
 
 /* ---------- Utilities ---------- */
@@ -89,7 +89,7 @@ async function assertSenderCancellationRaceIsSafe() {
         },
     });
 
-    const sender = new EpheraSender(mockTransport);
+    const sender = new AtonashiSender(mockTransport);
     const resultPromise = sender.start(delayedSource).then(
         () => null,
         (err) => err
@@ -99,7 +99,7 @@ async function assertSenderCancellationRaceIsSafe() {
     sender.cancel('Receiver cancelled transfer', { notifyPeer: false });
     const result = await resultPromise;
 
-    if (!result || result.code !== 'EPHERA_TRANSFER_CANCELLED') {
+    if (!result || result.code !== 'ATONASHI_TRANSFER_CANCELLED') {
         throw new Error(`FAIL: Expected controlled cancellation error, got ${result && result.message}`);
     }
     if (/undefined|null|convert/i.test(String(result.message || ''))) {
@@ -117,8 +117,8 @@ export async function runAbortTest() {
 
     /* ---------- Transport Pair ---------- */
 
-    const transportA = new EpheraTransport();
-    const transportB = new EpheraTransport();
+    const transportA = new AtonashiTransport();
+    const transportB = new AtonashiTransport();
 
     transportA.onSend = (data) => transportB._handleIncoming(data);
     transportB.onSend = (data) => transportA._handleIncoming(data);
@@ -128,7 +128,7 @@ export async function runAbortTest() {
 
     /* ---------- Receiver + SessionManager ---------- */
 
-    const receiver = new EpheraReceiver(transportB);
+    const receiver = new AtonashiReceiver(transportB);
     const sessionManager = new SessionManager();
 
     receiver.onSessionEvent = (event) =>
@@ -153,8 +153,8 @@ export async function runAbortTest() {
 
     /* ---------- Senders ---------- */
 
-    const senderA = new EpheraSender(transportA);
-    const senderB = new EpheraSender(transportA);
+    const senderA = new AtonashiSender(transportA);
+    const senderB = new AtonashiSender(transportA);
 
     const streamA = createTestStream('A', 5, 2); // abort mid-way
     const streamB = createTestStream('B', 5);    // completes normally

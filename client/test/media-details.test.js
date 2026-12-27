@@ -71,7 +71,7 @@ const EXPOSURE = [[0x0001a5e1, 0x7d00]];
 
 // What of each kind of detail the files hold, as found in their bytes.
 const MARKS = {
-  device: [MAKE, MODEL, SERIAL, 'EpherNote', 'Ephera test'],
+  device: [MAKE, MODEL, SERIAL, 'EpherNote', 'Atonashi test'],
   people: [ARTIST, utf16(ARTIST)],
   time: [DATE, '2031-04-05', '20310405'],
   history: [UNIQUE_ID],
@@ -127,7 +127,7 @@ function tiff({ le = true, gps = true, xmp = null, details = false, second = tru
   ];
   const first = [
     { tag: 0x0112, type: SHORT, count: 1, bytes: concat([u16(6, le), [0, 0]]) },
-    ...(software ? [{ tag: 0x0131, type: ASCII, count: 12, bytes: text('Ephera test\0') }] : []),
+    ...(software ? [{ tag: 0x0131, type: ASCII, count: 12, bytes: text('Atonashi test\0') }] : []),
     ...extra,
   ];
   if (details) {
@@ -262,7 +262,7 @@ function checkTiffDetailsGone(name, before, out, base) {
 const XMP = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
 <rdf:Description rdf:about="" xmlns:exif="http://ns.adobe.com/exif/1.0/" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
  xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"
- exif:GPSLatitude="52,31.2057N" exif:GPSLongitude='13,24.3150E' xmp:CreatorTool="Ephera test" photoshop:City="${PLACE}">
+ exif:GPSLatitude="52,31.2057N" exif:GPSLongitude='13,24.3150E' xmp:CreatorTool="Atonashi test" photoshop:City="${PLACE}">
  <exif:GPSAltitude>34/1</exif:GPSAltitude>
  <exif:GPSAreaInformation/>
  <Iptc4xmpExt:LocationCreated><rdf:Bag><rdf:li Iptc4xmpExt:City="${PLACE}"/></rdf:Bag></Iptc4xmpExt:LocationCreated>
@@ -279,14 +279,14 @@ const XMP_DETAILED = enc.encode(`<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d
  xmlns:aux="http://ns.adobe.com/exif/1.0/aux/" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
  xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/" xmlns:Iptc4xmpCore="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/"
  xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/" xmlns:GPano="http://ns.google.com/photos/1.0/panorama/"
- xmp:CreateDate="2031-04-05T06:07:08" xmp:CreatorTool="Ephera test" tiff:Make="${MAKE}" aux:SerialNumber="${SERIAL}AUX"
+ xmp:CreateDate="2031-04-05T06:07:08" xmp:CreatorTool="Atonashi test" tiff:Make="${MAKE}" aux:SerialNumber="${SERIAL}AUX"
  xmpMM:DocumentID="xmp.did:${UNIQUE_ID}" xmpRights:Marked="True" photoshop:DateCreated='2031-04-05'
  exif:GPSLatitude="52,31.2057N" hdrgm:Version="1.0" GPano:ProjectionType="equirectangular" xmp:Rating="5">
  <dc:creator><rdf:Seq><rdf:li>${ARTIST}</rdf:li></rdf:Seq></dc:creator>
  <dc:rights><rdf:Alt><rdf:li xml:lang="x-default">(c) ${ARTIST}</rdf:li></rdf:Alt></dc:rights>
  <dc:title><rdf:Alt><rdf:li xml:lang="x-default">${CAPTION}</rdf:li></rdf:Alt></dc:title>
  <dc:subject><rdf:Bag><rdf:li>keyword-to-keep</rdf:li></rdf:Bag></dc:subject>
- <xmpMM:History><rdf:Seq><rdf:li stEvt:action="saved" stEvt:when="2031-04-05T06:07:08" stEvt:softwareAgent="Ephera test"/></rdf:Seq></xmpMM:History>
+ <xmpMM:History><rdf:Seq><rdf:li stEvt:action="saved" stEvt:when="2031-04-05T06:07:08" stEvt:softwareAgent="Atonashi test"/></rdf:Seq></xmpMM:History>
  <xmpMM:DerivedFrom stRef:documentID="xmp.did:${UNIQUE_ID}"/>
  <photoshop:DocumentAncestors><rdf:Bag><rdf:li>${UNIQUE_ID}</rdf:li></rdf:Bag></photoshop:DocumentAncestors>
  <Iptc4xmpCore:CreatorContactInfo Iptc4xmpCore:CiEmailWork="${ARTIST}@example.org"/>
@@ -324,7 +324,7 @@ function photoshopIptc({ details = false } = {}) {
   const record = (dataset, value) => concat([[0x1c, 2, dataset], u16(value.length), value]);
   const records = [record(5, 'Holiday'), record(90, PLACE), record(101, 'Germany')];
   if (details) {
-    records.push(record(55, '20310405'), record(65, 'Ephera test'), record(80, ARTIST), record(116, `(c) ${ARTIST}`), record(120, CAPTION));
+    records.push(record(55, '20310405'), record(65, 'Atonashi test'), record(80, ARTIST), record(116, `(c) ${ARTIST}`), record(120, CAPTION));
   }
   const iim = concat(records);
   return concat(['Photoshop 3.0\0', '8BIM', u16(0x0404), [0, 0], u32(iim.length), iim, iim.length & 1 ? [0] : []]);
@@ -336,7 +336,7 @@ function jpeg({ le = true, extra = [], details = false } = {}) {
     segment(0xe1, concat(['Exif\0\0', tiff({ le, details })])),
     segment(0xe1, details ? concat(['http://ns.adobe.com/xap/1.0/\0', XMP_DETAILED]) : concat(['http://ns.adobe.com/xap/1.0/\0', XMP])),
     segment(0xed, photoshopIptc({ details })),
-    ...(details ? [ICC_SEGMENT, segment(0xfe, text('Saved by Ephera test'))] : []),
+    ...(details ? [ICC_SEGMENT, segment(0xfe, text('Saved by Atonashi test'))] : []),
     ...extra,
     SCAN,
   ]);
@@ -393,7 +393,7 @@ function movie({ details = false } = {}) {
   const header = (type, version, rest) => box(type, [version, 0, 0, 0],
     version ? concat([u32(0), u32(TIME), u32(0), u32(TIME)]) : concat([u32(TIME), u32(TIME)]), rest);
   const names = ['location.ISO6709', 'make', 'model', 'software', 'creationdate', 'content.identifier', 'author', 'title'];
-  const values = [ISO6709, MAKE, MODEL, 'Ephera test', DATE, UNIQUE_ID, ARTIST, CAPTION];
+  const values = [ISO6709, MAKE, MODEL, 'Atonashi test', DATE, UNIQUE_ID, ARTIST, CAPTION];
   return concat([
     box('ftyp', 'qt  ', u32(0x200), 'qt  '),
     box('moov',
@@ -415,7 +415,7 @@ function movie({ details = false } = {}) {
         box('SDLN', 'SEQ_PLAY'),
         box('meta', u32(0),
           box('hdlr', u32(0), u32(0), 'mdir', 'appl', new Uint8Array(9)),
-          box('ilst', box('\xa9too', data('Ephera test encoder')), box('\xa9nam', data(CAPTION))))),
+          box('ilst', box('\xa9too', data('Atonashi test encoder')), box('\xa9nam', data(CAPTION))))),
       box('meta',
         box('hdlr', u32(0), u32(0), 'mdta', new Uint8Array(12), [0]),
         box('keys', u32(0), u32(names.length + 1), ...names.map((n) => key(`com.apple.quicktime.${n}`)), key('com.android.capture.fps')),
@@ -513,7 +513,7 @@ async function pngDetailed() {
     IHDR,
     chunk('eXIf', tiff({ le: false, details: true })),
     chunk('tEXt', concat(['Title\0', CAPTION])),
-    chunk('tEXt', 'Software\0Ephera test'),
+    chunk('tEXt', 'Software\0Atonashi test'),
     chunk('tEXt', `Creation Time\0${DATE}`),
     chunk('zTXt', concat(['Author\0', [0], await deflate(text(ARTIST))])),
     chunk('iTXt', concat(['Copyright\0', [0, 0], 'en\0', 'Urheberrecht\0', `(c) ${ARTIST}`])),
@@ -598,7 +598,7 @@ async function testJpeg() {
     check(dir.next > 0 && dir.next === readFirstDirectory(bytes, 12).next, 'JPEG: the thumbnail directory still reachable');
     check(dir.tags.includes(0x0131) && dir.orientation === 6, 'JPEG: the rest of EXIF kept, the orientation too');
     check(find(out, 'Holiday') >= 0 && find(out, 'Germany') < 0, 'JPEG: IPTC place gone, the rest kept');
-    check(find(out, 'xmp:CreatorTool="Ephera test"') >= 0 && find(out, '<xmp:Rating>5</xmp:Rating>') >= 0, 'JPEG: the rest of XMP kept');
+    check(find(out, 'xmp:CreatorTool="Atonashi test"') >= 0 && find(out, '<xmp:Rating>5</xmp:Rating>') >= 0, 'JPEG: the rest of XMP kept');
     check(find(out, '<x:xmpmeta') >= 0 && find(out, '</x:xmpmeta>') >= 0, 'JPEG: XMP still whole');
   }
 }
@@ -626,7 +626,7 @@ async function testJpegDetails() {
   const kept = await cleaned('location-only.jpg', bytes, { metadata: [[0, find(bytes, [0xff, 0xda])]] });
   check(left(kept, ['device', 'people', 'time', 'history']).length === left(bytes, ['device', 'people', 'time', 'history']).length, 'location only: every detail kept');
   check(readFirstDirectory(kept, 12).next === readFirstDirectory(bytes, 12).next && find(kept, THUMBNAIL) >= 0, 'location only: thumbnail kept');
-  check(find(kept, 'Saved by Ephera test') >= 0 && find(kept, MAKER_NOTE) >= 0, 'location only: comment and maker note kept');
+  check(find(kept, 'Saved by Atonashi test') >= 0 && find(kept, MAKER_NOTE) >= 0, 'location only: comment and maker note kept');
 
   // EXIF whose first directory held only a make and GPS: it is left empty, and found empty,
   // not damaged, when cleaned again.
@@ -776,7 +776,7 @@ function testXmpText() {
   check(scrubXmpText(text('<x:xmpmeta><rdf:Description xmp:Rating="5"/></x:xmpmeta>'), BOTH, found) === null && !found.size, 'XMP without a place or details: unchanged');
   const out = scrubXmpText(text(XMP), LOCATION, found);
   check(out.length === XMP.length && find(out, 'GPS') < 0 && find(out, PLACE) < 0, 'XMP: same length, no place');
-  check(find(out, 'xmp:CreatorTool="Ephera test"') >= 0 && [...found].join() === 'location', 'XMP location only: the creator tool kept');
+  check(find(out, 'xmp:CreatorTool="Atonashi test"') >= 0 && [...found].join() === 'location', 'XMP location only: the creator tool kept');
   check(enc.encode(XMP).length === XMP.length, 'test XMP is plain ASCII');
 
   for (const [want, expected] of [[DETAILS, 'device,history,people,time'], [BOTH, 'device,history,location,people,time'], [LOCATION, 'location']]) {
@@ -863,7 +863,7 @@ async function testDamaged() {
   const into = await cleanMedia(new File([withXmp], 'into-xmp.tif'), LOCATION);
   const intoBytes = await bytesOf(into.file);
   check(into.removed.join() === 'location' && coordinatesGone(intoBytes), 'overlapping edits: no location left');
-  check(find(intoBytes, 'xmp:CreatorTool="Ephera test"') >= 0 && find(intoBytes, '</x:xmpmeta>') >= 0, 'overlapping edits: the later one is kept whole');
+  check(find(intoBytes, 'xmp:CreatorTool="Atonashi test"') >= 0 && find(intoBytes, '</x:xmpmeta>') >= 0, 'overlapping edits: the later one is kept whole');
 
   // An EXIF directory and a thumbnail said to be outside the block: the first directory is
   // still cleaned, the thumbnail still unlinked, and the file said to be not fully checked.

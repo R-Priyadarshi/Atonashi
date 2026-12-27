@@ -1,5 +1,5 @@
 /**
- * EPHERA — Quantum-Safe Link Test (Stage 37)
+ * ATONASHI — Quantum-Safe Link Test (Stage 37)
  *
  * GOAL:
  * The offer and answer of client/pq-link.js give both devices the same 32-byte secret, and

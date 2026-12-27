@@ -1,5 +1,5 @@
 /**
- * EPHERA — Ephera's relay on Node's `ws` (Stage 43)
+ * ATONASHI — Atonashi's relay on Node's `ws` (Stage 43)
  *
  * The app server's /relay: two sockets that show the tickets of one session (relay-desk.js)
  * are joined, and every binary message one sends goes to the other as it is. The devices seal

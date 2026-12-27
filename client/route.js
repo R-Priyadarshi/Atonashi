@@ -1,4 +1,4 @@
-// Ephera connection route: do the two devices reach each other directly, or through a
+// Atonashi connection route: do the two devices reach each other directly, or through a
 // relay (a TURN server)?
 //
 // Read from the connection's own statistics, and from candidate types only: no address,

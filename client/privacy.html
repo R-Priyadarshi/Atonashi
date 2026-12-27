@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Privacy · Ephera</title>
-  <meta name="description" content="What Ephera’s servers see when you send a file, who else takes part, and what is kept: nothing.">
-  <link rel="canonical" href="https://ephera.pages.dev/privacy">
+  <title>Privacy · Atonashi</title>
+  <meta name="description" content="What Atonashi’s servers see when you send a file, who else takes part, and what is kept: nothing.">
+  <link rel="canonical" href="https://atonashi.pages.dev/privacy">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -21,7 +21,7 @@
     <header class="topbar">
       <a class="topbar-brand" href="/" data-keep-language>
         <span class="topbar-mark" aria-hidden="true"><img src="/favicon.svg" alt="" width="32" height="32"></span>
-        <span class="topbar-name">Ephera</span>
+        <span class="topbar-name">Atonashi</span>
       </a>
       <div class="topbar-actions">
         <button class="btn btn-quiet" id="language-switch" type="button" translate="no" lang="hi">हिन्दी</button>
@@ -30,25 +30,25 @@
 
     <article class="doc-body">
       <h1>Privacy</h1>
-      <p class="doc-date">Last updated 25 December 2026</p>
-      <p class="doc-lead">Ephera sends files from one device to another and keeps nothing. This page says exactly what passes through its servers, who else takes part, and for how long.</p>
+      <p class="doc-date">Last updated 27 December 2026</p>
+      <p class="doc-lead">Atonashi sends files from one device to another and keeps nothing. This page says exactly what passes through its servers, who else takes part, and for how long.</p>
 
       <h2>In short</h2>
       <ul>
         <li>No account, no sign-up, and no name or email address asked for.</li>
         <li>No cookies, no analytics, no advertising and no tracking.</li>
-        <li>No logs. Ephera’s servers write nothing down, and they forget a room as soon as it closes.</li>
+        <li>No logs. Atonashi’s servers write nothing down, and they forget a room as soon as it closes.</li>
         <li>Your files go from your device to the other one, sealed so that no server can read them.</li>
       </ul>
 
       <h2>When you send something</h2>
       <p>A file, a message or a recording goes straight from your browser to the other device, encrypted on the way.</p>
-      <p>Where the two networks block a direct route, Ephera’s relay passes it along. It is sealed on your device before it leaves, under keys only the two devices hold, so the relay cannot open it, and the relay keeps nothing.</p>
+      <p>Where the two networks block a direct route, Atonashi’s relay passes it along. It is sealed on your device before it leaves, under keys only the two devices hold, so the relay cannot open it, and the relay keeps nothing.</p>
       <p>Either way, what you send ends up only on the device you send it to.</p>
       <p>If you show your screen, it goes, with its sound if you chose that, only to a device that pressed Watch, encrypted on the way, and nothing of it is recorded.</p>
       <p>If you talk live, the call goes only to the devices that answered, encrypted on the way, and nothing of it is recorded. When there are several, voices and pictures go through the device that made the room, and each device is told how many others hear it.</p>
 
-      <h2>What Ephera’s servers see</h2>
+      <h2>What Atonashi’s servers see</h2>
       <p>To bring two devices together, the server briefly handles:</p>
       <ul>
         <li>your IP address, as every website does;</li>
@@ -62,28 +62,28 @@
       <h2>Your address and the other device</h2>
       <p>When two devices connect directly, each one learns the other’s IP address. That is how a direct connection works.</p>
       <p>To keep yours from the other device, turn on “Hide my address from the other device” before you connect. The connection then goes through a relay, which sees both addresses and passes on only sealed data.</p>
-      <p>In Tor Browser, every connection goes through Ephera’s relay, and Ephera’s servers see a Tor address in place of yours. Nearby devices are turned off there, since many people share each Tor address.</p>
+      <p>In Tor Browser, every connection goes through Atonashi’s relay, and Atonashi’s servers see a Tor address in place of yours. Nearby devices are turned off there, since many people share each Tor address.</p>
 
       <h2>Who else takes part</h2>
       <ul>
-        <li>Cloudflare hosts this site and Ephera’s servers. Like any host, it handles your IP address to deliver them. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a></li>
+        <li>Cloudflare hosts this site and Atonashi’s servers. Like any host, it handles your IP address to deliver them. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a></li>
         <li>To find a direct route, your browser asks Cloudflare’s STUN server for its own public address.</li>
         <li>If you set your own STUN or TURN servers under Advanced, your browser uses those, under their operators’ terms.</li>
-        <li>Ephera’s old address on Render only sends visitors on to this one. Render, which hosts it, handles that one request.</li>
+        <li>Atonashi’s old address on Render only sends visitors on to this one. Render, which hosts it, handles that one request.</li>
       </ul>
 
       <h2>Camera, microphone, screen and your files</h2>
-      <p>Ephera turns on your camera or microphone only when you ask it to: to scan a code, to record something to send, or for a call. What it sees and hears stays on your device, unless you send it or it is part of a call, which goes only to the devices in that call.</p>
+      <p>Atonashi turns on your camera or microphone only when you ask it to: to scan a code, to record something to send, or for a call. What it sees and hears stays on your device, unless you send it or it is part of a call, which goes only to the devices in that call.</p>
       <p>It takes your screen only when you press Show my screen and choose what to show, and stops as soon as you stop or nobody is watching.</p>
-      <p>Files you choose are read in your browser and go only to the device you are connected to. Ephera never uploads them anywhere else.</p>
-      <p>A sealed file is sealed and opened in your browser: no server sees the file or its seven words, and Ephera keeps neither.</p>
-      <p>A sealed note is sealed and opened in your browser too. It travels inside the link, in the part after the # that browsers never send to a server, so Ephera’s servers never receive it, and whatever carries the link sees only sealed text.</p>
+      <p>Files you choose are read in your browser and go only to the device you are connected to. Atonashi never uploads them anywhere else.</p>
+      <p>A sealed file is sealed and opened in your browser: no server sees the file or its seven words, and Atonashi keeps neither.</p>
+      <p>A sealed note is sealed and opened in your browser too. It travels inside the link, in the part after the # that browsers never send to a server, so Atonashi’s servers never receive it, and whatever carries the link sees only sealed text.</p>
 
       <h2>Nothing to hand over</h2>
-      <p>Ephera keeps no personal data, so there is nothing to look up, correct, hand over or delete.</p>
+      <p>Atonashi keeps no personal data, so there is nothing to look up, correct, hand over or delete.</p>
 
-      <h2>Who runs Ephera</h2>
-      <p>Ephera is run by R Priyadarshi.</p>
+      <h2>Who runs Atonashi</h2>
+      <p>Atonashi is run by R Priyadarshi.</p>
 
       <h2>Changes</h2>
       <p>If this page changes, the date at the top changes with it.</p>
@@ -91,7 +91,7 @@
 
     <footer class="doc-foot">
       <a href="/terms" data-keep-language>Terms of use</a>
-      <a href="/" data-keep-language>Back to Ephera</a>
+      <a href="/" data-keep-language>Back to Atonashi</a>
     </footer>
   </main>
 </body>

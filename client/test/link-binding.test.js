@@ -1,5 +1,5 @@
 /**
- * EPHERA — Link Binding Test (Stage 25)
+ * ATONASHI — Link Binding Test (Stage 25)
  *
  * GOAL:
  * A passphrase key belongs to one connection, one direction and one transfer, and a
@@ -13,9 +13,9 @@
  * - a frame the decoder cannot accept is reported, not swallowed.
  */
 
-import { EpheraTransport } from '../transport.js';
-import { EpheraSender } from '../sender.js';
-import { EpheraReceiver } from '../receiver.js';
+import { AtonashiTransport } from '../transport.js';
+import { AtonashiSender } from '../sender.js';
+import { AtonashiReceiver } from '../receiver.js';
 import { SessionManager, MAX_ACTIVE_SESSIONS } from '../session/SessionManager.js';
 import { TransferSession } from '../session/TransferSession.js';
 import {
@@ -148,8 +148,8 @@ async function testWrongPassphraseAndWrongTransferDoNotOpen() {
 }
 
 async function loopback() {
-  const transportA = new EpheraTransport();
-  const transportB = new EpheraTransport();
+  const transportA = new AtonashiTransport();
+  const transportB = new AtonashiTransport();
   const sentByA = [];
   transportA.onSend = (data) => {
     sentByA.push(data instanceof Uint8Array ? data.slice() : new Uint8Array(data));
@@ -180,7 +180,7 @@ async function testSenderUsesTheSuppliedKey() {
   const link = await connect('correct horse battery staple');
   const { transportA, transportB } = await loopback();
 
-  const receiver = new EpheraReceiver(transportB);
+  const receiver = new AtonashiReceiver(transportB);
   const sessions = new SessionManager();
   receiver.onSessionEvent = (event) => sessions.handleEvent(event);
   receiver.start();
@@ -202,7 +202,7 @@ async function testSenderUsesTheSuppliedKey() {
     })());
   };
 
-  const sender = new EpheraSender(transportA, { weight: 1, deriveKey: (id) => link.a.outbound(id) });
+  const sender = new AtonashiSender(transportA, { weight: 1, deriveKey: (id) => link.a.outbound(id) });
   await sender.start(streamOf('bound to this connection'));
   assert((await Promise.all(received))[0] === 'bound to this connection', 'a transfer sent with a supplied key arrives intact');
 
@@ -215,7 +215,7 @@ async function testSenderUsesTheSuppliedKey() {
 async function testNoKeyMeansNothingInTheClear() {
   const { transportA, transportB, sentByA } = await loopback();
 
-  const sender = new EpheraSender(transportA, { weight: 1, deriveKey: async () => null });
+  const sender = new AtonashiSender(transportA, { weight: 1, deriveKey: async () => null });
   await rejects(() => sender.start(streamOf('must never leave unencrypted')), 'a transfer whose key is unavailable');
 
   const secret = enc.encode('must never leave unencrypted');
@@ -309,7 +309,7 @@ async function testTinyChunksCannotPileUp() {
 
 async function testInvalidFrameIsReported() {
   const { transportA, transportB } = await loopback();
-  const receiver = new EpheraReceiver(transportB);
+  const receiver = new AtonashiReceiver(transportB);
   const reasons = [];
   let events = 0;
   receiver.onProtocolError = (reason) => reasons.push(reason);

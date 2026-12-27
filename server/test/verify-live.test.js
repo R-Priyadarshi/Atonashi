@@ -64,7 +64,7 @@ function check(repo, ...args) {
 }
 
 async function runVerifyLiveTestSuite() {
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'ephera-verify-live-'));
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'atonashi-verify-live-'));
   const repo = path.join(scratch, 'repo');
   fs.mkdirSync(repo);
   makeRepo(repo);

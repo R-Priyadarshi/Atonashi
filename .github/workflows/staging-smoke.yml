@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       staging_base_url:
-        description: 'HTTPS base URL for deployed Ephera (example: https://staging.example.com)'
+        description: 'HTTPS base URL for deployed Atonashi (example: https://staging.example.com)'
         required: true
         type: string
       staging_signal_url:

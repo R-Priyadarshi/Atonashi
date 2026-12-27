@@ -1,5 +1,5 @@
 /**
- * EPHERA — SessionManager (Stage 3.2, CANONICAL)
+ * ATONASHI — SessionManager (Stage 3.2, CANONICAL)
  *
  * RESPONSIBILITIES:
  * - Create TransferSession on MSG_START

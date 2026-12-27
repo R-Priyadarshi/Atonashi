@@ -1,5 +1,5 @@
 /**
- * EPHERA — Speed limit (Stage 41)
+ * ATONASHI — Speed limit (Stage 41)
  *
  * Keeps what one direction moves under a chosen number of bytes a second, so that a large
  * transfer leaves room for everything else on the same connection. Every transfer going

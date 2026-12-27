@@ -2,12 +2,12 @@ node_modules
 dist
 .env
 .DS_Store
-.ephera-dev-tls
+.atonashi-dev-tls
 artifacts
 .wrangler
 .playwright-cli
 .playwright-mcp
-ephera-*.png
+atonashi-*.png
 
 # Screenshots from test runs and design reviews: kept on the machine that took them, not in
 # the repository, where they would show the app as it looked once.

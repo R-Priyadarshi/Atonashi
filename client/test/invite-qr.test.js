@@ -29,12 +29,12 @@ export async function runInviteQrPayloadTest() {
     const payload = buildInviteQrPayload({
       roomId: 'room-qr',
       roomJoinKey: KEY,
-      joinLink: `https://ephera.test/index.html?roomId=room-qr&autojoin=1#roomJoinKey=${KEY}`,
+      joinLink: `https://atonashi.test/index.html?roomId=room-qr&autojoin=1#roomJoinKey=${KEY}`,
       passphrase,
     });
     const url = parseLink(payload);
     assert(!!url, 'FAIL: QR payload must be a plain link');
-    assert(url.origin === 'https://ephera.test' && url.pathname === '/index.html', 'FAIL: QR link must point at the app');
+    assert(url.origin === 'https://atonashi.test' && url.pathname === '/index.html', 'FAIL: QR link must point at the app');
     assert(url.searchParams.get('roomId') === 'room-qr', 'FAIL: QR link roomId mismatch');
     assert(url.searchParams.get('autojoin') === '1', 'FAIL: QR link must join when opened');
     for (const k of ['roomJoinKey', 'joinKey', 'passphrase']) {
@@ -45,7 +45,7 @@ export async function runInviteQrPayloadTest() {
     assert(hash.get('passphrase') === passphrase, 'FAIL: QR link fragment passphrase mismatch');
 
     const parsed = parseInvitePackageText(payload);
-    assert(parsed.ok === true, "FAIL: Ephera's own scanner must accept the QR link");
+    assert(parsed.ok === true, "FAIL: Atonashi's own scanner must accept the QR link");
     assert(parsed.roomId === 'room-qr', 'FAIL: parser roomId mismatch for QR link');
     assert(parsed.roomJoinKey === KEY, 'FAIL: parser roomJoinKey mismatch for QR link');
     assert(parsed.passphraseSeen === true, 'FAIL: parser should see the passphrase in the QR link');
@@ -59,7 +59,7 @@ export async function runInviteQrPayloadTest() {
     const payload = buildInviteQrPayload({
       roomId: 'room-qr',
       roomJoinKey: KEY,
-      joinLink: `https://ephera.test/?roomId=room-qr&passphrase=leak&joinKey=leak#passphrase=old&roomJoinKey=${KEY}`,
+      joinLink: `https://atonashi.test/?roomId=room-qr&passphrase=leak&joinKey=leak#passphrase=old&roomJoinKey=${KEY}`,
       passphrase: 'new-pass',
     });
     const url = parseLink(payload);
@@ -73,7 +73,7 @@ export async function runInviteQrPayloadTest() {
     const payload = buildInviteQrPayload({
       roomId: 'room-qr-no-pass',
       roomJoinKey: '00112233445566778899aabbccddeeff',
-      joinLink: 'https://ephera.test/index.html?roomId=room-qr-no-pass#roomJoinKey=00112233445566778899aabbccddeeff',
+      joinLink: 'https://atonashi.test/index.html?roomId=room-qr-no-pass#roomJoinKey=00112233445566778899aabbccddeeff',
       passphrase: '   ',
     });
     const url = parseLink(payload);
@@ -87,7 +87,7 @@ export async function runInviteQrPayloadTest() {
     const payload = buildInviteQrPayload({
       roomId: '',
       roomJoinKey: KEY,
-      joinLink: `https://ephera.test/index.html?roomId=x#roomJoinKey=${KEY}`,
+      joinLink: `https://atonashi.test/index.html?roomId=x#roomJoinKey=${KEY}`,
     });
     assert(payload === '', 'FAIL: missing roomId should produce empty payload');
   }
@@ -96,12 +96,12 @@ export async function runInviteQrPayloadTest() {
     const payload = buildInviteQrPayload({
       roomId: 'room-qr',
       roomJoinKey: 'bad@key',
-      joinLink: 'https://ephera.test/index.html?roomId=room-qr',
+      joinLink: 'https://atonashi.test/index.html?roomId=room-qr',
     });
     assert(payload === '', 'FAIL: invalid roomJoinKey should produce empty payload');
   }
 
-  for (const joinLink of ['not a link', 'javascript:alert(1)', 'ftp://ephera.test/?roomId=room-qr']) {
+  for (const joinLink of ['not a link', 'javascript:alert(1)', 'ftp://atonashi.test/?roomId=room-qr']) {
     const payload = buildInviteQrPayload({ roomId: 'room-qr', roomJoinKey: KEY, joinLink, passphrase: 'p' });
     assert(payload === '', `FAIL: a non-web join link must produce empty payload (${joinLink})`);
   }
@@ -112,7 +112,7 @@ export async function runInviteQrPayloadTest() {
       v: 1,
       roomId: 'room-qr',
       roomJoinKey: KEY,
-      joinLink: `https://ephera.test/?roomId=room-qr#roomJoinKey=${KEY}`,
+      joinLink: `https://atonashi.test/?roomId=room-qr#roomJoinKey=${KEY}`,
       passphrase: 'pass-qr',
     });
     const parsed = parseInvitePackageText(legacy);

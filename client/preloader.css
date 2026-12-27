@@ -1,5 +1,5 @@
 /*
- * EPHERA — Intro
+ * ATONASHI — Intro
  *
  * The app's mark puts itself together: two devices come in from the two sides, each bringing
  * its half of the way between them, and meet. Then the name. When the page is there, the mark
@@ -8,21 +8,21 @@
  *
  * Everything is written the way it ends up; the animations tell how it gets there.
  */
-html.ephera-preloader-enabled,
-html.ephera-preloader-enabled body {
+html.atonashi-preloader-enabled,
+html.atonashi-preloader-enabled body {
   overflow: hidden;
   overscroll-behavior: none;
 }
 
-html.ephera-preloader-enabled:not(.ephera-preloader-revealing) .app {
+html.atonashi-preloader-enabled:not(.atonashi-preloader-revealing) .app {
   visibility: hidden;
 }
 
-.ephera-preloader {
+.atonashi-preloader {
   display: none;
 }
 
-html.ephera-preloader-enabled .ephera-preloader {
+html.atonashi-preloader-enabled .atonashi-preloader {
   position: fixed;
   z-index: 100000;
   inset: 0;
@@ -37,7 +37,7 @@ html.ephera-preloader-enabled .ephera-preloader {
 }
 
 /* The page's own ground (landing-react.css), so that only what stands on it changes. */
-.ephera-preloader::before {
+.atonashi-preloader::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -48,14 +48,14 @@ html.ephera-preloader-enabled .ephera-preloader {
   transition: opacity 460ms ease 120ms;
 }
 
-.ephera-preloader-center {
+.atonashi-preloader-center {
   display: grid;
   justify-items: center;
   /* A little above the middle, where the eye puts it. */
   margin-bottom: 9vh;
 }
 
-.ephera-preloader-mark {
+.atonashi-preloader-mark {
   position: relative;
   width: clamp(6.5rem, 17vmin, 9rem);
   border: 0;
@@ -67,12 +67,12 @@ html.ephera-preloader-enabled .ephera-preloader {
   transition: transform 560ms cubic-bezier(0.6, 0, 0.2, 1), opacity 180ms ease;
 }
 
-.ephera-preloader-mark:focus-visible {
+.atonashi-preloader-mark:focus-visible {
   outline: 2px solid #67e8f9;
   outline-offset: 6px;
 }
 
-.ephera-preloader-mark svg {
+.atonashi-preloader-mark svg {
   position: relative;
   display: block;
   width: 100%;
@@ -81,7 +81,7 @@ html.ephera-preloader-enabled .ephera-preloader {
 }
 
 /* The way from the edge of the screen to its end of the mark */
-.ephera-preloader-way {
+.atonashi-preloader-way {
   position: absolute;
   top: 50%;
   overflow: hidden;
@@ -91,16 +91,16 @@ html.ephera-preloader-enabled .ephera-preloader {
   background: linear-gradient(90deg, rgba(94, 234, 212, 0), rgba(94, 234, 212, 0.5));
 }
 
-.ephera-preloader-way[data-side='left'] {
+.atonashi-preloader-way[data-side='left'] {
   right: 81.25%;
 }
 
-.ephera-preloader-way[data-side='right'] {
+.atonashi-preloader-way[data-side='right'] {
   left: 81.25%;
   background: linear-gradient(270deg, rgba(125, 211, 252, 0), rgba(125, 211, 252, 0.5));
 }
 
-.ephera-preloader-way::after {
+.atonashi-preloader-way::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -108,38 +108,38 @@ html.ephera-preloader-enabled .ephera-preloader {
   opacity: 0;
 }
 
-.ephera-preloader-lane,
-.ephera-preloader-ring {
+.atonashi-preloader-lane,
+.atonashi-preloader-ring {
   stroke: #67e8f9;
   stroke-dasharray: 1 2;
   stroke-width: 3;
 }
 
-.ephera-preloader-lane {
+.atonashi-preloader-lane {
   stroke: #5eead4;
 }
 
-.ephera-preloader-lane + .ephera-preloader-lane {
+.atonashi-preloader-lane + .atonashi-preloader-lane {
   stroke: #7dd3fc;
 }
 
-.ephera-preloader-core {
+.atonashi-preloader-core {
   fill: #0b1a28;
 }
 
-.ephera-preloader-ring {
+.atonashi-preloader-ring {
   stroke-width: 1.5;
   transform: rotate(-180deg);
   transform-origin: 32px 32px;
 }
 
-.ephera-preloader-plus {
+.atonashi-preloader-plus {
   stroke: #d5fbff;
   stroke-linecap: round;
   stroke-width: 1.5;
 }
 
-.ephera-preloader-end {
+.atonashi-preloader-end {
   position: absolute;
   top: 43.75%;
   left: 12.5%;
@@ -149,26 +149,26 @@ html.ephera-preloader-enabled .ephera-preloader {
   background: #5eead4;
 }
 
-.ephera-preloader-end[data-side='right'] {
+.atonashi-preloader-end[data-side='right'] {
   left: 75%;
   background: #7dd3fc;
 }
 
-.ephera-preloader-title {
+.atonashi-preloader-title {
   overflow: hidden;
-  width: clamp(9.5rem, 27vmin, 14.5rem);
+  width: clamp(12.5rem, 35.6vmin, 19.1rem);
   margin: clamp(1.4rem, 3.4vmin, 2rem) 0 0;
 }
 
-.ephera-preloader-title svg {
+.atonashi-preloader-title svg {
   display: block;
   width: 100%;
   height: auto;
   fill: #f6fbff;
 }
 
-.ephera-preloader-tagline,
-.ephera-preloader-status {
+.atonashi-preloader-tagline,
+.atonashi-preloader-status {
   margin: 0;
   color: rgba(190, 208, 224, 0.86);
   font-size: 1rem;
@@ -176,11 +176,11 @@ html.ephera-preloader-enabled .ephera-preloader {
   text-align: center;
 }
 
-.ephera-preloader-tagline {
+.atonashi-preloader-tagline {
   margin-top: 0.5rem;
 }
 
-.ephera-preloader-status {
+.atonashi-preloader-status {
   position: absolute;
   right: 0;
   bottom: max(1.75rem, env(safe-area-inset-bottom));
@@ -189,7 +189,7 @@ html.ephera-preloader-enabled .ephera-preloader {
   font-size: 0.9rem;
 }
 
-.ephera-preloader-skip {
+.atonashi-preloader-skip {
   position: absolute;
   z-index: 1;
   top: max(1rem, env(safe-area-inset-top));
@@ -206,141 +206,143 @@ html.ephera-preloader-enabled .ephera-preloader {
   cursor: pointer;
 }
 
-.ephera-preloader-skip:hover {
+.atonashi-preloader-skip:hover {
   border-color: rgba(103, 232, 249, 0.5);
   color: #fff;
 }
 
-.ephera-preloader-skip:focus-visible {
+.atonashi-preloader-skip:focus-visible {
   outline: 2px solid #67e8f9;
   outline-offset: 3px;
 }
 
 /* The two come in and meet ... */
-.ephera-preloader-end {
-  animation: ephera-come-in 620ms cubic-bezier(0.3, 0, 0.15, 1) backwards;
+.atonashi-preloader-end {
+  animation: atonashi-come-in 620ms cubic-bezier(0.3, 0, 0.15, 1) backwards;
 }
 
-.ephera-preloader-end[data-side='left'] {
+.atonashi-preloader-end[data-side='left'] {
   --from: -50vw;
 }
 
-.ephera-preloader-end[data-side='right'] {
+.atonashi-preloader-end[data-side='right'] {
   --from: 50vw;
 }
 
-.ephera-preloader-way {
-  animation: ephera-lay 620ms cubic-bezier(0.3, 0, 0.15, 1) backwards;
+.atonashi-preloader-way {
+  animation: atonashi-lay 620ms cubic-bezier(0.3, 0, 0.15, 1) backwards;
   transform-origin: 0 50%;
 }
 
-.ephera-preloader-way[data-side='right'] {
+.atonashi-preloader-way[data-side='right'] {
   transform-origin: 100% 50%;
 }
 
-.ephera-preloader-tile {
-  animation: ephera-appear 360ms ease 420ms backwards;
+.atonashi-preloader-tile {
+  animation: atonashi-appear 360ms ease 420ms backwards;
 }
 
 /* ... the way closes between them ... */
-.ephera-preloader-lane {
-  animation: ephera-draw 300ms ease-in-out 600ms backwards;
+.atonashi-preloader-lane {
+  animation: atonashi-draw 300ms ease-in-out 600ms backwards;
 }
 
-.ephera-preloader-core {
-  animation: ephera-appear 160ms ease 820ms backwards;
+.atonashi-preloader-core {
+  animation: atonashi-appear 160ms ease 820ms backwards;
 }
 
-.ephera-preloader-ring {
-  animation: ephera-draw 340ms ease-in-out 820ms backwards;
+.atonashi-preloader-ring {
+  animation: atonashi-draw 340ms ease-in-out 820ms backwards;
 }
 
-.ephera-preloader-plus {
-  animation: ephera-appear 200ms ease 1100ms backwards;
+.atonashi-preloader-plus {
+  animation: atonashi-appear 200ms ease 1100ms backwards;
 }
 
 /* ... and it has a name. */
-.ephera-preloader-title path {
-  animation: ephera-rise 480ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+.atonashi-preloader-title path {
+  animation: atonashi-rise 480ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 
-.ephera-preloader-title path:nth-child(1) { animation-delay: 760ms; }
-.ephera-preloader-title path:nth-child(2) { animation-delay: 795ms; }
-.ephera-preloader-title path:nth-child(3) { animation-delay: 830ms; }
-.ephera-preloader-title path:nth-child(4) { animation-delay: 865ms; }
-.ephera-preloader-title path:nth-child(5) { animation-delay: 900ms; }
-.ephera-preloader-title path:nth-child(6) { animation-delay: 935ms; }
+.atonashi-preloader-title path:nth-child(1) { animation-delay: 760ms; }
+.atonashi-preloader-title path:nth-child(2) { animation-delay: 795ms; }
+.atonashi-preloader-title path:nth-child(3) { animation-delay: 830ms; }
+.atonashi-preloader-title path:nth-child(4) { animation-delay: 865ms; }
+.atonashi-preloader-title path:nth-child(5) { animation-delay: 900ms; }
+.atonashi-preloader-title path:nth-child(6) { animation-delay: 935ms; }
+.atonashi-preloader-title path:nth-child(7) { animation-delay: 970ms; }
+.atonashi-preloader-title path:nth-child(8) { animation-delay: 1005ms; }
 
-.ephera-preloader-tagline {
-  animation: ephera-appear 360ms ease 1150ms backwards;
+.atonashi-preloader-tagline {
+  animation: atonashi-appear 360ms ease 1150ms backwards;
 }
 
-.ephera-preloader-skip {
-  animation: ephera-appear 300ms ease 300ms backwards;
+.atonashi-preloader-skip {
+  animation: atonashi-appear 300ms ease 300ms backwards;
 }
 
 /* Only a page that keeps us waiting says so. */
-.ephera-preloader-status {
-  animation: ephera-appear 400ms ease 2300ms backwards;
+.atonashi-preloader-status {
+  animation: atonashi-appear 400ms ease 2300ms backwards;
 }
 
-.ephera-preloader-way::after {
-  animation: ephera-run 1.8s ease-in-out 2100ms infinite;
+.atonashi-preloader-way::after {
+  animation: atonashi-run 1.8s ease-in-out 2100ms infinite;
 }
 
-.ephera-preloader-way[data-side='right']::after {
+.atonashi-preloader-way[data-side='right']::after {
   animation-direction: reverse;
 }
 
-@keyframes ephera-come-in {
+@keyframes atonashi-come-in {
   from { opacity: 0; transform: translateX(var(--from)); }
   30% { opacity: 1; }
 }
 
-@keyframes ephera-lay {
+@keyframes atonashi-lay {
   from { transform: scaleX(0); }
 }
 
-@keyframes ephera-appear {
+@keyframes atonashi-appear {
   from { opacity: 0; }
 }
 
-@keyframes ephera-draw {
+@keyframes atonashi-draw {
   from { stroke-dashoffset: 1.01; }
 }
 
-@keyframes ephera-rise {
+@keyframes atonashi-rise {
   from { transform: translateY(100px); }
 }
 
-@keyframes ephera-run {
+@keyframes atonashi-run {
   0% { opacity: 0; transform: translateX(-7rem); }
   20%, 80% { opacity: 1; }
   100% { opacity: 0; transform: translateX(100%); }
 }
 
 /* Making way: the mark is on its way to the page's bar. */
-.ephera-preloader.is-exiting {
+.atonashi-preloader.is-exiting {
   pointer-events: none;
 }
 
-.ephera-preloader.is-exiting::before {
+.atonashi-preloader.is-exiting::before {
   opacity: 0;
 }
 
-.ephera-preloader.is-exiting :is(.ephera-preloader-title, .ephera-preloader-tagline, .ephera-preloader-status, .ephera-preloader-skip, .ephera-preloader-way) {
+.atonashi-preloader.is-exiting :is(.atonashi-preloader-title, .atonashi-preloader-tagline, .atonashi-preloader-status, .atonashi-preloader-skip, .atonashi-preloader-way) {
   opacity: 0;
   transition: opacity 180ms ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ephera-preloader *,
-  .ephera-preloader *::after {
+  .atonashi-preloader *,
+  .atonashi-preloader *::after {
     animation: none !important;
     transition: none !important;
   }
 
-  .ephera-preloader::before {
+  .atonashi-preloader::before {
     transition: opacity 100ms ease;
   }
 }

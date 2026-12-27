@@ -629,7 +629,7 @@ async function testHealthAndRuntimeConfigEndpoints() {
 
     const healthObj = JSON.parse(health.body || '{}');
     assert.strictEqual(healthObj.ok, true);
-    assert.strictEqual(healthObj.service, 'ephera-app');
+    assert.strictEqual(healthObj.service, 'atonashi-app');
 
     const ready = await httpGet(app.port, '/readyz');
     assert.strictEqual(ready.status, 200);
@@ -648,7 +648,7 @@ async function testHealthAndRuntimeConfigEndpoints() {
 
     const runtimeObj = JSON.parse(runtime.body || '{}');
     assert.strictEqual(runtimeObj.v, 1);
-    // Stage 43: Ephera's own relay is on unless RELAY=off.
+    // Stage 43: Atonashi's own relay is on unless RELAY=off.
     assert.strictEqual(runtimeObj.relay, true);
     assert.strictEqual(runtimeObj.icePolicy, 'relay');
     assert.ok(Array.isArray(runtimeObj.iceServers));

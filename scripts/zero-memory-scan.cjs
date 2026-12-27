@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Ephera — Zero-Memory Compliance Scan (Automation)
+ * Atonashi — Zero-Memory Compliance Scan (Automation)
  *
  * Purpose:
  * - Catch accidental introduction of persistence APIs in the browser client.
@@ -28,7 +28,7 @@ const IGNORE_DIRS = new Set([
   'node_modules',
   '.git',
   'dist',
-  '.ephera-dev-tls',
+  '.atonashi-dev-tls',
   '.wrangler',
 ]);
 

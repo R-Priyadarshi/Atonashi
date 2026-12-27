@@ -1,5 +1,5 @@
 /**
- * EPHERA — Encryption Test: Passphrase Mode (Stage 6)
+ * ATONASHI — Encryption Test: Passphrase Mode (Stage 6)
  *
  * GOAL:
  * Prove app-layer encryption works end-to-end without buffering:
@@ -8,9 +8,9 @@
  *   -> decrypt in consumer -> verify plaintext bytes match expected stream
  */
 
-import { EpheraTransport } from '../transport.js';
-import { EpheraSender } from '../sender.js';
-import { EpheraReceiver } from '../receiver.js';
+import { AtonashiTransport } from '../transport.js';
+import { AtonashiSender } from '../sender.js';
+import { AtonashiReceiver } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
 import { deriveAesGcmKey, decryptChunk } from '../crypto.js';
 
@@ -78,8 +78,8 @@ export async function runPassphraseEncryptionTest() {
   const passphrase = 'correct horse battery staple';
   const totalBytes = 256 * 1024 + 123;
 
-  const transportA = new EpheraTransport();
-  const transportB = new EpheraTransport();
+  const transportA = new AtonashiTransport();
+  const transportB = new AtonashiTransport();
 
   transportA.onSend = (data) => transportB._handleIncoming(data);
   transportB.onSend = (data) => transportA._handleIncoming(data);
@@ -87,7 +87,7 @@ export async function runPassphraseEncryptionTest() {
   await transportA.open();
   await transportB.open();
 
-  const receiver = new EpheraReceiver(transportB);
+  const receiver = new AtonashiReceiver(transportB);
   const sessionManager = new SessionManager();
 
   receiver.onSessionEvent = (event) => sessionManager.handleEvent(event);
@@ -98,7 +98,7 @@ export async function runPassphraseEncryptionTest() {
     drains.push(drainDecryptAndVerify(session, passphrase, totalBytes));
   };
 
-  const sender = new EpheraSender(transportA, { weight: 1, passphrase });
+  const sender = new AtonashiSender(transportA, { weight: 1, passphrase });
   const stream = createPatternStream(totalBytes);
 
   await sender.start(stream);

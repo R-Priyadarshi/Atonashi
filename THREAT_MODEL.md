@@ -1,9 +1,9 @@
-# EPHERA — Threat Model & Security Analysis
+# ATONASHI — Threat Model & Security Analysis
 
 **Document Type:** Security Analysis  
 **Scope:** Architecture-level reasoning  
 **First written:** 2025-12-24  
-**Revised:** 2026-11-27 (Stages 21-24: nonce domains, flow control, download mode, session recovery); 2026-12-16 (Stages 33-34: join codes, several devices); 2026-12-25 (through Stage 49: calls and screens, also through the relay)
+**Revised:** 2026-11-27 (Stages 21-24: nonce domains, flow control, download mode, session recovery); 2026-12-16 (Stages 33-34: join codes, several devices); 2026-12-25 (through Stage 49: calls and screens, also through the relay); 2026-12-27 (Stage 51: what a connection has on its way, back from another network)
 
 ---
 
@@ -26,7 +26,7 @@
 - Anything the receiver does with a file afterwards
 
 **Data at risk:**
-- None from Ephera's perspective — sender controls their own data
+- None from Atonashi's perspective — sender controls their own data
 
 **Blast radius limitation:**
 - A sender can only send; it cannot make the receiver keep anything
@@ -54,10 +54,12 @@
 - Sender's transmitted content (receiver sees everything sent)
 
 **Blast radius limitation:**
-- Ephera does not prevent a receiver from keeping received data
-- Ephera guarantees no *server-side* or *Ephera-side* persistence
+- Atonashi does not prevent a receiver from keeping received data
+- Atonashi guarantees no *server-side* or *Atonashi-side* persistence
 - A receiver cannot make a sender exceed its flow window or reorder chunks: acknowledgement values
-  are clamped to what was sent and can only move forward
+  are clamped to what was sent and can only move forward. One that confirms too early or too late
+  changes how fast it is sent to itself, up to that window, and nothing for any other device: each
+  connection is timed on its own (Stage 51)
 - Each inbound passphrase handshake costs a key derivation; that work is rate limited
 
 ---
@@ -72,7 +74,7 @@
 
 **What they cannot observe:**
 - File bytes, names, types or sizes, if it stays passive: they travel between the devices, and
-  through Ephera's relay only sealed (1.8), and encrypted again in passphrase mode
+  through Atonashi's relay only sealed (1.8), and encrypted again in passphrase mode
 - The passphrase: it is never sent to the server. In an invite link it lives in the URL fragment,
   which browsers do not transmit
 - A join code's secret digits (Stage 33): the server hands out and sees only the room number at
@@ -149,7 +151,7 @@
 ### 1.5 TURN Relay Operator (only if a relay is configured)
 
 TURN is optional and off by default. The public site used one from 2026-11-27 until Stage 43,
-which replaced it with Ephera's own relay (1.8); a person can still set their own.
+which replaced it with Atonashi's own relay (1.8); a person can still set their own.
 
 **What they can observe:**
 - Both peers' IP addresses, and traffic volume and timing
@@ -163,7 +165,7 @@ between the two devices" property for reachability on networks that block direct
 
 **Hide my address (Stage 37):** a person can choose the relay so that the other device learns the
 relay's address in place of theirs. The relay operator still sees both addresses; the hiding is
-from the other device. Without a TURN server of their own, the hiding goes through Ephera's relay
+from the other device. Without a TURN server of their own, the hiding goes through Atonashi's relay
 (1.8).
 
 **What the page says (Stage 28):** "Connected through a relay" when the candidate pair in use
@@ -190,8 +192,8 @@ announced during setup, which passes through the signaling server (see 1.3).
 - Everything — this is a compromised endpoint
 
 **Blast radius limitation:**
-- Ephera cannot protect against compromised browsers
-- This is explicitly outside Ephera's threat model
+- Atonashi cannot protect against compromised browsers
+- This is explicitly outside Atonashi's threat model
 - User must trust their browser environment
 
 ---
@@ -207,7 +209,8 @@ announced during setup, which passes through the signaling server (see 1.3).
 - No request can terminate the app server: static paths are resolved by code that never throws,
   and the handler itself is wrapped (Stage 24). The same holds for WebSocket connections the
   server refuses or kicks: they are dropped within a second, do not count as connections, and a
-  malformed frame on one is harmless (Stage 25)
+  malformed frame on one is harmless (Stage 25). A message that makes the server fail costs the
+  connection it came from, and every message is tried with every field wrong (Stage 51)
 - Only the shipped client is served; tests and build sources are not reachable
 - Strict message validation, payload caps, connection/room caps, per-socket and per-IP rate limits,
   room-op and owner-op budgets with cooldowns (Stages 12, 13, 19)
@@ -228,10 +231,10 @@ a proxy that is not trusted), one of them flooding cannot get the others disconn
 that sent more than an equal share of the address's budget are closed. What sharing an address
 still allows is using up its connection slots. See `docs/DEPLOYMENT.md`.
 
-### 1.8 Ephera's Relay (Stage 43)
+### 1.8 Atonashi's Relay (Stage 43)
 
 When two devices find no direct route within a few seconds, or one of them hides its address
-and has no TURN server of its own, their connection runs through Ephera's relay: two WebSockets
+and has no TURN server of its own, their connection runs through Atonashi's relay: two WebSockets
 that the server joins, passing each message from one to the other (`server/relay.js`, and the
 `RelayPipe` Durable Object on Cloudflare). Only the device that made the room asks the rooms for
 it, so the two devices are never on different routes.
@@ -378,6 +381,7 @@ and the server tells only the host about a guest arriving or leaving.
 | Pose as another guest | Each connection is its own DTLS session with its own security code. A device's name in the list is what it says about itself (its kind and browser), so two can look alike: they are numbered, and the codes tell them apart |
 | Stay in the room after being removed | The server takes it out and its seat with it; it can only come back through a seat the host adds |
 | Take the room over while its host reconnects | A room made with a host key keeps a seat for its host and passes to nobody; only that key makes a device its owner again |
+| Push a device out by taking its place (Stage 51) | That takes the room's join key and the device's session marker, 128 random bits told only to the server and the host, or the host key, told only to the server. The host can remove a device anyway, and the server can close any connection. Whoever comes in that way still has to pass every check of a new connection |
 
 ### 2.8 What the files themselves say (Stage 35)
 
@@ -390,7 +394,7 @@ before anything is sent, and needs no network.
 | Read where a photo was taken from its EXIF, XMP or IPTC | Removed before sending: coordinates, the GPS directory and place names, in JPEG, HEIC, HEIF, AVIF, PNG, WebP, TIFF and raw files built on TIFF |
 | Read it from the further pictures in a JPEG, or a motion photo's video | Removed too: the MPF pictures and the video are cleaned the same way |
 | Read it from a video's header | Removed from MP4, MOV and 3GP (`©xyz`, `loci`, keyed location items, XMP) |
-| Read it from a file Ephera cannot read in full | The summary says the file could not be fully checked, before anything is sent; what was found is still removed |
+| Read it from a file Atonashi cannot read in full | The summary says the file could not be fully checked, before anything is sent; what was found is still removed |
 | Read it from a format or a place not listed (WebM, AVI, an archive, a file name, the picture) | Sent as it is: see "Known Limits" in `docs/ARCHITECTURE_FREEZE_STAGE_35.0.md` |
 | Learn what arrived from the system's notification list | Pop-ups hold one of seven fixed sentences, never a name, a message or a device, and close when the page is in front again |
 
@@ -424,17 +428,17 @@ exchanged sealed under a key of their own from the same link secret.
 | A flaw found in ML-KEM | The X25519 secret is still needed, and the passphrase where there is one |
 | Strip `pq-v1` from the capabilities to force the older keys | The capabilities travel through the server (1.3), so a malicious server can. The passphrase still protects the files then, and the security card does not say "Quantum-safe" |
 | Tamper with the offer or answer on the way | It travels inside DTLS. A changed ciphertext or key leaves the two devices with different secrets, so the proof fails and nothing is sent |
-| A room with no passphrase | Encrypted by Ephera all the same ("No passphrase, still encrypted"). The exchange is not authenticated: a server that also swaps the DTLS fingerprints can sit in between, and the security code on both screens is what shows it |
+| A room with no passphrase | Encrypted by Atonashi all the same ("No passphrase, still encrypted"). The exchange is not authenticated: a server that also swaps the DTLS fingerprints can sit in between, and the security code on both screens is what shows it |
 | Claim a file matched when it did not | A fingerprint is sealed with a key only the other device of this connection has, and bound to its file; one that does not open, or another file's, is dropped |
 | Learn the files from the fingerprints | They travel on the data channel only, sealed; the server never sees them |
-| Learn this device's address as the other device, with Hide my address on | With a TURN server, only relay candidates are gathered and no STUN server is asked. Without one, the device connects through Ephera's relay and sends no description or candidate at all (Stage 43). With neither, nothing is started |
+| Learn this device's address as the other device, with Hide my address on | With a TURN server, only relay candidates are gathered and no STUN server is asked. Without one, the device connects through Atonashi's relay and sends no description or candidate at all (Stage 43). With neither, nothing is started |
 | Read who made a file, on what and when | Removed before sending, when ticked (the default): device and software, names, dates and editing history from photos, videos, PDFs and Office files, and pictures inside them |
 | Read them from a file that cannot be cleaned without breaking it | Signed, password-protected and old binary Office files are sent as they are, and the summary says so before anything is sent |
 
 ### 2.11 Invite links, checking by camera, seen once, a page that clears itself, disguised files (Stage 38)
 
 An invite link carries 16 random bytes of its own, `linkKey`, in the fragment. The device that
-came by the link runs CPace with it as with a join code (2.6), in a context of its own ("ephera
+came by the link runs CPace with it as with a join code (2.6), in a context of its own ("atonashi
 invite link v1"), bound to both DTLS certificate fingerprints and both link greetings. The
 device that made the room takes part once the other has started, and both send a seal under the
 key the run gives; the seal carries nothing, not even the passphrase. The QR code for checking
@@ -450,7 +454,7 @@ of.
 | Guess the secret | 128 bits, and one guess per connection, which ends it |
 | Someone else given the same invite | Every device given the room's invite holds the same secret: it shows a device has the invite, not which one. Only someone who also controls the server could use that to sit between the host and another guest |
 | Fake "Same code" when scanning | The QR code compares 256 bits, which no search for certificates comes near; the eight characters compared by eye are 40 of them |
-| Keep a photo or a message sent to be seen once | It waits in the receiving tab's memory, unnamed, is shown once and let go when closed, when the tab is left or when the session ends; the photo's address in the page is revoked as soon as it is drawn. A screenshot, a camera or the browser's developer tools while it is shown can still keep it, and so can a receiving page that is not Ephera's own (one changed by whoever serves it, see 1.3): what Ephera holds back is the copy, not the sight |
+| Keep a photo or a message sent to be seen once | It waits in the receiving tab's memory, unnamed, is shown once and let go when closed, when the tab is left or when the session ends; the photo's address in the page is revoked as soon as it is drawn. A screenshot, a camera or the browser's developer tools while it is shown can still keep it, and so can a receiving page that is not Atonashi's own (one changed by whoever serves it, see 1.3): what Atonashi holds back is the copy, not the sight |
 | Send something else as a photo to see once | The receiving device shows only what its first bytes say is JPEG, PNG, GIF or WebP, and refuses anything else |
 | Flood a device with things to see once | 25 MiB each at most, and 100 MiB waiting unseen; past that they are refused. Each holds no more than it declared |
 | Read what a page left open shows | After ten minutes with no click, key, touch, scroll or pointer movement, a warning; a minute later the page leaves the session and clears its transfers, messages, activity log and transfer list. Never while anything is on its way or waiting to continue. A phone that put the page to sleep is judged when it wakes, and coming back to it does not count as using it |
@@ -466,7 +470,7 @@ A sealed file is made and opened on the device, with no server and no connection
 drawn by the page (72 bits), PBKDF2-HMAC-SHA-256 with 600,000 rounds and a new 16-byte salt,
 and AES-256-GCM over 1 MiB pieces under the STREAM construction, with the header as associated
 data. A screen goes as WebRTC media on the connection the security code checks, and is asked
-for over that connection's data channel (through Ephera's relay: 2.14).
+for over that connection's data channel (through Atonashi's relay: 2.14).
 
 | Attack | Outcome |
 |--------|---------|
@@ -479,17 +483,17 @@ for over that connection's data channel (through Ephera's relay: 2.14).
 | Push a screen at a device | It is asked first and sees nothing until it presses Watch; No thanks or nothing sends nothing |
 | Watch a screen without being asked | A `watch` is answered with the screen only by a device that asked that one to watch; otherwise with `end`, or not at all |
 | Learn an address from the screen's descriptions | They carry no candidates: the picture goes the way the connection already does |
-| Watch through Ephera's relay | Sealed like all that goes through it (Stage 49, 2.14) |
+| Watch through Atonashi's relay | Sealed like all that goes through it (Stage 49, 2.14) |
 | Large or malformed screen messages | 16 KiB at most, only in the reserved domain and only on a checked connection; anything else ends the connection as any bad frame does |
 
 ### 2.13 Talk live, sealed notes, browsers without WebRTC (Stage 46)
 
 A call sends sound and, once asked for, a picture as WebRTC media on the connection the
-security code checks (through Ephera's relay: 2.14); its messages go over that connection's data
+security code checks (through Atonashi's relay: 2.14); its messages go over that connection's data
 channel, as a screen's do. A sealed note is made and opened on the device: seven words drawn by the page (72 bits),
 PBKDF2-HMAC-SHA-256 with 600,000 rounds and a new 16-byte salt, and AES-256-GCM over the note
 padded to one of five sizes, with the 18-byte header as associated data; the result is the
-link's fragment. A browser without WebRTC connects only through Ephera's relay (Stage 43), with
+link's fragment. A browser without WebRTC connects only through Atonashi's relay (Stage 43), with
 everything sealed end to end.
 
 | Attack | Outcome |
@@ -498,7 +502,7 @@ everything sealed end to end.
 | Answer a call nobody made | A `pickup` is taken only for the call this device is making to that one; anything else gets `hangup` |
 | Turn on a microphone or camera from the other device | Only a press on this device turns either on; the other device can only ring |
 | Learn an address from a call's descriptions | They carry no candidates: the call goes the way the connection already does |
-| Talk through Ephera's relay | Sealed like all that goes through it (Stage 49, 2.14) |
+| Talk through Atonashi's relay | Sealed like all that goes through it (Stage 49, 2.14) |
 | Read a sealed note from a server, a proxy or a link preview | The note is only the fragment, which browsers never send; the page makes no request with it, and a preview fetches the page without it |
 | Open a note without the words | 72 bits, and each guess costs 600,000 rounds of HMAC-SHA-256 |
 | Change a note's link on the way | Any changed byte fails the opening; a link cut short or padded wrong is called damaged |
@@ -509,7 +513,7 @@ everything sealed end to end.
 
 ### 2.14 Calls and screens through the relay, a screen's sound, calls of several (Stage 49)
 
-Through Ephera's relay the page packs sound and pictures itself (`client/live-relay.js`) and sends
+Through Atonashi's relay the page packs sound and pictures itself (`client/live-relay.js`) and sends
 them as records of the same sealed connection as everything else (1.8). Directly they stay WebRTC
 media. In a call of several, the device that made the room holds a call with each of the others,
 and gives each of them the voices and the pictures of the rest (`client/group-call.js`).
@@ -519,7 +523,7 @@ and gives each of them the voices and the pictures of the rest (`client/group-ca
 | Hear a call or see a screen from the relay | Sealed with AES-256-GCM, under keys only the two devices hold |
 | Change, drop, repeat or reorder what passes | Each record is numbered in its nonce: it fails to open, and the connection ends |
 | Tell what is said from the size of what passes | Sound goes in packets, or through the relay in pieces, of one size. Firefox does not make them so, and a worker fills them up before they are sealed (`client/even-sound.js`); Firefox before 117 has no way to |
-| Tell how loud it is | Browsers write that beside each packet, outside the seal. It is taken out of the descriptions of a connection, both as they are sent and as they are taken, so no browser does it, whichever version of Ephera the other device runs |
+| Tell how loud it is | Browsers write that beside each packet, outside the seal. It is taken out of the descriptions of a connection, both as they are sent and as they are taken, so no browser does it, whichever version of Atonashi the other device runs |
 | Tell when somebody speaks | Directly, silence goes as sound does. Through the relay it does not go, since its allowance is counted in messages: with no camera on, the relay can tell |
 | Send malformed or oversized live messages | Anything else than a known line, a length past the end of the message (128 KiB at most) or an entry over 4 MiB ends the connection |
 | Report a false state of the way | It changes how large the pictures sent to that device are, and how fast its files come; nothing else |
@@ -535,8 +539,9 @@ and gives each of them the voices and the pictures of the rest (`client/group-ca
 
 | Component | Data Location | Lifetime |
 |-----------|---------------|----------|
-| `EpheraTransport` | RTCDataChannel buffer | Chunk lifetime only (4 MiB high watermark) |
-| `EpheraSender` | ReadableStream reader | Single chunk at a time; at most one flow window (about 3 MiB) unacknowledged |
+| `AtonashiTransport` | RTCDataChannel buffer | Chunk lifetime only (4 MiB high watermark) |
+| `AtonashiSender` | ReadableStream reader | Single chunk at a time; at most one flow window (about 3 MiB) unacknowledged |
+| `Flow` and `Share` (Stage 51) | The size of each chunk on its way and when it left, no content | Until it is confirmed or the connection ends |
 | `TransferSession` | ReadableStream controller | Bounded queue (4 MiB); enqueued then released |
 | Folder receive | `FileSystemWritableFileStream` | Chunk written, then released |
 | Discard receive | — | Chunk verified, then released |
@@ -558,7 +563,7 @@ File System Access API can only hand a person a file as a completed Blob. Its li
 - released on removal, on every session-ending path, and on page unload
 
 A browser may page a large Blob to its own temporary storage. That is the browser's memory
-management; Ephera cannot read it back and does not create it deliberately.
+management; Atonashi cannot read it back and does not create it deliberately.
 
 ### 3.3 Destruction Guarantees
 
@@ -612,7 +617,7 @@ against a malicious signaling server, which plain mode already has to trust (1.3
 A file's metadata may state the run it belongs to and how many files and bytes that run has, so
 that the receiver can show how far the whole batch has got. Both devices keep counters and file
 ids for it, in RAM, cleared with the session. The totals go where the file's name and size go:
-between the devices only, sealed through Ephera's relay, and encrypted with them when there is a
+between the devices only, sealed through Atonashi's relay, and encrypted with them when there is a
 passphrase. The server never sees them.
 
 | The other device… | Result |
@@ -630,7 +635,7 @@ passphrase. The server never sees them.
 5. **Session scoped** — all state dies with page unload
 
 **Exception:** Browser memory forensics on a running process could theoretically extract data. This
-requires physical access or kernel-level compromise — outside Ephera's threat model.
+requires physical access or kernel-level compromise — outside Atonashi's threat model.
 
 ---
 
@@ -666,7 +671,7 @@ other device left on purpose, the session ends and nothing partial is kept
 - All memory released by OS
 - No persistence to survive crash
 - A file being written into a folder may be left incomplete on disk; that folder is the user's,
-  outside Ephera's boundary
+  outside Atonashi's boundary
 
 **Recovery:** Impossible — no crash recovery mechanism
 
@@ -726,16 +731,16 @@ connect by swapping QR codes (Stage 36)
 
 ## 5. Guarantees
 
-### 5.1 What Ephera Guarantees
+### 5.1 What Atonashi Guarantees
 
 | Guarantee | Mechanism |
 |-----------|-----------|
-| No server-side file storage | The server keeps nothing. File bytes reach it only through Ephera's relay, sealed, and only on their way (Stage 43) |
+| No server-side file storage | The server keeps nothing. File bytes reach it only through Atonashi's relay, sealed, and only on their way (Stage 43) |
 | No server-side logging of content | No logging code exists; the zero-memory scan fails on disk writes |
-| No file metadata on the server | Names, types and sizes travel between the devices only; through Ephera's relay they are sealed |
+| No file metadata on the server | Names, types and sizes travel between the devices only; through Atonashi's relay they are sealed |
 | No recovery after session end | RAM-only state; no persistence layer |
-| No admin access to content | Content reaches the server only sealed, through Ephera's relay, which cannot open it |
-| End-to-end encryption | WebRTC DTLS (browser-enforced), or through Ephera's relay AES-256-GCM under keys from the devices' own exchange, + passphrase encryption (AES-256-GCM per chunk), verified before sending |
+| No admin access to content | Content reaches the server only sealed, through Atonashi's relay, which cannot open it |
+| End-to-end encryption | WebRTC DTLS (browser-enforced), or through Atonashi's relay AES-256-GCM under keys from the devices' own exchange, + passphrase encryption (AES-256-GCM per chunk), verified before sending |
 | No silent downgrade | Mode mismatch or unverified passphrase blocks sending |
 | Keys bound to the connection | Fresh nonces from both devices and the direction go into every passphrase key; echoed or replayed frames do not open (Stage 25) |
 | A file is whole or absent | The receiver compares what arrived with the size the sender stated (authenticated in passphrase mode) and keeps nothing on a mismatch |
@@ -744,32 +749,32 @@ connect by swapping QR codes (Stage 36)
 | Honest delivery state | "Delivered" only after the receiver's receipt; a partial file is never reported as received |
 | A paused transfer continues only to the same device | Per-session marker checked on the new connection, after the checks every transfer needs (Stage 26) |
 
-### 5.2 What Ephera Does NOT Guarantee
+### 5.2 What Atonashi Does NOT Guarantee
 
 | Non-Guarantee | Reason |
 |---------------|--------|
-| Prevention of receiver saving data locally | Outside Ephera's control |
+| Prevention of receiver saving data locally | Outside Atonashi's control |
 | Protection against compromised browser/extensions | Endpoint security is user responsibility |
-| Anonymity of IP addresses | Direct P2P exposes IPs to the other peer; a relay, TURN or Ephera's, hides them from the peer but not from the relay |
+| Anonymity of IP addresses | Direct P2P exposes IPs to the other peer; a relay, TURN or Atonashi's, hides them from the peer but not from the relay |
 | Protection against traffic analysis | Byte counts and timing visible to network observers |
 | Protection against physical memory forensics | Requires OS/hardware-level protection |
 | Secrecy against an active MITM in plain mode | Without a passphrase, a malicious signaling server could interpose |
 | Strength of a weak hand-typed passphrase | Key stretching slows guessing; it does not prevent it |
-| Connectivity on every network | Where there is no direct route, Ephera's relay carries the connection up to a daily allowance shared by everyone; past it, until 00:00 UTC, only a direct route or a TURN server of one's own will do |
+| Connectivity on every network | Where there is no direct route, Atonashi's relay carries the connection up to a daily allowance shared by everyone; past it, until 00:00 UTC, only a direct route or a TURN server of one's own will do |
 | Guaranteed delivery | A dropped connection is retried for 2 minutes; after that the transfer is abandoned |
 | Resume after a reload, a closed tab, or more than 10 minutes | What a paused transfer needs lives in the tab's memory only |
 | Constant memory in download mode | The file is held (bounded) until it can be handed to the browser |
-| That something seen once cannot be kept | A screenshot, a camera, or a receiving page that is not Ephera's own can keep it (Stage 38) |
-| That a screen shown cannot be recorded | The watching device can record its own screen; Ephera records nothing (Stage 45) |
-| That a screen is quantum-safe | Directly it has WebRTC's own encryption, not Ephera's layer: frame-level encryption is not in every browser yet (Stage 45). Through Ephera's relay it is under that connection's quantum-safe keys (Stage 49) |
-| That lost words for a sealed file can be found | Nobody holds them, Ephera included |
-| That a call cannot be recorded | Either device can record what it plays; Ephera records nothing (Stage 46) |
-| That a call is quantum-safe | As a screen: through Ephera's relay it is, directly it has WebRTC's own encryption (Stages 46 and 49) |
+| That something seen once cannot be kept | A screenshot, a camera, or a receiving page that is not Atonashi's own can keep it (Stage 38) |
+| That a screen shown cannot be recorded | The watching device can record its own screen; Atonashi records nothing (Stage 45) |
+| That a screen is quantum-safe | Directly it has WebRTC's own encryption, not Atonashi's layer: frame-level encryption is not in every browser yet (Stage 45). Through Atonashi's relay it is under that connection's quantum-safe keys (Stage 49) |
+| That lost words for a sealed file can be found | Nobody holds them, Atonashi included |
+| That a call cannot be recorded | Either device can record what it plays; Atonashi records nothing (Stage 46) |
+| That a call is quantum-safe | As a screen: through Atonashi's relay it is, directly it has WebRTC's own encryption (Stages 46 and 49) |
 | That the relay cannot tell when somebody speaks | It carries no silence, so while no camera is on it can; it never learns what is said (Stage 49) |
 | That those in a call of several keep it to themselves | Each hears and sees the others, and the device in the middle passes everything on; how many there are is its word (Stage 49) |
 | That a sealed note's link forgets itself | It cannot: anyone with the link and the words can open it again, and the link stays wherever it was sent (Stage 46) |
 | That clearing a page clears what was saved | A page that clears itself clears what it shows and holds; files saved or downloaded stay where they were put, and the browser's list of downloads is the browser's |
-| That every harmful file is caught | Only a file dressed as something it is not is named; Ephera is not a virus scanner |
+| That every harmful file is caught | Only a file dressed as something it is not is named; Atonashi is not a virus scanner |
 
 ---
 
@@ -777,7 +782,7 @@ connect by swapping QR codes (Stage 36)
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                     EPHERA TRUST BOUNDARY                       │
+│                     ATONASHI TRUST BOUNDARY                     │
 │                                                                 │
 │  ┌─────────────┐          ┌─────────────┐                       │
 │  │   Sender    │◄────────►│  Receiver   │  (WebRTC P2P:         │
@@ -797,7 +802,7 @@ connect by swapping QR codes (Stage 36)
                               │
          ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─│─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─
                               │
-              OUTSIDE EPHERA'S CONTROL
+              OUTSIDE ATONASHI'S CONTROL
                               │
     ┌──────────┬──────────────┼──────────────┬─────────────────┐
     │          │              │              │                 │
@@ -812,7 +817,7 @@ connect by swapping QR codes (Stage 36)
 
 ## 7. Summary
 
-Ephera provides **transport-layer ephemerality** with **zero server-side persistence**.
+Atonashi provides **transport-layer ephemerality** with **zero server-side persistence**.
 
 It protects against:
 - Operator surveillance

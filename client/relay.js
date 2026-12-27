@@ -1,4 +1,4 @@
-// Stage 43: Ephera's own relay, for two devices that cannot reach each other directly, or
+// Stage 43: Atonashi's own relay, for two devices that cannot reach each other directly, or
 // for a device that hides its address and has no relay (a TURN server) of its own.
 //
 // The rooms give each device a ticket for one relay session (server/relay-desk.js), and the
@@ -17,7 +17,7 @@
 // the commitment keeps it from choosing its parts until they agree: the code on either side
 // takes in a value from an honest device that the relay learns only after it has chosen.
 //
-// RelayChannel has what EpheraTransport uses of an RTCDataChannel. Each frame is sealed and
+// RelayChannel has what AtonashiTransport uses of an RTCDataChannel. Each frame is sealed and
 // sent at once, on its own: gathering frames would save messages, but only with timers, and
 // a browser holds back the timers of a page in the background.
 
@@ -154,6 +154,8 @@ export class RelayChannel {
     this._inbox = Promise.resolve();
     this._heardAt = performance.now();
     this._pingedAt = -Infinity;
+    // Pings not answered yet, each with what waits for its answer, if anything does.
+    this._pings = [];
     this._overLow = false;
     this._drainTimer = null;
 
@@ -179,12 +181,15 @@ export class RelayChannel {
     this._seal(LIVE, bytes);
   }
 
-  // Asks the other device for a word when nothing has come from it for PING_AFTER_MS. Its
-  // answer comes from the socket, not a timer, so a page in the background gives it too.
-  ping() {
+  // Asks the other device for a word when nothing has come from it for PING_AFTER_MS, or at
+  // once if something waits for the answer. That comes from the socket, not a timer, so a page
+  // in the background gives it too.
+  ping(answered = null) {
     const now = performance.now();
-    if (this.readyState !== 'open' || now - this._heardAt < PING_AFTER_MS || now - this._pingedAt < PING_AFTER_MS) return;
+    if (this.readyState !== 'open') return;
+    if (!answered && (now - this._heardAt < PING_AFTER_MS || now - this._pingedAt < PING_AFTER_MS)) return;
     this._pingedAt = now;
+    this._pings.push(answered);
     this._seal(PING);
   }
 
@@ -325,7 +330,10 @@ export class RelayChannel {
       if (this.onlive) this.onlive(plain.subarray(1));
     } else if (plain[0] === PING && plain.byteLength === 1) {
       this._seal(PONG);
-    } else if (plain[0] !== PONG || plain.byteLength !== 1) {
+    } else if (plain[0] === PONG && plain.byteLength === 1) {
+      const answered = this._pings.shift();
+      if (answered) answered();
+    } else {
       throw new Error('Unexpected relay record');
     }
   }

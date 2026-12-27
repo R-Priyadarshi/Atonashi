@@ -1,7 +1,7 @@
 /**
- * EPHERA — The Cloudflare copy of the app server (Stage 35)
+ * ATONASHI — The Cloudflare copy of the app server (Stage 35)
  *
- * Cloudflare Pages serves the site at https://ephera.pages.dev: the files in dist/
+ * Cloudflare Pages serves the site at https://atonashi.pages.dev: the files in dist/
  * (scripts/build-cloudflare.cjs puts them there, with the headers of
  * server/security-headers.js) and, through its ROOMS binding, this Worker for the rest, as
  * server/serve.js answers it: /signal, /healthz, /readyz, /runtime-config. The Worker's own
@@ -12,7 +12,7 @@
  * storage Cloudflare gives it: when the last socket closes, Cloudflare drops the object and
  * nothing of it remains.
  *
- * Stage 43: /relay, Ephera's own relay, is one more object per relay session (RelayPipe),
+ * Stage 43: /relay, Atonashi's own relay, is one more object per relay session (RelayPipe),
  * made where the first of its two devices reaches Cloudflare. It joins the two sockets whose
  * tickets the rooms handed out (server/relay-desk.js) and passes each sealed message on as
  * it is, like server/relay.js on the app server. It too keeps nothing.
@@ -304,7 +304,7 @@ function runtimeConfigFor(env) {
 
 // Where the Worker's own address sends its visitors. Through Pages, a request keeps the
 // site's address, so only a visit to the workers.dev address itself is moved.
-const SITE = 'https://ephera.pages.dev';
+const SITE = 'https://atonashi.pages.dev';
 
 // Stage 46: a visitor through Tor, which Cloudflare marks with the country code T1. The site's
 // _worker.js (scripts/build-cloudflare.cjs) says so in this header, which it takes from no
@@ -344,7 +344,7 @@ export default {
     }
 
     if (pathname === '/healthz') {
-      return respondJson(200, { ok: true, service: 'ephera-app', signalingReady: true, stopping: false });
+      return respondJson(200, { ok: true, service: 'atonashi-app', signalingReady: true, stopping: false });
     }
 
     if (pathname === '/readyz') {

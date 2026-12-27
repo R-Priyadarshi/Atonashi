@@ -1,5 +1,5 @@
 /**
- * EPHERA — Languages (Stage 42)
+ * ATONASHI — Languages (Stage 42)
  *
  * The page is written in English. In another language, what it shows is translated where it
  * meets the screen: each text, label and title as it is put in the page, from one catalogue
@@ -297,7 +297,7 @@ async function setLanguage(next) {
           attributeFilter: [...ATTRIBUTES, 'data-ready'],
         });
       }
-      window.dispatchEvent(new CustomEvent('ephera:language', { detail: lang }));
+      window.dispatchEvent(new CustomEvent('atonashi:language', { detail: lang }));
     }
   }
   root.classList.remove('translating');
@@ -315,7 +315,7 @@ function showSwitch() {
   button.textContent = LANGUAGES[other()];
 }
 
-// Stage 44: a link to another of Ephera's pages (data-keep-language) takes the language along
+// Stage 44: a link to another of Atonashi's pages (data-keep-language) takes the language along
 // (?lang=, read by preloader-boot.js) when it is not the one that page would choose anyway.
 const deviceLanguage = () => [...(navigator.languages || []), navigator.language]
   .map((tag) => String(tag || '').toLowerCase().split('-')[0])
@@ -333,8 +333,8 @@ function keepLanguage(event) {
 let ready = Promise.resolve();
 if (typeof document !== 'undefined') {
   // The landing page, a separate bundle, asks with an event.
-  window.addEventListener('ephera:set-language', (event) => { setLanguage(event.detail); });
-  window.addEventListener('ephera:language', showSwitch);
+  window.addEventListener('atonashi:set-language', (event) => { setLanguage(event.detail); });
+  window.addEventListener('atonashi:language', showSwitch);
   document.getElementById('language-switch')?.addEventListener('click', () => setLanguage(other()));
   // Followed, or opened in a new tab with the middle button.
   document.addEventListener('click', keepLanguage, true);

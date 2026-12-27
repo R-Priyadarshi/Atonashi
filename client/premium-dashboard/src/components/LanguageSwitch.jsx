@@ -10,8 +10,8 @@ export default function LanguageSwitch({ className = '' }) {
   useEffect(() => {
     const update = () => setLanguage(document.documentElement.lang === 'hi' ? 'hi' : 'en');
     update();
-    window.addEventListener('ephera:language', update);
-    return () => window.removeEventListener('ephera:language', update);
+    window.addEventListener('atonashi:language', update);
+    return () => window.removeEventListener('atonashi:language', update);
   }, []);
   const other = language === 'hi' ? 'en' : 'hi';
   return (
@@ -19,7 +19,7 @@ export default function LanguageSwitch({ className = '' }) {
       type="button"
       translate="no"
       lang={other}
-      onClick={() => window.dispatchEvent(new CustomEvent('ephera:set-language', { detail: other }))}
+      onClick={() => window.dispatchEvent(new CustomEvent('atonashi:set-language', { detail: other }))}
       className={className}
     >
       {NAMES[other]}

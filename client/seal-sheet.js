@@ -1,5 +1,5 @@
 /**
- * EPHERA — Sealed files, on the page (Stage 45)
+ * ATONASHI — Sealed files, on the page (Stage 45)
  *
  * The sheet that seals files and opens sealed ones; client/sealed.js does the sealing. It
  * needs no room, no other device and no server: nothing leaves the device but the file the
@@ -24,7 +24,7 @@ import {
 import { DownloadBudgetExceededError, MemoryDownloadSink } from './download-sink.js';
 import { makeZip, zipName } from './zip.js';
 
-const SEALED_NAME = 'sealed.ephera';
+const SEALED_NAME = 'sealed.atonashi';
 // What sealing adds, at most: the header, the description and a tag for each MiB.
 const SEAL_OVERHEAD = (size) => HEADER_BYTES + 1040 + 16 * (Math.floor(size / (1024 * 1024)) + 1);
 // What a zip of these files adds, at most: two records for each and the end record, with
@@ -33,8 +33,8 @@ const ZIP_OVERHEAD = (files) => 22 + files.reduce((sum, file) => sum + 76 + 2 * 
 const HEAD_BYTES = 1024;
 
 const OPEN_FAILED = Object.freeze({
-  'not-sealed': 'This is not a sealed file from Ephera.',
-  newer: 'This file was sealed by a newer Ephera: reload the page and try again.',
+  'not-sealed': 'This is not a sealed file from Atonashi.',
+  newer: 'This file was sealed by a newer Atonashi: reload the page and try again.',
   damaged: 'This file is damaged, or was changed on the way. Ask for it again.',
   words: 'These words do not open this file. Check them, or ask for the file again: it may have been changed on the way.',
 });
@@ -240,7 +240,7 @@ export class SealSheet {
     const value = this.openWordsInput.value;
     const typed = readSealWords(value);
     const finished = /[^a-z]$/i.test(value) ? typed.unknown : typed.unknown.filter((place) => place < typed.words.length);
-    if (finished.length) this.setState(`Word ${finished[0]} is not one Ephera uses: check it.`, 'warn');
+    if (finished.length) this.setState(`Word ${finished[0]} is not one Atonashi uses: check it.`, 'warn');
     else if (typed.words.length > SEAL_WORDS) this.setState(`That is ${typed.words.length} words: a sealed file has ${SEAL_WORDS}.`, 'warn');
     else this.setState('');
   }
@@ -275,7 +275,7 @@ export class SealSheet {
         handle = await window.showSaveFilePicker({
           suggestedName: name,
           startIn: 'downloads',
-          ...(sealed ? { types: [{ description: 'Sealed file', accept: { 'application/octet-stream': ['.ephera'] } }] } : null),
+          ...(sealed ? { types: [{ description: 'Sealed file', accept: { 'application/octet-stream': ['.atonashi'] } }] } : null),
         });
       } catch (err) {
         if (err && err.name === 'AbortError') return null;

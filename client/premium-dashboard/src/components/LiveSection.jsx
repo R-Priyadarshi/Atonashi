@@ -57,7 +57,7 @@ const parts = [
 ];
 
 const facts = [
-  ['Straight between the two', 'Sound and picture go from one device to the other. Where a network blocks that, Ephera\'s relay passes them on, sealed so that it can neither hear nor see them.'],
+  ['Straight between the two', 'Sound and picture go from one device to the other. Where a network blocks that, Atonashi\'s relay passes them on, sealed so that it can neither hear nor see them.'],
   ['Checked like the rest', 'Calls and screens travel inside the connection the security code checks, so nobody can sit in between.'],
   ['Your browser asks first', 'The microphone, the camera and the screen are used only once you allow it, and only while the call or the showing lasts.'],
   ['Nothing recorded', 'No copy of a call, a screen or a message is made, on a server or in the browser.']

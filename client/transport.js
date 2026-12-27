@@ -1,5 +1,5 @@
 /**
- * EPHERA — WebRTC Transport Core (Canonical)
+ * ATONASHI — WebRTC Transport Core (Canonical)
  *
  * ZERO-MEMORY GUARANTEES:
  * - Frame streaming only (no full buffers)
@@ -24,8 +24,26 @@ const BUFFER_LOW_THRESHOLD = 2 * 1024 * 1024;
 // the browser takes. A beat goes out every LIVENESS_BEAT_MS and the other device's
 // connection answers each one at once, so a link that works is never that quiet. Bytes
 // count, not frames: a 64 KB frame on a slow link arrives over seconds.
+// Stage 51: beats go in twos, and so does the answer to the last word of an exchange. A browser
+// says at once that a second packet has arrived, or when it sends one itself, but of a lone one up
+// to 200 ms later. The browser that sent it takes it for lost after 400 ms, and from then on starts
+// with one packet at a time. On a road of 190 ms a single beat could cripple the connection before
+// the first file.
 const LIVENESS_BEAT_MS = 1000;
 const LIVENESS_QUIET_MS = 3000;
+
+/**
+ * Whether beats go in twos and answer the last word of an exchange: not from Firefox before
+ * version 146. Its own code looks once a second, and takes for lost what has been on its way for
+ * longer than confirmations took of late. When those came at once, that is any chunk whose
+ * confirmation waits, and on a long road a file crawls.
+ */
+function answersAtOnce(userAgent) {
+  const firefox = /Firefox\/(\d+)/.exec(userAgent);
+  return !firefox || Number(firefox[1]) >= 146;
+}
+
+const ANSWERS_AT_ONCE = answersAtOnce(globalThis.navigator?.userAgent);
 
 // Stage 36: how long a description for a QR code may wait for this device's addresses.
 const GATHER_WAIT_MS = 5000;
@@ -41,8 +59,13 @@ const START_OVER_WAITS_MS = [250, 1000];
 class LinkLiveness {
   constructor(now, quietMs = LIVENESS_QUIET_MS) {
     this._pairs = new Map();
+    this.allow(now, quietMs);
+  }
+
+  // How long it may be quiet, from now on.
+  allow(now, quietMs) {
     this._heardAt = now;
-    this._quietMs = quietMs;
+    this.quietMs = quietMs;
   }
 
   // `pairs`: candidate pair id → bytes received. False once nothing new has come for the
@@ -55,7 +78,7 @@ class LinkLiveness {
       }
     }
     this._pairs = pairs;
-    return now - this._heardAt < this._quietMs;
+    return now - this._heardAt < this.quietMs;
   }
 }
 
@@ -106,7 +129,7 @@ function inStereo(sdp) {
   return tellOpus(sdp, /^m=audio [\s\S]*^a=recvonly/m, 'stereo', 1);
 }
 
-class EpheraTransport {
+class AtonashiTransport {
   constructor(signaling, iceServers = DEFAULT_ICE_SERVERS, rtcConfig = null) {
     this.signaling = signaling;
     this.iceServers = iceServers;
@@ -124,7 +147,7 @@ class EpheraTransport {
 
     this.pc = null;
     this.channel = null;
-    // Stage 43: true once the connection goes through Ephera's relay (openRelay).
+    // Stage 43: true once the connection goes through Atonashi's relay (openRelay).
     this.relay = false;
 
     this.destroyed = false;
@@ -176,10 +199,12 @@ class EpheraTransport {
 
     // Stage 33: the beat and the watch for silence (startLiveness).
     this._beatTimer = null;
+    this._beatFrame = null;
     this._beatBusy = false;
     this._liveness = null;
-    // Set when the link ended because nothing came from the other device.
+    // Set when the link ended because nothing came from the other device, and for how long.
     this.wentSilent = false;
+    this.silentMs = 0;
   }
 
   /* ---------------- Event API ---------------- */
@@ -369,7 +394,7 @@ class EpheraTransport {
     }
   }
 
-  /* ---------------- Ephera's relay (Stage 43) ---------------- */
+  /* ---------------- Atonashi's relay (Stage 43) ---------------- */
 
   // No longer tries to reach the other device directly: the peer connection is closed
   // without a word, and the connection waits for a relay ticket (openRelay).
@@ -379,7 +404,7 @@ class EpheraTransport {
     this.relay = true;
   }
 
-  // Carries the connection through Ephera's relay (client/relay.js) from here on.
+  // Carries the connection through Atonashi's relay (client/relay.js) from here on.
   openRelay(url, ticket) {
     if (this.destroyed) return;
     this._closePeerConnection();
@@ -510,10 +535,25 @@ class EpheraTransport {
   startLiveness(beat) {
     if (this.destroyed || this._beatTimer || !(beat instanceof Uint8Array)) return;
     this._liveness = new LinkLiveness(performance.now(), this.quietMs);
-    this._beatTimer = setInterval(() => { this._beat(beat); }, LIVENESS_BEAT_MS);
+    this._beatFrame = beat;
+    this._beatTimer = setInterval(() => { this._beat(); }, LIVENESS_BEAT_MS);
   }
 
-  async _beat(beat) {
+  /** Tells the other browser at once that all it sent has arrived (Stage 51). */
+  answer() {
+    if (ANSWERS_AT_ONCE) this._sendBeats(2);
+  }
+
+  _sendBeats(count) {
+    if (!this._beatTimer || this.relay || !this.channel || this.channel.readyState !== 'open') return;
+    try {
+      for (let i = 0; i < count; i++) this.channel.send(this._beatFrame);
+    } catch {
+      // A send that fails ends the channel by itself.
+    }
+  }
+
+  async _beat() {
     const channel = this.channel;
     if (this.destroyed || this._beatBusy || !channel || channel.readyState !== 'open') return;
     // Through the relay a beat a second would cost a message a second: the channel asks for
@@ -525,20 +565,32 @@ class EpheraTransport {
     }
     if (!this.pc) return;
     this._beatBusy = true;
+    this._sendBeats(ANSWERS_AT_ONCE ? 2 : 1);
     try {
-      channel.send(beat);
       const pairs = receivedBytesByPair(await this.pc.getStats());
       if (!this.destroyed && pairs.size > 0) this._sample(pairs);
     } catch {
-      // A send that fails ends the channel by itself, and stats that fail prove nothing.
+      // Stats that fail prove nothing.
     } finally {
       this._beatBusy = false;
     }
   }
 
+  /**
+   * The other device was gone from the server for a moment, and this connection may be gone with
+   * it (Stage 51). Through the relay that would show only after RELAY_QUIET_MS, as asking costs
+   * messages. It is asked once now, and until it answers may be no quieter than a direct one.
+   */
+  expectWord() {
+    if (!this.relay || !this._liveness || !this.channel) return;
+    this._liveness.allow(performance.now(), LIVENESS_QUIET_MS);
+    this.channel.ping(() => this._liveness.allow(performance.now(), RELAY_QUIET_MS));
+  }
+
   _sample(pairs) {
     if (this._liveness.sample(pairs, performance.now())) return;
     this.wentSilent = true;
+    this.silentMs = this._liveness.quietMs;
     this._emit('close');
     this.destroy();
   }
@@ -706,7 +758,7 @@ class EpheraTransport {
   }
 
   _createDataChannel() {
-    this.channel = this.pc.createDataChannel('ephera', {
+    this.channel = this.pc.createDataChannel('atonashi', {
       ordered: true,
       protocol: 'binary',
     });
@@ -920,4 +972,4 @@ class EpheraTransport {
   }
 }
 
-export { EpheraTransport, DEFAULT_ICE_SERVERS, LinkLiveness, LIVENESS_QUIET_MS, evenSound, inStereo };
+export { AtonashiTransport, DEFAULT_ICE_SERVERS, LinkLiveness, LIVENESS_QUIET_MS, answersAtOnce, evenSound, inStereo };

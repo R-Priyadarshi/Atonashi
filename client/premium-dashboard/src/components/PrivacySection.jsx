@@ -1,15 +1,15 @@
 import HowAFileTravels from './HowAFileTravels';
 
-// What Ephera promises, in three groups, and where the promises end. Every line here is
+// What Atonashi promises, in three groups, and where the promises end. Every line here is
 // something the app does today; the limits say what it cannot do.
 const groups = [
   {
     title: 'Nobody in between',
     items: [
-      ['Encrypted end to end', 'Files travel encrypted from one browser to the other, with Ephera\'s own encryption on top of the browser\'s. A relay that carries them cannot read them.'],
+      ['Encrypted end to end', 'Files travel encrypted from one browser to the other, with Atonashi\'s own encryption on top of the browser\'s. A relay that carries them cannot read them.'],
       ['Quantum-safe', 'On current browsers the keys are also agreed with ML\u2011KEM\u2011768, so a recording made today stays closed even to a future quantum computer.'],
       ['Checked, not assumed', 'Each invite link carries a secret of its own that never reaches the server, and the two devices use it to prove nobody is in between. Both screens also show a security code the cameras can compare.'],
-      ['Works in Tor Browser', 'Tor Browser turns off direct connections, so Ephera\'s own relay carries everything, sealed end to end. The server then sees only a Tor address.'],
+      ['Works in Tor Browser', 'Tor Browser turns off direct connections, so Atonashi\'s own relay carries everything, sealed end to end. The server then sees only a Tor address.'],
       ['Honest about the route', 'The page says whether the two devices are connected directly or through a relay.'],
       ['Four words for a call', 'The security code also reads as four short words, to compare out loud. They are not a secret; the passphrase is.']
     ]
@@ -30,11 +30,11 @@ const groups = [
     items: [
       ['Files ask first', 'You see the names, the sizes and small pictures of what is coming, and no file is sent until you accept.'],
       ['Disguised files caught', 'A program dressed up as a photo or a document is pointed out before you accept it.'],
-      ['Hidden details removed', 'Before photos, videos, PDFs and Office files leave, Ephera takes out the location and the camera, names, dates and edit history inside them, unless you keep them.'],
+      ['Hidden details removed', 'Before photos, videos, PDFs and Office files leave, Atonashi takes out the location and the camera, names, dates and edit history inside them, unless you keep them.'],
       ['Black out before sending', 'Cover a face, a name or a number with solid black, or crop, on your own device. Unlike a blur, nothing under it can be brought back.'],
       ['Your address, hidden', 'Tick Hide my address and the other device sees the relay\'s address in place of yours.'],
       ['A fingerprint for every file', 'Both screens show the same fingerprint when what arrived is exactly what was sent.'],
-      ['Your screen, when you choose', 'Show your screen live to a connected device. Nothing is sent until it presses Watch, you pick what it sees and hears, and Ephera records nothing of it. A phone, whose browser cannot show its screen live, sends a recording of it to be seen once.'],
+      ['Your screen, when you choose', 'Show your screen live to a connected device. Nothing is sent until it presses Watch, you pick what it sees and hears, and Atonashi records nothing of it. A phone, whose browser cannot show its screen live, sends a recording of it to be seen once.'],
       ['Talk live', 'Call one connected device or several, with voice or video. Each one rings first, the call is encrypted all the way, and nothing of it is recorded. Every packet of sound is the same size, so not even that hints at your words. No account, no phone number.']
     ]
   }
@@ -47,7 +47,7 @@ const limits = [
   'Quantum-safe keys need a browser from about 2024 on. With an older one, the passphrase protects the files alone.',
   'A sealed note\'s link cannot delete itself once read: anyone with the link and its seven words can open it again.',
   'In Tor Browser you can watch a screen, but not talk live or show your own: it gives no page the microphone, the camera or the screen.',
-  'Ephera\'s relay has a daily allowance that everyone shares, and a call or a screen uses it up much faster than a file. On a day that is used up, networks that need the relay cannot connect until midnight UTC.',
+  'Atonashi\'s relay has a daily allowance that everyone shares, and a call or a screen uses it up much faster than a file. On a day that is used up, networks that need the relay cannot connect until midnight UTC.',
   'Nothing can stop someone taking a screenshot of what they are shown.'
 ];
 
@@ -89,7 +89,7 @@ export default function PrivacySection() {
               <li key={limit}>{limit}</li>
             ))}
           </ul>
-          <p className="privacy-last landing-card-title">Ephera carries what you send and say. It keeps none of it.</p>
+          <p className="privacy-last landing-card-title">{'Atonashi carries what you send and\u00a0say. It keeps none of\u00a0it.'}</p>
         </div>
       </div>
     </section>

@@ -55,8 +55,8 @@ function collectTexts() {
   }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRIBUTES });
   document.addEventListener('DOMContentLoaded', () => visit(document.documentElement));
   const flush = () => {
-    if ((!found.size && !kept.size) || typeof window.__epheraTextSeen !== 'function') return;
-    window.__epheraTextSeen([...found], [...kept]);
+    if ((!found.size && !kept.size) || typeof window.__atonashiTextSeen !== 'function') return;
+    window.__atonashiTextSeen([...found], [...kept]);
     found.clear();
     kept.clear();
   };
@@ -66,7 +66,7 @@ function collectTexts() {
 
 async function attachTextProbe(context) {
   if (!FILE) return;
-  await context.exposeBinding('__epheraTextSeen', (_source, pairs, names) => {
+  await context.exposeBinding('__atonashiTextSeen', (_source, pairs, names) => {
     for (const [text, where] of pairs) if (!seen.has(text)) seen.set(text, where);
     for (const name of names || []) if (name) data.add(name);
   });

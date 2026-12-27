@@ -2,10 +2,10 @@ import FactPicture from './FactPictures';
 
 const quickSteps = [
   {
-    title: 'Open Ephera on both devices',
+    title: 'Open Atonashi on both devices',
     short: 'One device creates the room. The other one joins it.',
     details: [
-      'Open ephera.pages.dev on both devices. Press Start a private room on Device A, and Join with a code on Device B. Any current browser works, on a computer or a phone.',
+      'Open atonashi.pages.dev on both devices. Press Start a private room on Device A, and Join with a code on Device B. Any current browser works, on a computer or a phone.',
       'Keep both tabs open, and both devices awake and online, until the transfer has finished.',
       'The four numbered steps at the top of the screen (Room, Connect, Verify, Transfer) show where you are. The heading under them always says what to do next.'
     ]
@@ -14,7 +14,7 @@ const quickSteps = [
     title: 'Device A creates the room',
     short: 'A temporary, private meeting place for two browsers.',
     details: [
-      'On Device A, press Create a room. Ephera generates a room ID, a join key and an encryption passphrase in that tab\'s memory.',
+      'On Device A, press Create a room. Atonashi generates a room ID, a join key and an encryption passphrase in that tab\'s memory.',
       'Creating a room sends no file. It only tells the server that two browsers want to meet.',
       'The screen now shows a join code, the invite and the passphrase, and waits for Device B.'
     ]
@@ -64,7 +64,7 @@ const quickSteps = [
     details: [
       'Wait until every row on Device A says Delivered. Sent means the bytes left; Delivered means Device B confirmed it has the whole file.',
       'Press Leave room when you are done. The other device is told that the session ended.',
-      'Ephera keeps no copy and no history. If the connection drops, keep both tabs open: the two devices reconnect and the file continues from where it stopped. Once a tab is closed, an unfinished file has to be sent again.',
+      'Atonashi keeps no copy and no history. If the connection drops, keep both tabs open: the two devices reconnect and the file continues from where it stopped. Once a tab is closed, an unfinished file has to be sent again.',
       'A page nobody uses for ten minutes warns you, then leaves the room and clears itself. It never does so while a file is on its way.'
     ]
   }
@@ -80,7 +80,7 @@ const goodToKnow = [
   ['tabs', 'Keep both tabs open', 'A transfer lives in the two open pages. Leave them open until every file says Delivered.'],
   ['reconnect', 'If the connection drops', 'The two devices reconnect and the file continues from where it stopped, as long as both tabs stay open.'],
   ['devices', 'Any device to any device', 'Phone, tablet or computer, in any pairing and any current browser: Android, iPhone, iPad, Windows, Mac or Linux.'],
-  ['noaccount', 'Nothing to sign up for', 'No account and nothing to install. Add Ephera as an app if you use it often.']
+  ['noaccount', 'Nothing to sign up for', 'No account and nothing to install. Add Atonashi as an app if you use it often.']
 ];
 
 const manualChapters = [
@@ -90,14 +90,14 @@ const manualChapters = [
     intro: 'An invite is a temporary ticket. It names the room and proves that the joining device was invited.',
     items: [
       ['Join code', 'A short row of digits at the top of the invite, such as 427 913 802, to read out or send. Type it under Join a room on the other device. Only the first three digits reach the server; the two devices check the rest between them, so a wrong code shows on both screens and nothing is sent. A code works once, and only while its room waits. New code replaces it.'],
-      ['Invite link', 'Copy link copies it, and Share opens the device share sheet where the browser has one. Opening the link joins immediately. The secret parts sit after the # in the address, which browsers never send to a server, and Ephera removes them from the address bar as soon as it has read them. One of them is the link\'s own secret: the device that opens the link checks the connection with it, so a server that tried to get in between is caught on both screens.'],
+      ['Invite link', 'Copy link copies it, and Share opens the device share sheet where the browser has one. Opening the link joins immediately. The secret parts sit after the # in the address, which browsers never send to a server, and Atonashi removes them from the address bar as soon as it has read them. One of them is the link\'s own secret: the device that opens the link checks the connection with it, so a server that tried to get in between is caught on both screens.'],
       ['Passphrase in the link', 'Off by default. Tick the box under the link to include it, so that opening the link is all the other device has to do. Anyone who gets that link can then join and decrypt, so only do this over a channel you trust.'],
       ['Copy link and passphrase together', 'One block of text holding the room ID, the join key, the link and the passphrase. Paste it into Join a room on the other device.'],
       ['Show QR code', 'Draws the invite on this screen only; Hide QR code removes it again. The code includes the passphrase, so show it only to the person you are sending to.'],
-      ['Join a room', 'Accepts a join code, a pasted invite, a pasted link, or Ephera\'s JSON invite format. Paste reads the clipboard when the browser allows it. A wrong or out-of-date invite is refused with an explanation, and you can simply try again.'],
+      ['Join a room', 'Accepts a join code, a pasted invite, a pasted link, or Atonashi\'s JSON invite format. Paste reads the clipboard when the browser allows it. A wrong or out-of-date invite is refused with an explanation, and you can simply try again.'],
       ['Scan QR code', 'Uses the camera to read the code on the other screen and joins as soon as it is recognised. Stop camera switches the camera off. QR from a picture reads a screenshot or a photo instead.'],
-      ['Nearby devices', 'On the same network, devices with Ephera\'s first screen open see each other, under names made up for this visit. Tap one to ask it to connect; nothing happens until it accepts. Untick Visible to stay out of sight. Nearby devices connect without a passphrase, so check that the security code is the same on both screens.'],
-      ['Connect without internet', 'On the first screen. On the same Wi\u2011Fi, or with one device on the other\'s hotspot, one device shows a QR code and the other scans it, then the other way round, and the two connect directly with no server at all. Open Ephera on both while there is still internet, and keep the tabs open.'],
+      ['Nearby devices', 'On the same network, devices with Atonashi\'s first screen open see each other, under names made up for this visit. Tap one to ask it to connect; nothing happens until it accepts. Untick Visible to stay out of sight. Nearby devices connect without a passphrase, so check that the security code is the same on both screens.'],
+      ['Connect without internet', 'On the first screen. On the same Wi\u2011Fi, or with one device on the other\'s hotspot, one device shows a QR code and the other scans it, then the other way round, and the two connect directly with no server at all. Open Atonashi on both while there is still internet, and keep the tabs open.'],
       ['Several devices at once', 'Once one device is connected, press Add a device above Send: the invite and a new join code are for one more, up to eight. Files and messages go to every device ticked in the list, and each one accepts or declines its own batch and can send back. Remove takes a device out of the room. The devices you add connect only to yours, never to each other, and each connection has its own security code.']
     ]
   },
@@ -109,7 +109,7 @@ const manualChapters = [
       ['Create a room', 'Always makes a brand-new room with a fresh ID and join key.'],
       ['While you wait', 'The room stays open for as long as the tab is. If the other device drops out before connecting, or the link to the server blips, the room comes back and the invite you already sent keeps working.'],
       ['Leave room', 'Ends the session on this device and clears its temporary state. It does not delete a file the receiver already saved.'],
-      ['Quick exit', 'At the top of the screen, or Esc twice. Leaves the room and puts a blank page in this one\'s place at once, so Back does not return to it. Nothing is asked first, so a transfer under way stops. The browser\'s own list of sites visited still has Ephera in it: use a private window to leave none.'],
+      ['Quick exit', 'At the top of the screen, or Esc twice. Leaves the room and puts a blank page in this one\'s place at once, so Back does not return to it. Nothing is asked first, so a transfer under way stops. The browser\'s own list of sites visited still has Atonashi in it: use a private window to leave none.'],
       ['Room controls', 'Under Advanced. Shows the room ID and join key, and lets you create or join a room with values you type yourself.'],
       ['Change the join key', 'Owner only. Older invites stop letting anyone in, so share a new one afterwards.'],
       ['Close room for everyone', 'Owner only. Removes the room for both devices at once.'],
@@ -127,8 +127,8 @@ const manualChapters = [
       ['One zip for a batch', 'Shown with Download when finished. Ticked, a batch of several files downloads once, as one zip, when its last file is complete, named after their folder or files.zip. It takes no more memory than the files do. On a phone, leave it unticked if photos should go straight into the gallery.'],
       ['Test only', 'Receives and verifies the files, then keeps nothing. Handy for checking that two devices can reach each other.'],
       ['Ask me before each batch of files', 'Ticked at first. Each batch the other device sends shows its names, sizes and pictures here before anything of it is sent: Accept lets in exactly those files, Decline refuses them, and the sender is told. Untick it to take every batch once you have chosen how to receive.'],
-      ['Sound and vibration when something arrives', 'Ticked at first. While Ephera is in the background, a short chime plays and the tab counts what arrived, as in (2) Ephera, until you come back; a phone with Ephera open on screen vibrates. A device connecting, a batch waiting for an answer, a message, and files received or delivered all count.'],
-      ['Pop-ups while Ephera is in the background', 'On computers, once the browser allows them. A pop-up says only what kind of thing arrived, never a file name, a message or who sent it, as the system may keep it; it closes when you come back. Phones show pop-ups only for sites that install a part of themselves on the device, which Ephera never does.'],
+      ['Sound and vibration when something arrives', 'Ticked at first. While Atonashi is in the background, a short chime plays and the tab counts what arrived, as in (2) Atonashi, until you come back; a phone with Atonashi open on screen vibrates. A device connecting, a batch waiting for an answer, a message, and files received or delivered all count.'],
+      ['Pop-ups while Atonashi is in the background', 'On computers, once the browser allows them. A pop-up says only what kind of thing arrived, never a file name, a message or who sent it, as the system may keep it; it closes when you come back. Phones show pop-ups only for sites that install a part of themselves on the device, which Atonashi never does.'],
       ['Fingerprints', 'Each file gets a fingerprint, worked out on both devices. Same on both devices means what arrived is exactly what was sent; a copy that differs is shown as different on both screens.'],
       ['Seen once', 'A photo, video, recording or text sent with Show only, or a message sent to read once, arrives with no name and nothing to download. See, Play or Read shows it once, and closing it lets it go for good. A screenshot cannot be prevented.'],
       ['Files that are not what they say', 'A program named like a document, photo or video, a double ending such as .pdf.exe, or a name turned around with hidden characters is pointed out on the offer, before you accept, and on its row. In download mode it waits until you press Save anyway.'],
@@ -144,7 +144,7 @@ const manualChapters = [
       ['Choose files', 'Selects one or many files. Each one is its own transfer, so one failing never pretends the rest failed too.'],
       ['Choose a folder', 'Selects every file inside a folder and keeps the folder layout. Browsers that cannot report the layout send the files flat instead.'],
       ['Dropping files', 'Drop files or folders anywhere on the page, or tap the Send box to open the file picker. A new selection replaces the previous one.'],
-      ['Location in photos and videos', 'Phones and cameras record where a photo or video was taken inside the file. With Remove location ticked, as it is each time the page opens, Ephera blanks those few bytes before sending; the picture, its size and everything else in it stay exactly as they were. The line under the buttons says how many of the chosen files had a location. Untick it to send them as they are.'],
+      ['Location in photos and videos', 'Phones and cameras record where a photo or video was taken inside the file. With Remove location ticked, as it is each time the page opens, Atonashi blanks those few bytes before sending; the picture, its size and everything else in it stay exactly as they were. The line under the buttons says how many of the chosen files had a location. Untick it to send them as they are.'],
       ['Other hidden details', 'With Remove other hidden details ticked, the camera, names, dates and edit history go too: from photos and videos, and from PDF, Word, Excel, PowerPoint and OpenDocument files. Untick it to send them as they are.'],
       ['Show only', 'For photos (JPEG, PNG, GIF and WebP), videos (MP4, WebM and MOV), recordings (MP3, M4A, AAC, Ogg, WAV and FLAC) and texts (.txt, .md, .csv and .log): the other device can see, hear or read each one once and gets no copy. Up to ten at a time and 200 MB in all: photos up to 25 MB each, videos and recordings up to 100 MB, texts up to 1 MB.'],
       ['When Send unlocks', 'Both devices are connected and run compatible versions, the passphrases match, and at least one file is chosen. The receiver can choose how to receive before or after you press Send. The line under Send names whatever is still missing.'],
@@ -174,22 +174,22 @@ const manualChapters = [
   {
     eyebrow: 'No room needed',
     title: 'Sealed files and notes',
-    intro: 'Lock files, or a short note, with seven words and send them any way you like: a chat, an email, a USB stick. Only someone with the words can open them, here in Ephera.',
+    intro: 'Lock files, or a short note, with seven words and send them any way you like: a chat, an email, a USB stick. Only someone with the words can open them, here in Atonashi.',
     items: [
-      ['Sealed file', 'On the first screen, with no room needed. Seal files locks them with seven words made for them, into one .ephera file to send any way you like: a chat, an email, a USB stick. Send the words another way. Open a sealed file takes the file and its seven words, in Ephera on any device. Both happen on the device: no server sees the file or the words, and lost words cannot be found again.'],
+      ['Sealed file', 'On the first screen, with no room needed. Seal files locks them with seven words made for them, into one .atonashi file to send any way you like: a chat, an email, a USB stick. Send the words another way. Open a sealed file takes the file and its seven words, in Atonashi on any device. Both happen on the device: no server sees the file or the words, and lost words cannot be found again.'],
       ['Sealed note', 'On the first screen too. Seal a note locks a few lines of text with seven words into a link: the note travels inside the link, after the #, which browsers never send to a server, so it is kept nowhere. Send the link one way and the words another. Opening the link asks for the words, and Open a note takes a link that came as text. The link cannot delete itself once read: anyone with it and the words can open it again.']
     ]
   },
   {
     eyebrow: 'Security',
     title: 'The passphrase and what it protects',
-    intro: 'WebRTC already encrypts the connection. Ephera adds its own AES\u2011256\u2011GCM encryption to every chunk, with keys from the passphrase and, on current browsers, a quantum-safe exchange. That protection does not depend on the server being honest.',
+    intro: 'WebRTC already encrypts the connection. Atonashi adds its own AES\u2011256\u2011GCM encryption to every chunk, with keys from the passphrase and, on current browsers, a quantum-safe exchange. That protection does not depend on the server being honest.',
     items: [
       ['Automatic passphrase', 'Creating a room generates a random passphrase. It is shown in the Passphrase card: Show reveals it, Copy copies it, Share opens the share sheet.'],
       ['Both sides must match', 'The two devices prove to each other that they hold the same passphrase without sending it. Until they do, the Verify step stays open and Send stays locked.'],
       ['More passphrase options', 'Make a new passphrase replaces it. Remove passphrase switches this device to no passphrase. Either change has to be matched on the other device.'],
-      ['No silent downgrade', 'If one device has a passphrase and the other does not, nothing is sent. Ephera never falls back to unencrypted on its own.'],
-      ['Memory only', 'Ephera never stores the passphrase. Leaving the room or closing the tab clears it, so keep your own way of reaching the other person until the transfer is done.'],
+      ['No silent downgrade', 'If one device has a passphrase and the other does not, nothing is sent. Atonashi never falls back to unencrypted on its own.'],
+      ['Memory only', 'Atonashi never stores the passphrase. Leaving the room or closing the tab clears it, so keep your own way of reaching the other person until the transfer is done.'],
       ['Clipboard and chat history', 'Copying puts the passphrase on the clipboard, and sending it puts it in a chat. Treat both as places where a secret can linger.'],
       ['Quantum-safe keys', 'On current browsers the two devices also agree their keys with ML\u2011KEM\u2011768, which is built to withstand quantum computers, and the security card says Quantum-safe. With an older browser on either side, the passphrase protects the files alone.'],
       ['The invite link\'s own check', 'A device that opens an invite link checks the connection with the link\'s secret before anything is sent. If it does not match, both screens say so and the connection ends. The secret never reaches the server.'],
@@ -202,13 +202,13 @@ const manualChapters = [
     intro: 'Most people never need these settings. They live under Advanced, in Network.',
     items: [
       ['Built-in STUN', 'Helps the two browsers discover a direct route through ordinary routers. It only exchanges addresses and never sees a file.'],
-      ['When the devices cannot connect directly', 'Strict firewalls, VPNs and some mobile carriers block direct connections. After a few seconds Ephera then carries the connection through its own relay, sealed so that the relay cannot read it, and the pill at the top says Connected through a relay. Files, messages, calls and screens all go that way, with smaller pictures. If even that fails, Ephera says so, and the room stays open so the other device can try again from a different network.'],
+      ['When the devices cannot connect directly', 'Strict firewalls, VPNs and some mobile carriers block direct connections. After a few seconds Atonashi then carries the connection through its own relay, sealed so that the relay cannot read it, and the pill at the top says Connected through a relay. Files, messages, calls and screens all go that way, with smaller pictures. If even that fails, Atonashi says so, and the room stays open so the other device can try again from a different network.'],
       ['ICE servers (JSON)', 'Accepts an RTCIceServer JSON array. Invalid JSON is rejected. A change applies to the next connection, not to one that is already open.'],
-      ['Only connect through a relay', 'Forces every connection through a relay: a TURN server you add here, or else Ephera\'s own relay.'],
+      ['Only connect through a relay', 'Forces every connection through a relay: a TURN server you add here, or else Atonashi\'s own relay.'],
       ['Include this network setup in the invite link', 'Copies your network settings into the invite. Leave it off unless the other device really needs them, because anyone who has the link can read them, a relay password too.'],
-      ['Hide my address', 'On the first screen. Everything then goes through Ephera\'s relay, so the other device sees the relay\'s address in place of yours. The relay cannot read what it carries, though like the rooms it sees the addresses of both devices.'],
-      ['Tor Browser', 'Tor Browser turns off direct connections, so Ephera carries everything through its own relay, sealed end to end, and the room server sees a Tor address in place of yours. Use the Standard or Safer security level: Safest turns off the scripts Ephera runs on. Nearby devices stay off in Tor, where many people share each address. You can watch a screen there, but Tor Browser gives no page the microphone, the camera or the screen, so you cannot talk live or show your own.'],
-      ['If the server link drops', 'Once the two devices are connected, losing the server does not interrupt a transfer. Ephera reconnects in the background.']
+      ['Hide my address', 'On the first screen. Everything then goes through Atonashi\'s relay, so the other device sees the relay\'s address in place of yours. The relay cannot read what it carries, though like the rooms it sees the addresses of both devices.'],
+      ['Tor Browser', 'Tor Browser turns off direct connections, so Atonashi carries everything through its own relay, sealed end to end, and the room server sees a Tor address in place of yours. Use the Standard or Safer security level: Safest turns off the scripts Atonashi runs on. Nearby devices stay off in Tor, where many people share each address. You can watch a screen there, but Tor Browser gives no page the microphone, the camera or the screen, so you cannot talk live or show your own.'],
+      ['If the server link drops', 'Once the two devices are connected, losing the server does not interrupt a transfer. Atonashi reconnects in the background.']
     ]
   },
   {
@@ -218,17 +218,17 @@ const manualChapters = [
     items: [
       ['Check a file\'s fingerprint', 'Choose any file to see its fingerprint, with no room and nothing sent, and paste another to compare: all 64 characters, or the first 16 as the transfers show them. For a file that came another way, or a download published with its SHA-256.'],
       ['The status pill', 'At the top of the screen: not connected, waiting, connecting, or connected, whether the connection is direct or goes through a relay, and whether a passphrase is protecting the session.'],
-      ['Browser check', 'Reports whether this browser has a secure page, folder saving, direct connections and clipboard access. Everything has a fallback: without direct connections, as in Tor Browser, Ephera\'s relay carries everything.'],
+      ['Browser check', 'Reports whether this browser has a secure page, folder saving, direct connections and clipboard access. Everything has a fallback: without direct connections, as in Tor Browser, Atonashi\'s relay carries everything.'],
       ['Connection details', 'The raw state of signaling, the direct channel, readiness, encryption and room role. Show live connection statistics adds numbers from the browser, with addresses and ports left out on purpose.'],
       ['Transfer log for this session', 'Groups what was sent and received into active, complete and needs-attention. Clear finished entries removes the settled ones and keeps anything still moving.'],
       ['Activity', 'A running list of what this tab did. Search it, filter it by kind, copy it, or save it as text or JSON.'],
-      ['Where it lives', 'All of this is held in the tab\'s memory and is gone when the tab closes, or when an unused page clears itself after ten minutes. Ephera has no account, no transfer history and no server-side copy.']
+      ['Where it lives', 'All of this is held in the tab\'s memory and is gone when the tab closes, or when an unused page clears itself after ten minutes. Atonashi has no account, no transfer history and no server-side copy.']
     ]
   },
   {
     eyebrow: 'End states',
     title: 'Success, failure, retry, and cleanup',
-    intro: 'A clear ending is part of a safe transfer. Ephera does not blur "started" into "delivered".',
+    intro: 'A clear ending is part of a safe transfer. Atonashi does not blur "started" into "delivered".',
     items: [
       ['Delivered', 'The receiver confirmed it has the complete file. The line under it says what the receiver did with it: saved it to its folder, or offered it as a download in its browser.'],
       ['Delivered in test mode', 'The receiver took the whole file and kept nothing. That is success for a test, not proof of a saved copy.'],
@@ -242,11 +242,11 @@ const manualChapters = [
   },
   {
     eyebrow: 'App',
-    title: 'Install Ephera as an app',
-    intro: 'Optional. Installed, Ephera opens in a window of its own, straight to the dashboard, from an icon like any other app. It is the same Ephera: it needs the internet, updates itself with the website, and keeps nothing on the device.',
+    title: 'Install Atonashi as an app',
+    intro: 'Optional. Installed, Atonashi opens in a window of its own, straight to the dashboard, from an icon like any other app. It is the same Atonashi: it needs the internet, updates itself with the website, and keeps nothing on the device.',
     items: [
-      ['Windows, Mac and Linux', 'In Chrome or Edge, press Install app when it appears at the top of the page, or the install icon at the right of the address bar, or find Install Ephera in the browser\'s menu. Ephera then opens from the Start menu, the Dock or your list of apps.'],
-      ['Android', 'In Chrome, open the browser\'s menu and choose Install app or Add to Home screen; Chrome may also offer it by itself. Ephera then sits with your other apps.'],
+      ['Windows, Mac and Linux', 'In Chrome or Edge, press Install app when it appears at the top of the page, or the install icon at the right of the address bar, or find Install Atonashi in the browser\'s menu. Atonashi then opens from the Start menu, the Dock or your list of apps.'],
+      ['Android', 'In Chrome, open the browser\'s menu and choose Install app or Add to Home screen; Chrome may also offer it by itself. Atonashi then sits with your other apps.'],
       ['iPhone and iPad', 'In Safari, press Share, then Add to Home Screen.'],
       ['Safari on a Mac', 'Choose File, then Add to Dock.'],
       ['Invites still work', 'An invite link opens in the browser or, where the device offers it, in the app. Either way the other device needs nothing installed.'],
@@ -263,7 +263,7 @@ const fixes = [
   ['The join code did not match', 'The code typed was not the one shown, so nothing was sent and the room closed. Create a room again for a new code.'],
   ['The passphrases do not match', 'Both boxes must hold exactly the same text, every dash included. Press Show on both devices and compare.'],
   ['The camera does not start', 'Allow camera access when the browser asks, keep the whole code in view, or use QR from a picture or paste the invite instead.'],
-  ['It never connects', 'Turn off any VPN and try a different network on one of the devices. Where networks block direct connections, Ephera\'s own relay carries the connection; it has a daily allowance, and on a day that is used up, such networks cannot connect until midnight UTC.'],
+  ['It never connects', 'Turn off any VPN and try a different network on one of the devices. Where networks block direct connections, Atonashi\'s own relay carries the connection; it has a daily allowance, and on a day that is used up, such networks cannot connect until midnight UTC.'],
   ['Too large for download mode', 'Download mode holds the file in memory and has a limit. Remove finished downloads to free space, or switch to Save to a folder.'],
   ['The invite link did not match', 'The link was changed on the way, or someone tried to get in between. Nothing was sent. Ask for a new invite and open it again.'],
   ['A file is marked Careful', 'It is named like a document, photo or video but is a program. Save it only if you trust the person who sent it.'],
@@ -278,12 +278,12 @@ const glossary = [
   ['Signaling', 'The introduction service that helps two browsers find each other.'],
   ['P2P', 'Peer to peer: one browser talks directly to the other.'],
   ['STUN', 'A helper that lets browsers discover a direct route through routers.'],
-  ['TURN', 'A relay of your own, tried before Ephera\'s on networks that block direct routes.'],
+  ['TURN', 'A relay of your own, tried before Atonashi\'s on networks that block direct routes.'],
   ['Passphrase', 'The shared secret that encrypts files on top of the connection.'],
   ['Security code', 'Eight characters both screens show. The same on both means nobody is in between.'],
   ['Fingerprint', 'A short code worked out from a file\'s bytes. The same on both devices means the file arrived intact.'],
   ['Quantum-safe', 'Keys made in a way that even a future quantum computer could not break.'],
-  ['Nearby devices', 'Devices on the same network with Ephera open, shown under names made up for the visit.'],
+  ['Nearby devices', 'Devices on the same network with Atonashi open, shown under names made up for the visit.'],
   ['Delivered', 'The receiver confirmed it has the complete file.'],
   ['Download mode', 'Collect the file in memory, then save it as a normal download.'],
   ['Test only', 'Receive and check the bytes without keeping a file.'],
@@ -345,7 +345,7 @@ export default function HowToUseSection({ onLaunchDashboard }) {
             <p className="landing-kicker">How it works</p>
             <h2 className="landing-title mt-4 max-w-[13ch]">Three steps, no sign-up.</h2>
             <p className="landing-body mt-6 max-w-[34rem]">
-              Open Ephera on both devices: two phones, two computers or one of each. One makes a room, the other joins it, and files go straight across once both are ready. One device can send to up to eight others at once.
+              Open Atonashi on both devices: two phones, two computers or one of each. One makes a room, the other joins it, and files go straight across once both are ready. One device can send to up to eight others at once.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <button type="button" onClick={onLaunchDashboard} className="landing-button landing-button-primary">
@@ -407,7 +407,7 @@ export default function HowToUseSection({ onLaunchDashboard }) {
                 <p className="landing-kicker">Every control, explained</p>
                 <h3>The complete feature manual.</h3>
               </div>
-              <p>Open any chapter to see what each button does, when to use it, and what Ephera will never do behind your back.</p>
+              <p>Open any chapter to see what each button does, when to use it, and what Atonashi will never do behind your back.</p>
             </div>
 
             {manualChapters.map((chapter) => (
@@ -419,7 +419,7 @@ export default function HowToUseSection({ onLaunchDashboard }) {
                 <p className="landing-kicker">When something says no</p>
                 <h3>What stops a transfer, and the fix.</h3>
               </div>
-              <p>Ephera blocks unsafe or incomplete actions on purpose, and says why. A disabled button is protecting the transfer, not hiding it.</p>
+              <p>Atonashi blocks unsafe or incomplete actions on purpose, and says why. A disabled button is protecting the transfer, not hiding it.</p>
             </div>
 
             <dl className="fact-lines fact-lines-four how-fixes">{lines(fixes)}</dl>

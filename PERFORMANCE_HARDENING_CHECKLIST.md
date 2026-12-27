@@ -1,4 +1,4 @@
-# EPHERA — Performance Hardening Checklist
+# ATONASHI — Performance Hardening Checklist
 
 **Document Type:** Engineering Checklist  
 **Scope:** Manual verification gates  
@@ -21,6 +21,8 @@ The repo includes automated E2E regressions (`npm run e2e`) that cover parts of 
 - Optional perf gate (`npm run e2e:perf`): 100MB transfer with heap + `bufferedAmount` sampling (automated approximation)
 - Slow-receiver gate (`slow-receiver-flow-control`): a receiver that consumes more slowly than the sender
   produces must be paced by Stage 22 flow control and receive every byte (it used to abort)
+- Honest-row gate (`overall-progress`, `pause-speed-zip`): at 20, 50 and 80 % of a file the sender's row
+  never says more than the receiver has (Stage 51)
 - Download-mode gate (`download-mode`): bytes handed to the browser equal the bytes sent, and the memory
   budget is enforced
 
@@ -171,7 +173,9 @@ Observe sender behavior after 5 seconds of stalled receiver.
 
 **How this is met (Stage 22):**
 - The receiver acknowledges chunks as it finishes consuming them; the sender keeps at most 48 chunks
-  (about 3 MiB) unacknowledged and waits when that window is full.
+  (about 3 MiB) of a file unacknowledged and waits when that window is full. Between two devices of
+  Stage 51 or later, everything on its way together keeps to what the connection carries as well,
+  which is less on all but the longest ways (`client/flow.js`).
 - A stalled consumer therefore stalls the sender at one window. The Stage 3 bounded-queue abort
   remains underneath as the last line of defence, and still applies if the peer did not negotiate
   flow control.

@@ -2,7 +2,7 @@
 
 This is a **file-by-file map** of what exists in this repo (excluding `node_modules/` and `.git/`).
 
-Ephera is not “storage”. It is an **ephemeral P2P transport engine**:
+Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
 - WebRTC DataChannel moves bytes directly between two peers.
 - A signaling server exists to exchange SDP/ICE so peers can connect, and (Stage 43) to relay
   the sealed messages of two peers that cannot reach each other directly.
@@ -11,7 +11,7 @@ Ephera is not “storage”. It is an **ephemeral P2P transport engine**:
 ## Top-Level
 
 - `.gitignore`
-  - Ensures secrets/artifacts like `node_modules/` and `.ephera-dev-tls/` aren’t committed.
+  - Ensures secrets/artifacts like `node_modules/` and `.atonashi-dev-tls/` aren’t committed.
 - `.dockerignore`
   - Keeps Docker builds from copying `node_modules/`, `.git/`, etc.
 - `Dockerfile`
@@ -42,17 +42,17 @@ Ephera is not “storage”. It is an **ephemeral P2P transport engine**:
 - `README.md`
   - “How to run” and “how to test” entry point.
 - `LICENSE`
-  - All rights reserved. Ephera is not open source.
+  - All rights reserved. Atonashi is not open source.
 - `THIRD_PARTY_NOTICES.md`
   - The components written by others that ship in the repository, with their licenses.
 - `ZERO_MEMORY_MANIFESTO.md`
   - Non-negotiable constraints (no persistence, no logs, no recovery).
 - `THREAT_MODEL.md`
-  - Security analysis and what Ephera does/doesn’t protect against.
+  - Security analysis and what Atonashi does/doesn’t protect against.
 - `PERFORMANCE_HARDENING_CHECKLIST.md`
   - Manual verification gates for memory/backpressure/failure behavior.
 - `deploy/docker-compose.turn.yml`
-  - Reference compose profile for Ephera app server + coturn relay service.
+  - Reference compose profile for Atonashi app server + coturn relay service.
 - `deploy/turn.env.example`
   - Template env for TURN shared secret/TTL/ports/public host.
 - `cloudflare/`
@@ -98,11 +98,11 @@ Ephera is not “storage”. It is an **ephemeral P2P transport engine**:
   - Runs before the page is drawn and decides what the visit needs first (Stage 29). A join
     link, a dashboard link or a test page (`?e2e=1`) goes straight to the dashboard: no intro,
     the landing page's script is not fetched, and its HTML stays out of sight
-    (`ephera-opens-dashboard`). Any other visit gets the intro, and the landing page's script
+    (`atonashi-opens-dashboard`). Any other visit gets the intro, and the landing page's script
     and heading font are asked for at once. How the browser is driven makes no difference
     (Stage 30): search engines run pages in automated browsers. A join link asks search
-    engines not to keep it. Stage 31: keeps the browser's offer to install Ephera as an app
-    (`window.__epheraInstall`) for the "Install app" buttons, which are drawn later.
+    engines not to keep it. Stage 31: keeps the browser's offer to install Atonashi as an app
+    (`window.__atonashiInstall`) for the "Install app" buttons, which are drawn later.
     Stage 44: on the Privacy and Terms pages (`data-doc`) it picks the language and stops.
     Stage 50: if a part of the app did not arrive, and so none of it runs, it says so and offers
     to load the page again.
@@ -119,7 +119,7 @@ Ephera is not “storage”. It is an **ephemeral P2P transport engine**:
   - The site's icon in three forms, and the picture shown when the link is shared.
 - `client/manifest.webmanifest`, `client/icon-192.png`, `client/icon-512.png`,
   `client/icon-maskable-512.png`, `client/screenshot-wide.jpg`, `client/screenshot-phone.jpg`
-  - Stage 31: what a browser needs to install Ephera as an app: the web app manifest (opens on
+  - Stage 31: what a browser needs to install Atonashi as an app: the web app manifest (opens on
     the dashboard, in a window of its own), the icons, and the screenshots for the install
     dialog. `npm run build:app-images` (`scripts/app-images.cjs`) draws the pictures.
 - `client/robots.txt`, `client/sitemap.xml`, `client/indexnow-key.txt`
@@ -141,8 +141,8 @@ Ephera is not “storage”. It is an **ephemeral P2P transport engine**:
     `HeroScene` with `DeviceScene` (an example of the two real screens, one at each side of the
     headline; its messages, call and shared screen are in `SceneLive`), `LiveSection`, `HowToUseSection` (three steps, `FactPictures`
     of what is worth knowing, and the full guide folded away), `PrivacySection` with
-    `HowAFileTravels` (what happens when you press Send), `CompareSection` (Ephera and the six
-    best-known services, and everything Ephera does), `FinalCta`. The people, the map, the
+    `HowAFileTravels` (what happens when you press Send), `CompareSection` (Atonashi and the six
+    best-known services, and everything Atonashi does), `FinalCta`. The people, the map, the
     photos and the page of a contract are in `Drawings`, the devices in `Devices`; `src/usePlay.js` says when a picture
     may move (Stage 50).
     `src/prerender.jsx` and `scripts/prerender.mjs` draw it into `client/index.html` at build
@@ -166,6 +166,7 @@ Ephera is not “storage”. It is an **ephemeral P2P transport engine**:
   - Stage 32: `NearbyClient`, the connection that shows devices on the same network while
     the first screen is open, asks and answers, and hands over or joins a room.
     Stage 46: off for a visit through Tor, which the rooms answer with `nearby-off`.
+    Stage 51: `retryNow()`, for when the browser says that there is a network again.
 - `client/offer.js`
   - Stage 33: the offer a batch is announced with (names, sizes, small pictures), read with
     hard limits, and `OfferAdmission`, which lets in only the files an accepted offer lists.
@@ -200,7 +201,7 @@ Ephera is not “storage”. It is an **ephemeral P2P transport engine**:
   - Stage 37: the quantum-safe offer and answer (ML-KEM-768 and X25519) and the secret both
     devices derive from them.
 - `client/relay.js`
-  - Stage 43: `RelayChannel`, a data channel through Ephera's relay. The two devices make a
+  - Stage 43: `RelayChannel`, a data channel through Atonashi's relay. The two devices make a
     quantum-safe secret over it (with `client/pq-link.js`), the first committing to its half
     first, and seal every frame with AES-256-GCM under a counter; the exchange stands in for
     the DTLS fingerprints in the security code and the passphrase proof. Also the ticket check
@@ -223,6 +224,8 @@ Ephera is not “storage”. It is an **ephemeral P2P transport engine**:
 - `client/alerts.js`
   - Stage 35: `ArrivalAlerts`, the chime, the count in the tab's title, the vibration and the
     pop-ups that tell of an arrival while the page is not in front. They name nothing.
+  - Stage 51: the chime is a WAV file made in memory and played by an audio element, which never
+    holds the page; an audio context plays it only in Safari.
 - `client/sealed.js`
   - Stage 45: sealed files. Seven words drawn on the device, PBKDF2 and AES-256-GCM in 1 MiB
     pieces (STREAM), sealing to any writer and opening piece by piece; each way a file can be
@@ -253,7 +256,9 @@ Ephera is not “storage”. It is an **ephemeral P2P transport engine**:
       device that made the room has one in `links` per device, routed by `from` and `peerId`
       (`linkOfPeer()`, `linkForArrival()`), and ends one with `endLink()`. Seats, the device
       list, the Send gate across ticked devices: `requestSeats()`, `renderDevices()`,
-      `getPageSendGate()`
+      `getPageSendGate()`. Since Stage 51 a connection keeps the session marker of its device
+      through a break (`peerMarker`), and `retrySignalingNow()` ends the wait for the server
+      when there is a network again
     - `getGuide()` / `renderExperience()`: the single "what to do next" line, the four steps, and
       which cards are on screen
     - `setAwaited()` / `renderWayThere()` (Stage 50): the button at the foot of the screen that
@@ -271,9 +276,9 @@ Ephera is not “storage”. It is an **ephemeral P2P transport engine**:
     - Secret-link hygiene for `roomJoinKey`/`passphrase`:
       - Generate join links with secrets in URL fragment (`#...`), not query
       - Accept legacy query secrets as fallback, then strip from address bar
-    - Creates `EpheraTransport` and hooks it to the signaling channel
-    - Sets up `EpheraReceiver + SessionManager` for inbound transfers
-    - Streams outbound files with `EpheraSender` (supports concurrent sends + weights)
+    - Creates `AtonashiTransport` and hooks it to the signaling channel
+    - Sets up `AtonashiReceiver + SessionManager` for inbound transfers
+    - Streams outbound files with `AtonashiSender` (supports concurrent sends + weights)
     - Tracks outbound `transferId`s to support:
       - Delivery receipts (receiver -> sender)
       - Peer abort propagation (receiver cancel -> sender abort)
@@ -291,9 +296,12 @@ Ephera is not “storage”. It is an **ephemeral P2P transport engine**:
     - `sendStream(readable, { weight })` streams framed messages fairly across concurrent producers
     - ICE candidate queueing to tolerate early candidate arrival
     - Deterministic teardown on close/error
-    - Stage 33: `LinkLiveness` and `startLiveness` (a beat each second; three seconds with no
+    - Stage 33: `LinkLiveness` and `startLiveness` (beats each second; three seconds with no
       byte received on any candidate pair close the connection), and a peer connection that
       fails to make its own first description is made again, once
+    - Stage 51: `answer()` sends two beats, so that the other browser hears at once that what it
+      sent has arrived; not from Firefox before version 146 (`answersAtOnce`). `expectWord()`
+      asks a relayed connection for a word when its device was gone from the server
 - `client/sender.js`
   - Protocol framing for outbound transfers:
     - `START -> META? -> CHUNK* -> END` (or `ABORT`)
@@ -301,13 +309,21 @@ Ephera is not “storage”. It is an **ephemeral P2P transport engine**:
     - Stage 6 optional encryption (AES-256-GCM per chunk) when passphrase is set
     - Stage 7 optional metadata frame (filename/type/size) with bounds
     - Stage 21 bounded chunk counter (`MAX_CHUNK_INDEX`)
-    - Stage 22 flow window: `flowWindowChunks`, `handleAck()`
+    - Stage 22 flow window: `flowWindowChunks`
+    - Stage 51: a pull waits until its chunk has room, then takes it, in one step (`_held`), and
+      sends the beats that push it
+- `client/flow.js`
+  - Stage 51: what a connection has on its way. `Flow`, one for each connection, times what the other
+    device confirms and says how many bytes may be on their way at once, and when the next chunk is
+    due while an empty road fills. `Share`, one for each thing sent, keeps its chunks until they are
+    confirmed: `room()`, `take()` (how many beats are to push it), `confirm()`, `close()`. Sizes and
+    times only
 - `client/receiver.js`
   - Binary protocol decoder:
     - Parses incoming framed messages
     - Emits session events (start/chunk/end/abort/meta/ack) without owning session lifecycle
     - `encodeAckFrame()` for Stage 22 flow-control acknowledgements
-    - `MSG_ALIVE` and `encodeAliveFrame()` for the Stage 33 beat
+    - `MSG_ALIVE` and `encodeAliveFrame()` for the beats of Stages 33 and 51
 - `client/session/SessionManager.js`
   - Routes decoded events to per-transfer sessions by `transferId`
   - Owns session creation/removal and channel-death semantics (abort all)
@@ -378,6 +394,11 @@ All tests here run against the real engine stack using loopback transports (fast
   - Stage 21: META, receipt and chunks never share a keystream; cross-domain opens fail.
 - `client/test/flow-control.test.js`
   - Stage 22: a slow consumer is paced instead of aborted; ACK input cannot widen the window.
+- `client/test/flow.test.js`
+  - Stage 51: a connection's window over a pretend line with a speed, a length and a queue: it finds
+    the line's speed, loses nothing in a short queue, leaves room for a message, fills an empty road
+    in one round trip without a burst, measures the road again and takes no queue for it, and is
+    shared among files by weight.
 - `client/test/download-sink.test.js`
   - Stage 23: byte-exact round trip, budget enforced mid-stream, memory given back.
 - `client/test/link-binding.test.js`
@@ -418,6 +439,7 @@ All tests here run against the real engine stack using loopback transports (fast
 - `client/test/alerts.test.js`
   - Stage 35: the count, the chime and its pause, vibration, sound off, and pop-ups allowed,
     refused, impossible on a phone or in a browser that throws, and taken back.
+  - Stage 51: the file of the chime and its two notes, and Safari's way of playing them.
 - `client/test/sealed.test.js`
   - Stage 45: sealed files round trip, and every change, cut, swap or wrong word is refused.
 - `client/test/sealed-note.test.js`
@@ -448,7 +470,7 @@ All tests here run against the real engine stack using loopback transports (fast
     carries, shared by `server/serve.js` and the Cloudflare copy. Stage 43: `RELAY` (on unless
     `off`), told to the page as `relay: true`.
 - `server/relay-desk.js`
-  - Stage 43: who may use Ephera's relay. Hands out a session's two tickets, each good once for
+  - Stage 43: who may use Atonashi's relay. Hands out a session's two tickets, each good once for
     60 seconds, admits them, and counts the messages relayed in a UTC day against
     `RELAY_MESSAGES_PER_DAY`. In memory, with the rooms; shared with the Cloudflare copy.
 - `server/relay.js`
@@ -468,6 +490,7 @@ All tests here run against the real engine stack using loopback transports (fast
     - Enforces owner-only room controls (`rotate-room-join-key`, `close-room`) with deterministic owner transfer on owner leave
     - Stage 33: `room-code` (a room number for a waiting room's join code, owner only) and `join-code` (enter a room by its number, ten room operations' worth)
     - Stage 34: `room-seats` and `remove-peer` (owner only), signals between the owner and one guest (`to`, `from`), a `hostKey` that keeps a room for its owner, and a guest's `sid` passed on to the owner
+    - Stage 51: a device back from another network takes the place of its own old connection (`oldSocketOf`)
     - Enforces per-IP owner-op abuse throttle (`MAX_OWNER_OPS_PER_IP_PER_WINDOW`, `OWNER_OPS_WINDOW_MS`, `OWNER_OPS_COOLDOWN_MS`)
     - Enforces per-socket message-rate caps (`MAX_MESSAGES_PER_WINDOW`, `MESSAGE_RATE_WINDOW_MS`)
     - Optional proxy-aware IP attribution via `TRUST_PROXY=N` (Nth entry from the right of `X-Forwarded-For`)
@@ -511,6 +534,8 @@ All tests here run against the real engine stack using loopback transports (fast
 
 - `server/test/signaling.test.js`
   - Exercises signaling behaviors: relay, room/full/collision semantics, TTL, payload caps, per-IP controls, room-op throttle, and owner-op abuse throttle.
+  - `testNoMessageStopsTheServer` (Stage 51): every message with every field wrong, from a host, a
+    guest and a stranger, over connections without a network.
 - `server/test/relay.test.js`
   - Stage 43: the desk's tickets, expiry, waiting cap and daily allowance at UTC midnight; relay
     requests and refusals through the rooms; the pipe's messages both ways and every refusal.
@@ -618,7 +643,7 @@ All tests here run against the real engine stack using loopback transports (fast
   - Stage 29: the landing page with its guide folded and open; the intro held back until the
     landing page is let through, then opening by itself, at a click on the logo and at
     "Skip intro"; a landing page that arrives at the second attempt and one that never
-    arrives; a dashboard link that fetches nothing of the landing page until "About Ephera";
+    arrives; a dashboard link that fetches nothing of the landing page until "About Atonashi";
     fonts and their weights; nothing loaded from another site; the page without JavaScript; the
     page head and every file it names.
   - Stage 30: what a search engine reads in the HTML alone, and what it is shown when it runs
@@ -626,7 +651,7 @@ All tests here run against the real engine stack using loopback transports (fast
     join links and dashboard links before `app.js` has run; `robots.txt`, `sitemap.xml`, the
     IndexNow key and the structured data.
   - Stage 31: the manifest and every picture it names at its size; Chrome's own verdict that
-    Ephera can be installed, in an ordinary profile, with no service worker; the "Install app"
+    Atonashi can be installed, in an ordinary profile, with no service worker; the "Install app"
     buttons at each width, after a press, after an install and with a room open.
   - Stage 44: the Privacy and Terms pages at 320px and 1280px, light and dark: their own files
     only, every tap target full size, all of it in Hindi from the

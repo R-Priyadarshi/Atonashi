@@ -1,5 +1,5 @@
 /**
- * EPHERA — Pause and speed limit (Stage 41)
+ * ATONASHI — Pause and speed limit (Stage 41)
  *
  * COVERS:
  * 1. Pace: a chunk on an idle line goes at once; the next waits for the one before it;
@@ -12,9 +12,9 @@
  * 5. A pace that asks for small pieces (Stage 49) gets them, and every byte arrives.
  */
 
-import { EpheraTransport } from '../transport.js';
-import { EpheraSender, MSG_CHUNK } from '../sender.js';
-import { EpheraReceiver } from '../receiver.js';
+import { AtonashiTransport } from '../transport.js';
+import { AtonashiSender, MSG_CHUNK } from '../sender.js';
+import { AtonashiReceiver } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
 import { Pace } from '../pace.js';
 
@@ -61,8 +61,8 @@ function testPace() {
 }
 
 async function createLoopback() {
-  const a = new EpheraTransport();
-  const b = new EpheraTransport();
+  const a = new AtonashiTransport();
+  const b = new AtonashiTransport();
   a.onSend = (data) => b._handleIncoming(data);
   b.onSend = (data) => a._handleIncoming(data);
   await a.open();
@@ -87,7 +87,7 @@ function patternStream(totalBytes) {
 
 // A receiving side that counts CHUNK frames and the bytes of the stream they make.
 async function receiving(b) {
-  const receiver = new EpheraReceiver(b);
+  const receiver = new AtonashiReceiver(b);
   const sessions = new SessionManager();
   const seen = { chunks: 0, bytes: 0, done: null };
   b.addEventListener('chunk', (data) => {
@@ -118,7 +118,7 @@ async function testPausedSenderHoldsThenSendsEverything() {
   const { seen, stop } = await receiving(b);
   const totalBytes = 12 * CHUNK_BYTES + 7;
 
-  const sender = new EpheraSender(a, { weight: 1, paused: true });
+  const sender = new AtonashiSender(a, { weight: 1, paused: true });
   const sending = sender.start(patternStream(totalBytes));
   await sleep(150);
   assert(sender.paused, 'the sender does not say it is paused');
@@ -138,14 +138,14 @@ async function testPausedSenderHoldsThenSendsEverything() {
 async function testCancelWhilePaused() {
   const { a, b } = await createLoopback();
   const { stop } = await receiving(b);
-  const sender = new EpheraSender(a, { weight: 1, paused: true });
+  const sender = new AtonashiSender(a, { weight: 1, paused: true });
   const sending = sender.start(patternStream(4 * CHUNK_BYTES)).then(() => 'finished', (err) => err.code);
   await sleep(50);
   sender.cancel('Transfer cancelled by sender');
   let timer = null;
   const outcome = await Promise.race([sending, new Promise((r) => { timer = setTimeout(() => r('still waiting'), 1000); })]);
   clearTimeout(timer);
-  assert(outcome === 'EPHERA_TRANSFER_CANCELLED', `a paused sender that was cancelled ended with: ${outcome}`);
+  assert(outcome === 'ATONASHI_TRANSFER_CANCELLED', `a paused sender that was cancelled ended with: ${outcome}`);
   stop();
   a.destroy();
   b.destroy();
@@ -159,7 +159,7 @@ async function testPacedSenderKeepsToTheLimit() {
   const totalBytes = 1024 * 1024;
 
   const started = performance.now();
-  const sender = new EpheraSender(a, { weight: 1, pace });
+  const sender = new AtonashiSender(a, { weight: 1, pace });
   await sender.start(patternStream(totalBytes));
   const took = performance.now() - started;
   for (let i = 0; i < 100 && !seen.done; i++) await sleep(5);
@@ -180,7 +180,7 @@ async function testSmallPieces() {
   // From the second piece on they are small, as when a call begins half way.
   let asked = 0;
   const pace = { delay: () => 0, get piece() { asked += 1; return asked > 1 ? 4000.5 : undefined; } };
-  await new EpheraSender(a, { weight: 1, pace }).start(patternStream(totalBytes));
+  await new AtonashiSender(a, { weight: 1, pace }).start(patternStream(totalBytes));
   for (let i = 0; i < 100 && !seen.done; i++) await sleep(5);
   await seen.done;
   assert(seen.bytes === totalBytes, `received ${seen.bytes} of ${totalBytes} bytes in small pieces`);

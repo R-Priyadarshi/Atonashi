@@ -1,5 +1,5 @@
 /**
- * EPHERA — Codes for connecting without internet (Stage 36)
+ * ATONASHI — Codes for connecting without internet (Stage 36)
  *
  * A code carries what the other browser needs from a description and nothing else; what
  * it is made into again holds the same credentials, fingerprint and addresses; and a code
@@ -109,7 +109,7 @@ function testRefused() {
     'not a string': 42,
     'too long': `${good} ${'x'.repeat(2048)}`,
     'another prefix': good.replace('EPHERA1', 'EPHERA2'),
-    'an invite link': 'https://ephera.pages.dev/#room=abc',
+    'an invite link': 'https://atonashi.pages.dev/#room=abc',
     'an unknown kind': swap(1, 'X'),
     'a line break in the mid': swap(2, '0\r\na=setup:active'),
     'a short ufrag': swap(3, 'ab'),

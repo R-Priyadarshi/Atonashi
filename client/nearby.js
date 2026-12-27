@@ -1,5 +1,5 @@
-// Ephera nearby devices (Stage 32): the connection that lets devices on the same network
-// see each other while Ephera's first screen is open (server/nearby.js). It carries random
+// Atonashi nearby devices (Stage 32): the connection that lets devices on the same network
+// see each other while Atonashi's first screen is open (server/nearby.js). It carries random
 // names and a kind of device, and the room one device hands to another once it is accepted.
 // Nothing outlives it.
 
@@ -115,6 +115,16 @@ export class NearbyClient {
       this.retryTimer = null;
       if (this.wanted) this.start();
     }, delay);
+  }
+
+  // A network is there again: no reason to wait out the pause before the next attempt, and the
+  // pauses begin again.
+  retryNow() {
+    this.failures = Math.min(this.failures, 1);
+    if (!this.retryTimer) return;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    this.start();
   }
 
   ask(id) {

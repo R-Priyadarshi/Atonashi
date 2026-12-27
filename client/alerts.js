@@ -1,7 +1,7 @@
 // Stage 35: telling the person that something arrived while they were not looking at
-// Ephera. A short sound and a count in the tab's title until they come back; on a computer, a
+// Atonashi. A short sound and a count in the tab's title until they come back; on a computer, a
 // pop-up as well if they allow it; on a phone, a vibration while the page is open. A phone's
-// browser shows pop-ups only through a service worker, and Ephera installs none (it keeps
+// browser shows pop-ups only through a service worker, and Atonashi installs none (it keeps
 // nothing on the device), so a phone gets no pop-ups.
 //
 // No alert says what arrived or from whom. The system may keep pop-ups after the tab has
@@ -24,12 +24,59 @@ const TEXT = Object.freeze({
   'not-delivered': 'Some files were not delivered',
 });
 
-// Two soft notes. However much arrives at once, one chime in this long.
+// Two soft notes, each loudest after a moment and 1,200 times softer at both its ends. However much
+// arrives at once, one chime in this long.
 const NOTES = [784, 1175];
 const NOTE_GAP_S = 0.11;
 const NOTE_S = 0.32;
+const RISE_S = 0.015;
+const LOUDEST = 0.12;
+const SAMPLES_PER_S = 22050;
 const CHIME_EVERY_MS = 1500;
 const VIBRATION = [90, 60, 90];
+
+function chimeSamples() {
+  const samples = new Float32Array((NOTE_GAP_S * (NOTES.length - 1) + NOTE_S) * SAMPLES_PER_S);
+  NOTES.forEach((frequency, n) => {
+    const from = Math.round(n * NOTE_GAP_S * SAMPLES_PER_S);
+    for (let i = 0; i < NOTE_S * SAMPLES_PER_S; i += 1) {
+      const t = i / SAMPLES_PER_S;
+      const fade = t < RISE_S ? 1 - t / RISE_S : (t - RISE_S) / (NOTE_S - RISE_S);
+      samples[from + i] += LOUDEST * 1200 ** -fade * Math.sin(2 * Math.PI * frequency * t);
+    }
+  });
+  return samples;
+}
+
+/** The chime in an audio element, which never holds the page. Returns what plays it. */
+function chimeElement({ Audio }) {
+  const samples = chimeSamples();
+  const bytes = samples.length * 2;
+  // A WAV file: "RIFF", "WAVE", "fmt " with one channel of 16 bits, and "data".
+  const head = new Uint32Array([0x46464952, 36 + bytes, 0x45564157, 0x20746d66, 16, 0x00010001,
+    SAMPLES_PER_S, SAMPLES_PER_S * 2, 0x00100002, 0x61746164, bytes]);
+  const wav = new Blob([head, Int16Array.from(samples, (level) => level * 32767)], { type: 'audio/wav' });
+  const element = new Audio(URL.createObjectURL(wav));
+  return () => element.play();
+}
+
+/** The same in an audio context, asleep between chimes. */
+function chimeContext({ AudioContext, webkitAudioContext }) {
+  const audio = new (AudioContext || webkitAudioContext)();
+  // Started inside the person's own tap or key press, as Safari requires, then asleep.
+  audio.resume().then(() => audio.suspend()).catch(() => {});
+  const samples = chimeSamples();
+  const sound = audio.createBuffer(1, samples.length, SAMPLES_PER_S);
+  sound.getChannelData(0).set(samples);
+  return async () => {
+    await audio.resume();
+    const source = audio.createBufferSource();
+    source.buffer = sound;
+    source.onended = () => audio.suspend().catch(() => {});
+    source.connect(audio.destination);
+    source.start();
+  };
+}
 
 export class ArrivalAlerts {
   constructor({ win = globalThis.window, doc = globalThis.document, now = () => Date.now() } = {}) {
@@ -41,10 +88,9 @@ export class ArrivalAlerts {
     this.sound = true;
     this.popups = false;
     this.popup = null;
-    this.audio = null;
+    this.playChime = null;
     this.used = false;
     this.lastChime = -Infinity;
-    this.sleepTimer = null;
 
     const back = () => {
       if (this.looking()) this.seen();
@@ -52,8 +98,7 @@ export class ArrivalAlerts {
     doc.addEventListener('visibilitychange', back);
     win.addEventListener('focus', back);
 
-    // A page may make a sound or vibrate only once it has been used. The sound is made ready
-    // then, and kept asleep until it is needed.
+    // A page may make a sound or vibrate only once it has been used. The sound is made ready then.
     const used = (event) => {
       if (!event.isTrusted) return;
       win.removeEventListener('click', used, true);
@@ -86,7 +131,7 @@ export class ArrivalAlerts {
     const text = TEXT[kind];
     if (!text) return null;
     const done = { vibrated: false, counted: false, chimed: false, popup: false };
-    // A phone on the table vibrates while Ephera is open on it.
+    // A phone on the table vibrates while Atonashi is open on it.
     if (this.sound && this.used && this.doc.visibilityState === 'visible') done.vibrated = this.vibrate();
     if (this.looking()) return done;
     this.unseen += 1;
@@ -115,44 +160,24 @@ export class ArrivalAlerts {
     }
   }
 
+  // Making an audio context waits for the computer's sound service, and one that was stuck froze
+  // the page for up to 20 s at its first click (Stage 51). Safari gets one all the same: it lets no
+  // element start in a page that is out of sight, which is when the chime is needed.
   wakeSound() {
-    const Context = this.win.AudioContext || this.win.webkitAudioContext;
-    if (this.audio || typeof Context !== 'function') return;
+    if (this.playChime) return;
+    const { win } = this;
     try {
-      const audio = new Context();
-      this.audio = audio;
-      // Started inside the person's own tap or key press, as browsers require, then asleep.
-      audio.resume().then(() => audio.suspend()).catch(() => {});
+      this.playChime = /Apple/.test(win.navigator.vendor) ? chimeContext(win) : chimeElement(win);
     } catch {
-      this.audio = null;
+      // A browser without sound: the title still counts.
     }
   }
 
   chime() {
-    const audio = this.audio;
     const at = this.now();
-    if (!audio || at - this.lastChime < CHIME_EVERY_MS) return false;
+    if (!this.playChime || at - this.lastChime < CHIME_EVERY_MS) return false;
     this.lastChime = at;
-    audio.resume().then(() => {
-      const start = audio.currentTime + 0.02;
-      NOTES.forEach((frequency, i) => {
-        const from = start + i * NOTE_GAP_S;
-        const tone = audio.createOscillator();
-        const level = audio.createGain();
-        tone.type = 'sine';
-        tone.frequency.value = frequency;
-        level.gain.setValueAtTime(0.0001, from);
-        level.gain.exponentialRampToValueAtTime(0.12, from + 0.015);
-        level.gain.exponentialRampToValueAtTime(0.0001, from + NOTE_S);
-        tone.connect(level).connect(audio.destination);
-        tone.start(from);
-        tone.stop(from + NOTE_S);
-      });
-      clearTimeout(this.sleepTimer);
-      this.sleepTimer = setTimeout(() => {
-        audio.suspend().catch(() => {});
-      }, Math.ceil((0.02 + NOTE_GAP_S * (NOTES.length - 1) + NOTE_S) * 1000) + 100);
-    }).catch(() => {});
+    this.playChime().catch(() => {});
     return true;
   }
 
@@ -162,7 +187,7 @@ export class ArrivalAlerts {
     this.closePopup();
     try {
       // Silent: the chime is the sound, and none at all when sound is off.
-      const popup = new Notification('Ephera', { body: translate(text), tag: 'ephera', icon: 'icon-192.png', silent: true });
+      const popup = new Notification('Atonashi', { body: translate(text), tag: 'atonashi', icon: 'icon-192.png', silent: true });
       popup.onclick = () => {
         try { this.win.focus(); } catch {}
         popup.close();

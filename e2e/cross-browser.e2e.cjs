@@ -28,12 +28,12 @@
  * (Stage 48), and a screen after a call must not take the call's place on it (Stage 49).
  *
  * Then each engine connects once more as the host with its address hidden, so through
- * Ephera's relay (Stage 43), to the next engine: the same files, screens and calls both ways,
+ * Atonashi's relay (Stage 43), to the next engine: the same files, screens and calls both ways,
  * packed, sealed and played by the page itself (Stage 49), and WebKit's pictures among them.
  *
  * Then a Firefox set up as Tor Browser is at its Safer level (WebRTC, the camera and the
  * microphone off; fingerprinting resisted, which gives pages blank pictures; no JIT) connects
- * to each engine through Ephera's relay, as the host and as the device that joins, and the
+ * to each engine through Atonashi's relay, as the host and as the device that joins, and the
  * same files go both ways (Stage 46). It watches the other's screen, and hears it (Stage 49).
  *
  * Then each engine hosts a call of three (Stage 49), with one device connected directly and one
@@ -117,8 +117,8 @@ async function runFrontDoor({ baseUrl, engine }) {
     const requests = watchRequests(page, baseUrl);
     try {
       await page.goto(`${baseUrl}/`, { waitUntil: 'commit' });
-      await page.locator('#ephera-preloader').waitFor({ state: 'visible', timeout: 10_000 });
-      await page.locator('#ephera-preloader').waitFor({ state: 'hidden', timeout: 20_000 });
+      await page.locator('#atonashi-preloader').waitFor({ state: 'visible', timeout: 10_000 });
+      await page.locator('#atonashi-preloader').waitFor({ state: 'hidden', timeout: 20_000 });
       await page.locator(LANDING_READY).waitFor({ state: 'attached', timeout: 5_000 });
       await page.locator('#hero h1').waitFor({ state: 'visible', timeout: 5_000 });
       await page.evaluate(() => document.fonts.ready);
@@ -167,7 +167,7 @@ async function runFrontDoor({ baseUrl, engine }) {
   }
 
   // 2. A dashboard link, which is what a join link is: the landing page is not fetched until
-  //    "About Ephera" asks for it. Its first fetch fails here; pressing again fetches again.
+  //    "About Atonashi" asks for it. Its first fetch fails here; pressing again fetches again.
   {
     const context = await engine.browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
@@ -178,7 +178,7 @@ async function runFrontDoor({ baseUrl, engine }) {
       let blocked = true;
       await page.route(LANDING_SCRIPT, (route) => (blocked ? route.abort() : route.continue()));
       await page.goto(`${baseUrl}/?dashboard=1`, { waitUntil: 'load' });
-      assert.strictEqual(await page.locator('#ephera-preloader').isVisible(), false, `${label}: a dashboard link showed the intro`);
+      assert.strictEqual(await page.locator('#atonashi-preloader').isVisible(), false, `${label}: a dashboard link showed the intro`);
       await page.locator('.app-shell-dashboard').waitFor({ state: 'visible', timeout: 5_000 });
       assert.deepStrictEqual(requests.landing(), [], `${label}: a dashboard link fetched the landing page`);
 
@@ -359,6 +359,13 @@ function fakeDevices({ tone, ears }) {
     }
     const sink = ctx.createMediaStreamDestination();
     both.connect(sink);
+    // Let go with its track, as a device is: a browser plays only so many sounds at once.
+    const [track] = sink.stream.getAudioTracks();
+    const stop = track.stop.bind(track);
+    track.stop = () => {
+      stop();
+      ctx.close().catch(() => {});
+    };
     return sink.stream;
   };
   const devices = Object.getPrototypeOf(navigator.mediaDevices);
@@ -611,7 +618,7 @@ async function explained(err, sides) {
 }
 
 async function runPair({ baseUrl, host, joiner, byCode, hideAddress = false }) {
-  const label = `${host.name} -> ${joiner.name} ${byCode ? 'by code' : 'by link'}${hideAddress ? ', address hidden, through Ephera’s relay' : ''}`;
+  const label = `${host.name} -> ${joiner.name} ${byCode ? 'by code' : 'by link'}${hideAddress ? ', address hidden, through Atonashi’s relay' : ''}`;
   const hostErrors = [];
   const joinErrors = [];
   const hostSide = await openSide(host, 500, hostErrors);
@@ -621,7 +628,7 @@ async function runPair({ baseUrl, host, joiner, byCode, hideAddress = false }) {
 
   try {
     // 1. Host creates a room, with its address hidden when asked: with no TURN server that
-    //    goes through Ephera's relay (Stage 43), whose sealing two engines have to agree on.
+    //    goes through Atonashi's relay (Stage 43), whose sealing two engines have to agree on.
     await makeRoom(baseUrl, hostSide, hideAddress);
 
     if (byCode) await joinByCode(baseUrl, hostSide, joinSide);
@@ -635,7 +642,7 @@ async function runPair({ baseUrl, host, joiner, byCode, hideAddress = false }) {
       throw await explained(`${label}: the two browsers never reached "Verified" (${String(err && err.message ? err.message : err).split('\n')[0]})`, [hostSide, joinSide]);
     });
 
-    // Through Ephera's relay, each says so: a device that hides its address, or has no WebRTC,
+    // Through Atonashi's relay, each says so: a device that hides its address, or has no WebRTC,
     // that its address is hidden, and the other that it goes through a relay.
     const relayed = hideAddress || !host.caps.webrtc || !joiner.caps.webrtc;
     if (relayed) {
@@ -664,7 +671,7 @@ async function runPair({ baseUrl, host, joiner, byCode, hideAddress = false }) {
     //    per-chunk encryption) plus a small one with a non-ASCII name.
     const forwardFiles = [
       { name: `cross-${host.name}-to-${joiner.name}.bin`, mimeType: 'application/octet-stream', buffer: crypto.randomBytes(LARGE_BYTES) },
-      { name: 'résumé – 測試 file.txt', mimeType: 'text/plain', buffer: Buffer.from('Ephera cross-browser check.\n'.repeat(257), 'utf8') },
+      { name: 'résumé – 測試 file.txt', mimeType: 'text/plain', buffer: Buffer.from('Atonashi cross-browser check.\n'.repeat(257), 'utf8') },
     ];
     let forward;
     let backward;
@@ -713,12 +720,12 @@ async function runPair({ baseUrl, host, joiner, byCode, hideAddress = false }) {
 }
 
 // A call of three: the device that made the room rings both, one connected directly and one that
-// hides its address and so comes through Ephera's relay. Each is told before it answers that one
+// hides its address and so comes through Atonashi's relay. Each is told before it answers that one
 // more will hear it. Each hears the other two, never itself, and sees their cameras: the one in the
 // middle each apart, the others in one picture. Taken out by one press, a device leaves the other
 // two talking; ended by the one that made the room, the call is over for all.
 async function runGroup({ baseUrl, host, direct, relayed }) {
-  const label = `a call of three: ${host.name} with ${direct.name}, and ${relayed.name} through Ephera’s relay`;
+  const label = `a call of three: ${host.name} with ${direct.name}, and ${relayed.name} through Atonashi’s relay`;
   const errors = [[], [], []];
   const sides = [];
   try {
@@ -926,7 +933,7 @@ async function main() {
         ran += 1;
       }
     }
-    // Through Ephera's relay, each engine once as the host and once as the other device.
+    // Through Atonashi's relay, each engine once as the host and once as the other device.
     for (const [index, host] of engines.entries()) {
       const joiner = engines[(index + 1) % engines.length];
       if (joiner === host) continue;

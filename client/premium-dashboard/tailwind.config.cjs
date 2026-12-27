@@ -16,7 +16,7 @@ module.exports = {
         mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace']
       },
       colors: {
-        ephera: {
+        atonashi: {
           base: '#061321',
           panel: '#0b1c2d',
           panelSoft: '#0f2539',

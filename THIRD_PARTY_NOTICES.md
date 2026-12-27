@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Ephera's own code is covered by `LICENSE`. The components below were written by others, are
+Atonashi's own code is covered by `LICENSE`. The components below were written by others, are
 included in this repository, and remain under their own licenses.
 
 | Component | Where it is | Copyright | License |

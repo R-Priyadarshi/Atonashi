@@ -1,5 +1,5 @@
 /**
- * EPHERA — Spoken Code Test (Stage 40)
+ * ATONASHI — Spoken Code Test (Stage 40)
  *
  * GOAL:
  * The four words say exactly what the eight characters of the security code say:

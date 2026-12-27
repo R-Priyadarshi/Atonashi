@@ -1,11 +1,11 @@
-(function bootEphera() {
+(function bootAtonashi() {
   'use strict';
 
   // Runs before the page is drawn and decides what this visit needs first.
   //
   // A visit that goes straight to the dashboard (a join link, a dashboard link, a test page)
   // gets no intro and does not fetch the landing page's script: app.js fetches that only if
-  // "About Ephera" is pressed. Every other visit starts on the landing page, behind the
+  // "About Atonashi" is pressed. Every other visit starts on the landing page, behind the
   // intro. Its script and its heading font are asked for here, so that they arrive alongside
   // everything else and not after it. app.js decides the same thing the same way
   // (defaultDashboardView); the two must agree.
@@ -39,12 +39,12 @@
   // says what happened. The translator is a part of the app, so the words are here.
   const NOT_LOADED = {
     en: [
-      'Ephera did not load completely.',
+      'Atonashi did not load completely.',
       'Part of it did not arrive, so nothing here works yet. Check the connection and load it again. If that does not help, try a newer browser.',
       'Load again',
     ],
     hi: [
-      'Ephera पूरा लोड नहीं हुआ।',
+      'Atonashi पूरा लोड नहीं हुआ।',
       'इसका एक हिस्सा नहीं पहुँचा, इसलिए यहाँ अभी कुछ काम नहीं करता। कनेक्शन जाँचें और इसे फिर से लोड करें। इससे बात न बने, तो कोई नया ब्राउज़र आज़माएँ।',
       'फिर से लोड करें',
     ],
@@ -79,12 +79,12 @@
     || params.get('view') === 'dashboard'
     || params.has('e2e');
 
-  // Installing Ephera as an app. Chrome and Edge offer it once per page load, when they judge
+  // Installing Atonashi as an app. Chrome and Edge offer it once per page load, when they judge
   // that the visitor uses the site, and never inside the installed app; other browsers install
   // from their own menus. The offer can come before the "Install app" buttons are drawn, so it
   // is kept here for them. One offer opens the browser's dialog once. Nothing is remembered.
   let installOffer = null;
-  const announceInstallOffer = () => window.dispatchEvent(new Event('ephera:install-offer'));
+  const announceInstallOffer = () => window.dispatchEvent(new Event('atonashi:install-offer'));
   window.addEventListener('beforeinstallprompt', (event) => {
     installOffer = event;
     announceInstallOffer();
@@ -93,7 +93,7 @@
     installOffer = null;
     announceInstallOffer();
   });
-  window.__epheraInstall = Object.freeze({
+  window.__atonashiInstall = Object.freeze({
     available: () => installOffer !== null,
     // Call from a click: the browser shows its dialog only in answer to one.
     prompt() {
@@ -127,7 +127,7 @@
   if (opensDashboard) {
     // The landing page is in the HTML, so that it can be read without running anything. Keep
     // it out of sight until app.js has put the dashboard in its place.
-    root.classList.add('ephera-opens-dashboard');
+    root.classList.add('atonashi-opens-dashboard');
     return;
   }
 
@@ -140,7 +140,7 @@
   hint({ rel: 'preload', href: 'fonts/sora-latin-wght-normal.woff2', as: 'font', type: 'font/woff2', crossorigin: '' });
 
   // Tests of the landing page itself can ask for it without the intro in front.
-  if (window.__EPHERA_TEST_SKIP_PRELOADER__ !== true) {
-    root.classList.add('ephera-preloader-enabled');
+  if (window.__ATONASHI_TEST_SKIP_PRELOADER__ !== true) {
+    root.classList.add('atonashi-preloader-enabled');
   }
 }());

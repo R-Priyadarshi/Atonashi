@@ -1,5 +1,5 @@
 /**
- * EPHERA — SHA-256 (FIPS 180-4), fed a piece at a time (Stage 37).
+ * ATONASHI — SHA-256 (FIPS 180-4), fed a piece at a time (Stage 37).
  *
  * A file's fingerprint is the SHA-256 of its bytes, the same number `sha256sum`,
  * `shasum -a 256` or `Get-FileHash` print. WebCrypto's digest needs the whole input

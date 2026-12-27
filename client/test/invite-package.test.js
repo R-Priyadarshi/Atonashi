@@ -10,7 +10,7 @@ export async function runInvitePackageParsingTest() {
   {
     const key = 'abcdef0123456789abcdef0123456789';
     const pkg = [
-      'Ephera Invite Package',
+      'Atonashi Invite Package',
       'Room ID: room-alpha',
       `Room Auth Key: ${key}`,
       'Join Link: https://example.test/index.html?roomId=room-alpha#roomJoinKey=abcdef0123456789abcdef0123456789',
@@ -29,7 +29,7 @@ export async function runInvitePackageParsingTest() {
     // What a page writes when there is no passphrase: read as none, by older pages too.
     const key = '0123456789abcdef0123456789abcdef';
     const pkg = [
-      'Ephera Invite Package',
+      'Atonashi Invite Package',
       'Room ID: room-none',
       `Room Auth Key: ${key}`,
       `Join Link: https://example.test/index.html?roomId=room-none#roomJoinKey=${key}`,
@@ -102,7 +102,7 @@ export async function runInvitePackageParsingTest() {
   {
     const out = parseInvitePackageText('Room Auth Key: abcdef0123456789abcdef0123456789');
     assert(out.ok === false, 'FAIL: missing room id must fail');
-    assert(out.reason === 'That is not an Ephera invite', 'FAIL: missing room id reason mismatch');
+    assert(out.reason === 'That is not an Atonashi invite', 'FAIL: missing room id reason mismatch');
   }
 
   {

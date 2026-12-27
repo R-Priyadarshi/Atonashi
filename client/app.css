@@ -1,5 +1,5 @@
 /*
- * EPHERA — Application stylesheet
+ * ATONASHI — Application stylesheet
  *
  * Covers the app shell and the transfer dashboard. The public landing page is
  * styled by landing-react/landing-react.css and the intro by preloader.css.
@@ -71,7 +71,7 @@
    least 4.5:1 on every surface (client/test/colors.test.js). The landing page keeps its own
    colours (landing-react.css). Stage 48: the light page is a warm alabaster under pure white
    cards, drawn with fine lines of a warm brown and warm charcoal text; the accent stays
-   Ephera's teal. */
+   Atonashi's teal. */
 @media (prefers-color-scheme: light) {
   :root {
     --bg: #faf9f6;
@@ -261,14 +261,14 @@ body.body-shell-landing {
 
 /* A visit that opens on the dashboard: the landing page's HTML stays out of sight from the
    first paint (preloader-boot.js) until app.js has shown the dashboard (renderShellView). */
-html.ephera-opens-dashboard .landing-shell {
+html.atonashi-opens-dashboard .landing-shell {
   display: none;
 }
 
 /* Stage 42: a page in another language keeps its words out of sight until they read in it
    (preloader-boot.js, client/i18n.js); the intro's picture plays meanwhile. */
 html.translating main.app,
-html.translating .ephera-preloader :is(.ephera-preloader-skip, .ephera-preloader-tagline, .ephera-preloader-status) {
+html.translating .atonashi-preloader :is(.atonashi-preloader-skip, .atonashi-preloader-tagline, .atonashi-preloader-status) {
   visibility: hidden;
 }
 
@@ -283,7 +283,7 @@ html:lang(hi) :is(h1, h2, h3, h4) {
   line-height: 1.32;
 }
 
-/* Firefox on Linux takes the system's font for Hindi, which has no Latin letters: "Ephera" or
+/* Firefox on Linux takes the system's font for Hindi, which has no Latin letters: "Atonashi" or
    the name of a file then came from any other font, too thin. */
 @supports (-moz-appearance: none) {
   html:lang(hi) {
@@ -436,7 +436,7 @@ body.body-shell-dashboard {
 }
 
 /* A button's shorter label, for a narrow bar. Each label is a whole phrase, because another
-   language may put the words the other way round ("Ephera का परिचय"). */
+   language may put the words the other way round ("Atonashi का परिचय"). */
 .topbar-narrow {
   display: none;
 }
@@ -1102,7 +1102,7 @@ body.body-shell-dashboard {
   flex: 1 1 0;
 }
 
-/* Installing Ephera as an app is offered before there is a room, never while one is open. */
+/* Installing Atonashi as an app is offered before there is a room, never while one is open. */
 #disconnect:not([disabled]) ~ #install-app {
   display: none;
 }
@@ -3096,7 +3096,7 @@ body[data-drop]::after {
   }
 }
 
-/* Up to four buttons share the brand's row: the language, About Ephera or Leave room, Quick
+/* Up to four buttons share the brand's row: the language, About Atonashi or Leave room, Quick
    exit, and Install app where the browser offers it. Below 700px the mark stands for the
    name, the shorter labels say enough, and the buttons tighten. */
 @media (max-width: 699px) {

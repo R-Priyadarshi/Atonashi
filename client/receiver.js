@@ -1,5 +1,5 @@
 /**
- * EPHERA — Receiver Protocol Decoder (CANONICAL)
+ * ATONASHI — Receiver Protocol Decoder (CANONICAL)
  *
  * GUARANTEES:
  * - Constant-space decoding (per frame)
@@ -22,9 +22,10 @@ const MSG_META = 0x05;
 // back to its sender: [type(1)] [transferId(8)] [ackedChunks(4)].
 const MSG_ACK = 0x06;
 const ACK_FRAME_BYTES = 13;
-// Stage 33: a beat, sent once a second so that a device that vanishes is noticed in
-// seconds (transport.js startLiveness): [type(1)] and eight bytes, zero when sent and not
-// read. Only to a device whose capabilities say it takes one.
+// Stage 33: a beat, sent every second so that a device that vanishes is noticed in seconds,
+// and since Stage 51 whenever the other browser is to hear at once that something arrived
+// (transport.js): [type(1)] and eight bytes, zero when sent and not read. Only to a device
+// whose capabilities say it takes them.
 const MSG_ALIVE = 0x07;
 const ALIVE_FRAME_BYTES = 9;
 
@@ -111,7 +112,7 @@ function encodeAliveFrame() {
 
 /* ---------- Receiver ---------- */
 
-class EpheraReceiver {
+class AtonashiReceiver {
   constructor(transport) {
     this.transport = transport;
 
@@ -317,7 +318,7 @@ class EpheraReceiver {
 }
 
 export {
-  EpheraReceiver,
+  AtonashiReceiver,
   MSG_START,
   MSG_CHUNK,
   MSG_END,

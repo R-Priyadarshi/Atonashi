@@ -1,6 +1,6 @@
 /* eslint-disable no-console */
 /**
- * Ephera WebRTC E2E (headless Chrome)
+ * Atonashi WebRTC E2E (headless Chrome)
  *
  * Verifies:
  * - server/index.js signaling works
@@ -548,7 +548,7 @@ async function run() {
     };
   }
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ephera-e2e-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atonashi-e2e-'));
   const filePathSingle = path.join(tmpDir, 'e2e.bin');
   const filePathA = path.join(tmpDir, 'a.bin');
   const filePathB = path.join(tmpDir, 'b.bin');
@@ -596,7 +596,7 @@ async function run() {
     // cleanly, so what the browser said is lost. Keep it, for the printout below.
     function recordConnectionErrors() {
       const errors = [];
-      Object.defineProperty(window, '__epheraRtcErrors', { value: errors });
+      Object.defineProperty(window, '__atonashiRtcErrors', { value: errors });
       const proto = window.RTCPeerConnection && window.RTCPeerConnection.prototype;
       if (!proto) return;
       for (const method of ['createOffer', 'createAnswer', 'setLocalDescription', 'setRemoteDescription']) {
@@ -665,7 +665,7 @@ async function run() {
       for (const [who, page] of pages) {
         try {
           await page.waitForFunction(({ route, text, strict }) => {
-            const st = window.__epheraE2E;
+            const st = window.__atonashiE2E;
             const pill = document.getElementById('product-signal-label').textContent;
             if (!st || st.route !== route) return false;
             const verified = ['verified', 'sealed', 'plain'].includes(st.securityState) && st.capabilitiesCompatible === true;
@@ -673,7 +673,7 @@ async function run() {
           }, { route: want, text: wanted, strict: exact }, { timeout: 15_000 });
         } catch {
           const seen = await page.evaluate(() => ({
-            route: (window.__epheraE2E || {}).route,
+            route: (window.__atonashiE2E || {}).route,
             pill: document.getElementById('product-signal-label').textContent,
           }));
           throw new Error(`${label}: ${who} should be connected ${want === 'relay' ? 'through a relay' : 'directly'}, but knows "${seen.route}" and says "${seen.pill}"`);
@@ -686,7 +686,7 @@ async function run() {
     async function describePageState(page) {
       try {
         const state = await page.evaluate(() => {
-          const s = window.__epheraE2E || {};
+          const s = window.__atonashiE2E || {};
           const log = Array.from(document.querySelectorAll('#activity-timeline .activity-item'))
             .slice(-18)
             .map((row) => row.textContent.replace(/\s+/g, ' ').trim());
@@ -701,7 +701,7 @@ async function run() {
             guide: s.guideTitle || null,
             status: (document.getElementById('status') || {}).textContent || '',
             log,
-            connectionErrors: Array.from(window.__epheraRtcErrors || []),
+            connectionErrors: Array.from(window.__atonashiRtcErrors || []),
             notLoaded: Boolean(document.querySelector('.no-app')),
           };
         });
@@ -804,7 +804,7 @@ async function run() {
     }
 
     // With nowhere to send, a file dragged over the page is refused, and its drop cancelled so
-    // the browser does not open the file in Ephera's place.
+    // the browser does not open the file in Atonashi's place.
     async function checkDropRefused(page) {
       const dt = await page.evaluateHandle(() => {
         const data = new DataTransfer();
@@ -974,14 +974,14 @@ async function run() {
         console.log(`--- E2E (${label}): launching pages ---`);
         await sender.goto(senderUrl, { waitUntil: 'domcontentloaded' });
         await sender.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created',
+          () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created',
           null,
           { timeout: shortWaitMs }
         );
 
         await receiver.goto(receiverUrl, { waitUntil: 'domcontentloaded' });
         await receiver.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-joined',
+          () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-joined',
           null,
           { timeout: shortWaitMs }
         );
@@ -1003,8 +1003,8 @@ async function run() {
         console.log(`--- E2E (${label}): waiting for WebRTC transport open ---`);
         try {
           await Promise.all([
-            sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: mediumWaitMs }),
-            receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: mediumWaitMs }),
+            sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: mediumWaitMs }),
+            receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: mediumWaitMs }),
           ]);
         } catch (err) {
           // A channel that never opens is the hardest failure to triage after
@@ -1019,12 +1019,12 @@ async function run() {
         await assertConnectionRoute(label, [['sender', sender], ['receiver', receiver]], expectRelayPolicy ? 'relay' : 'direct');
         console.log(`--- E2E (${label}): checking preflight contract ---`);
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.preflightWebRTC === true, null, { timeout: shortWaitMs }),
-          receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.preflightWebRTC === true, null, { timeout: shortWaitMs }),
+          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.preflightWebRTC === true, null, { timeout: shortWaitMs }),
+          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.preflightWebRTC === true, null, { timeout: shortWaitMs }),
         ]);
         const [senderPreflight, receiverPreflight] = await Promise.all([
           sender.evaluate(() => {
-            const s = window.__epheraE2E;
+            const s = window.__atonashiE2E;
             const btn = document.getElementById('pick-receive-folder');
             return {
               folderSaveCapable: s ? s.preflightFolderSaveCapable : null,
@@ -1035,7 +1035,7 @@ async function run() {
             };
           }),
           receiver.evaluate(() => {
-            const s = window.__epheraE2E;
+            const s = window.__atonashiE2E;
             const btn = document.getElementById('pick-receive-folder');
             return {
               folderSaveCapable: s ? s.preflightFolderSaveCapable : null,
@@ -1084,12 +1084,12 @@ async function run() {
         console.log(`--- E2E (${label}): checking role-aware onboarding hints ---`);
         await Promise.all([
           sender.waitForFunction(
-            () => window.__epheraE2E && window.__epheraE2E.onboardingRole === 'owner' && String(window.__epheraE2E.onboardingHint || '').toLowerCase().includes('owner hint'),
+            () => window.__atonashiE2E && window.__atonashiE2E.onboardingRole === 'owner' && String(window.__atonashiE2E.onboardingHint || '').toLowerCase().includes('owner hint'),
             null,
             { timeout: shortWaitMs }
           ),
           receiver.waitForFunction(
-            () => window.__epheraE2E && window.__epheraE2E.onboardingRole === 'peer' && String(window.__epheraE2E.onboardingHint || '').toLowerCase().includes('peer hint'),
+            () => window.__atonashiE2E && window.__atonashiE2E.onboardingRole === 'peer' && String(window.__atonashiE2E.onboardingHint || '').toLowerCase().includes('peer hint'),
             null,
             { timeout: shortWaitMs }
           ),
@@ -1097,7 +1097,7 @@ async function run() {
         console.log(`--- E2E (${label}): checking receive destination default ---`);
         await receiver.waitForFunction(
           () => {
-            const s = window.__epheraE2E;
+            const s = window.__atonashiE2E;
             if (!s) return false;
             const modeOk = s.receiveDestinationMode === 'discard';
             const label = String(s.receiveDestinationLabel || '').toLowerCase();
@@ -1109,7 +1109,7 @@ async function run() {
 
         if (!skipPeerReadyWait) {
           console.log(`--- E2E (${label}): waiting for peer ready ---`);
-          await sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.peerReady === true, null, { timeout: shortWaitMs });
+          await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.peerReady === true, null, { timeout: shortWaitMs });
         }
 
         if (!passphrase && expectAutoPassphrase) {
@@ -1142,9 +1142,9 @@ async function run() {
         }
 
         console.log(`--- E2E (${label}): ICE restart (renegotiation) ---`);
-        await sender.evaluate(() => window.__epheraE2E && window.__epheraE2E.restartIce && window.__epheraE2E.restartIce());
+        await sender.evaluate(() => window.__atonashiE2E && window.__atonashiE2E.restartIce && window.__atonashiE2E.restartIce());
         await sender.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.restartCount >= 1 && window.__epheraE2E.restartInFlight === false,
+          () => window.__atonashiE2E && window.__atonashiE2E.restartCount >= 1 && window.__atonashiE2E.restartInFlight === false,
           null,
           { timeout: mediumWaitMs }
         );
@@ -1159,12 +1159,12 @@ async function run() {
 
           await Promise.all([
             sender.waitForFunction(
-              () => window.__epheraE2E && window.__epheraE2E.signalingConnected === false,
+              () => window.__atonashiE2E && window.__atonashiE2E.signalingConnected === false,
               null,
               { timeout: shortWaitMs }
             ),
             receiver.waitForFunction(
-              () => window.__epheraE2E && window.__epheraE2E.signalingConnected === false,
+              () => window.__atonashiE2E && window.__atonashiE2E.signalingConnected === false,
               null,
               { timeout: shortWaitMs }
             ),
@@ -1174,21 +1174,21 @@ async function run() {
 
           await Promise.all([
             sender.waitForFunction(
-              () => window.__epheraE2E && window.__epheraE2E.signalingConnected === true,
+              () => window.__atonashiE2E && window.__atonashiE2E.signalingConnected === true,
               null,
               { timeout: mediumWaitMs }
             ),
             receiver.waitForFunction(
-              () => window.__epheraE2E && window.__epheraE2E.signalingConnected === true,
+              () => window.__atonashiE2E && window.__atonashiE2E.signalingConnected === true,
               null,
               { timeout: mediumWaitMs }
             ),
           ]);
 
           console.log(`--- E2E (${label}): ICE restart after signaling reconnect ---`);
-          await sender.evaluate(() => window.__epheraE2E && window.__epheraE2E.restartIce && window.__epheraE2E.restartIce());
+          await sender.evaluate(() => window.__atonashiE2E && window.__atonashiE2E.restartIce && window.__atonashiE2E.restartIce());
           await sender.waitForFunction(
-            () => window.__epheraE2E && window.__epheraE2E.restartCount >= 2 && window.__epheraE2E.restartInFlight === false,
+            () => window.__atonashiE2E && window.__atonashiE2E.restartCount >= 2 && window.__atonashiE2E.restartInFlight === false,
             null,
             { timeout: mediumWaitMs }
           );
@@ -1196,7 +1196,7 @@ async function run() {
 
         if (closeReceiverSignaling) {
           console.log(`--- E2E (${label}): closing receiver signaling (peer-left) ---`);
-          await receiver.evaluate(() => window.__epheraE2E && window.__epheraE2E.closeSignaling && window.__epheraE2E.closeSignaling());
+          await receiver.evaluate(() => window.__atonashiE2E && window.__atonashiE2E.closeSignaling && window.__atonashiE2E.closeSignaling());
           await sleep(150);
         }
 
@@ -1212,7 +1212,7 @@ async function run() {
         if (!expectSendDisabled) {
           console.log(`--- E2E (${label}): validating guided flow pre-send state ---`);
           await sender.waitForFunction(
-            () => window.__epheraE2E && window.__epheraE2E.flowStep === 5 && window.__epheraE2E.flowReady === false,
+            () => window.__atonashiE2E && window.__atonashiE2E.flowStep === 5 && window.__atonashiE2E.flowReady === false,
             null,
             { timeout: shortWaitMs }
           );
@@ -1225,7 +1225,7 @@ async function run() {
             const start = await sender.context().newPage();
             try {
               await start.goto(`${activeBaseUrl}/index.html?e2e=1`, { waitUntil: 'domcontentloaded' });
-              await start.waitForFunction(() => !!window.__epheraE2E, null, { timeout: shortWaitMs });
+              await start.waitForFunction(() => !!window.__atonashiE2E, null, { timeout: shortWaitMs });
               await checkDropRefused(start);
             } finally {
               await start.close();
@@ -1275,17 +1275,17 @@ async function run() {
 
         if (!expectSendDisabled) {
           await sender.waitForFunction(
-            () => window.__epheraE2E && window.__epheraE2E.flowReady === true,
+            () => window.__atonashiE2E && window.__atonashiE2E.flowReady === true,
             null,
             { timeout: 10_000 }
           );
           await sender.waitForFunction(
-            () => window.__epheraE2E && String(window.__epheraE2E.quickSummary || '').toLowerCase().includes('ready to send'),
+            () => window.__atonashiE2E && String(window.__atonashiE2E.quickSummary || '').toLowerCase().includes('ready to send'),
             null,
             { timeout: shortWaitMs }
           );
           await sender.waitForFunction(
-            () => window.__epheraE2E && String(window.__epheraE2E.onboardingHint || '').toLowerCase().includes('ready to send'),
+            () => window.__atonashiE2E && String(window.__atonashiE2E.onboardingHint || '').toLowerCase().includes('ready to send'),
             null,
             { timeout: shortWaitMs }
           );
@@ -1340,7 +1340,7 @@ async function run() {
           const getBuffered = async () => {
             try {
               const n = await sender.evaluate(() => {
-                const s = window.__epheraE2E;
+                const s = window.__atonashiE2E;
                 if (!s || typeof s.getBufferedAmount !== 'function') return 0;
                 return s.getBufferedAmount();
               });
@@ -1393,7 +1393,7 @@ async function run() {
           // Try to ensure the transfer actually started, then kill the signaling server.
           try {
             await sender.waitForFunction(
-              () => window.__epheraE2E && window.__epheraE2E.sentBytes > 0 && window.__epheraE2E.sentDoneCount === 0,
+              () => window.__atonashiE2E && window.__atonashiE2E.sentBytes > 0 && window.__atonashiE2E.sentDoneCount === 0,
               null,
               { timeout: shortWaitMs }
             );
@@ -1408,19 +1408,19 @@ async function run() {
         try {
           await Promise.all([
             sender.waitForFunction(
-              (n) => window.__epheraE2E && window.__epheraE2E.sentDoneCount >= n,
+              (n) => window.__atonashiE2E && window.__atonashiE2E.sentDoneCount >= n,
               expectedCount,
               { timeout: transferTimeoutMs }
             ),
             receiver.waitForFunction(
-              (n) => window.__epheraE2E && window.__epheraE2E.recvDoneCount >= n,
+              (n) => window.__atonashiE2E && window.__atonashiE2E.recvDoneCount >= n,
               expectedCount,
               { timeout: transferTimeoutMs }
             ),
           ]);
         } catch (err) {
-          const senderState = await withTimeout(sender.evaluate(() => window.__epheraE2E).catch(() => null), 2000);
-          const receiverState = await withTimeout(receiver.evaluate(() => window.__epheraE2E).catch(() => null), 2000);
+          const senderState = await withTimeout(sender.evaluate(() => window.__atonashiE2E).catch(() => null), 2000);
+          const receiverState = await withTimeout(receiver.evaluate(() => window.__atonashiE2E).catch(() => null), 2000);
           const msg = [
             `E2E wait timed out (${label}).`,
             senderState ? `senderState=${JSON.stringify(senderState)}` : 'senderState=<unavailable>',
@@ -1430,8 +1430,8 @@ async function run() {
           throw new Error(msg);
         }
 
-        const senderState = await sender.evaluate(() => window.__epheraE2E);
-        const receiverState = await receiver.evaluate(() => window.__epheraE2E);
+        const senderState = await sender.evaluate(() => window.__atonashiE2E);
+        const receiverState = await receiver.evaluate(() => window.__atonashiE2E);
 
         if (senderState.error) throw new Error(`Sender error: ${senderState.error}`);
         if (receiverState.error) throw new Error(`Receiver error: ${receiverState.error}`);
@@ -1497,8 +1497,10 @@ async function run() {
         if (senderState.pqAgreed !== true || receiverState.pqAgreed !== true) {
           throw new Error(`${label}: quantum-safe keys not agreed (sender ${senderState.pqAgreed}, receiver ${receiverState.pqAgreed})`);
         }
-        if (expectSecurity && (senderState.securityState !== expectSecurity || receiverState.securityState !== expectSecurity)) {
-          throw new Error(`${label}: expected security "${expectSecurity}", got ${senderState.securityState} / ${receiverState.securityState}`);
+        // A small file may be through before the other device's last proof has been looked at.
+        for (const page of expectSecurity ? [sender, receiver] : []) {
+          await page.waitForFunction((state) => window.__atonashiE2E.securityState === state, expectSecurity, { timeout: shortWaitMs })
+            .catch(async () => { throw new Error(`${label}: expected security "${expectSecurity}", got ${await page.evaluate(() => window.__atonashiE2E.securityState)}`); });
         }
 
         console.log(`--- E2E (${label}) PASS: ${expectedTotalBytes} bytes transferred over WebRTC P2P (${expectedCount} file(s)) ---`);
@@ -1549,15 +1551,15 @@ async function run() {
         if (expectReceipt) {
           console.log(`--- E2E (${label}): waiting for delivery receipts ---`);
           await sender.waitForFunction(
-            (n) => window.__epheraE2E && window.__epheraE2E.deliveredCount >= n,
+            (n) => window.__atonashiE2E && window.__atonashiE2E.deliveredCount >= n,
             expectedCount,
             { timeout: receiptWaitMs }
           );
 
           await assertConnectionRoute(label, [['sender', sender], ['receiver', receiver]], expectRelayPolicy ? 'relay' : 'direct', { exact: true });
 
-          const s = await sender.evaluate(() => window.__epheraE2E);
-          if (!s) throw new Error('Missing sender __epheraE2E state');
+          const s = await sender.evaluate(() => window.__atonashiE2E);
+          if (!s) throw new Error('Missing sender __atonashiE2E state');
           if (s.deliveredCount !== expectedCount) {
             throw new Error(`Receipt count mismatch: expected ${expectedCount}, got ${s.deliveredCount}`);
           }
@@ -1576,8 +1578,8 @@ async function run() {
           console.log(`--- E2E (${label}): disconnect + forced GC ---`);
 
           await Promise.allSettled([
-            sender.evaluate(() => window.__epheraE2E && window.__epheraE2E.disconnect && window.__epheraE2E.disconnect()),
-            receiver.evaluate(() => window.__epheraE2E && window.__epheraE2E.disconnect && window.__epheraE2E.disconnect()),
+            sender.evaluate(() => window.__atonashiE2E && window.__atonashiE2E.disconnect && window.__atonashiE2E.disconnect()),
+            receiver.evaluate(() => window.__atonashiE2E && window.__atonashiE2E.disconnect && window.__atonashiE2E.disconnect()),
           ]);
 
           await sleep(200);
@@ -1586,14 +1588,14 @@ async function run() {
           await forceGc(receiver);
 
           const gcState = await receiver.evaluate(() => {
-            const s = window.__epheraE2E;
+            const s = window.__atonashiE2E;
             if (!s) return null;
             const refs = Array.isArray(s.sessionWeakRefs) ? s.sessionWeakRefs : [];
             const alive = refs.filter((r) => r && typeof r.deref === 'function' && r.deref() !== undefined).length;
             return { totalRefs: refs.length, alive };
           });
 
-          if (!gcState) throw new Error('GC check: missing __epheraE2E state');
+          if (!gcState) throw new Error('GC check: missing __atonashiE2E state');
           if (gcState.totalRefs < expectedCount) {
             throw new Error(`GC check: expected >=${expectedCount} session WeakRefs, got ${gcState.totalRefs}`);
           }
@@ -1647,26 +1649,26 @@ async function run() {
         console.log(`--- E2E (${label}): launching pages (${how}) ---`);
         await sender.goto(senderUrl, { waitUntil: 'domcontentloaded' });
         await sender.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created',
+          () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created',
           null,
           { timeout: 10_000 }
         );
 
         await receiver.goto(receiverUrl, { waitUntil: 'domcontentloaded' });
         await receiver.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-joined',
+          () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-joined',
           null,
           { timeout: 10_000 }
         );
 
         console.log(`--- E2E (${label}): waiting for WebRTC transport open ---`);
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
-          receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
         ]);
 
         console.log(`--- E2E (${label}): waiting for peer ready ---`);
-        await sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): syncing auto-generated passphrase ---`);
         const autoPass = await sender.evaluate(() => (document.getElementById('passphrase') || {}).value || '');
@@ -1693,7 +1695,7 @@ async function run() {
         // Ensure the receiver is actually receiving before the sender goes.
         try {
           await receiver.waitForFunction(
-            () => window.__epheraE2E && window.__epheraE2E.recvBytes > 0 && window.__epheraE2E.recvDoneCount === 0,
+            () => window.__atonashiE2E && window.__atonashiE2E.recvBytes > 0 && window.__atonashiE2E.recvDoneCount === 0,
             null,
             { timeout: 10_000 }
           );
@@ -1714,7 +1716,7 @@ async function run() {
         // overtook the goodbye) and the goodbye then ended the pause.
         // Waiting: the file is paused and the receiver is reconnecting.
         await receiver.waitForFunction((mayWait) => {
-          const s = window.__epheraE2E;
+          const s = window.__atonashiE2E;
           if (!s) return false;
           if (s.recvAbortCount >= 1 || s.error) return true;
           if ((s.inboundPartialsKept || 0) < 1 || s.transportOpen !== false) return false;
@@ -1724,7 +1726,7 @@ async function run() {
         // One look at everything, so a goodbye that is still on its way cannot fall
         // between two reads.
         const seen = await receiver.evaluate(() => {
-          const s = window.__epheraE2E;
+          const s = window.__atonashiE2E;
           return {
             recvDoneCount: s.recvDoneCount || 0,
             recvAbortCount: s.recvAbortCount || 0,
@@ -1747,9 +1749,9 @@ async function run() {
           if (seen.rows.length !== 1 || !/Paused at \d+% · connection lost/.test(seen.rows[0]) || !/Discard/.test(seen.rows[0])) {
             throw new Error(`Expected one paused file with a Discard button, got ${JSON.stringify(seen.rows)}`);
           }
-          await receiver.evaluate(() => window.__epheraE2E.disconnect());
+          await receiver.evaluate(() => window.__atonashiE2E.disconnect());
           await receiver.waitForFunction(
-            () => window.__epheraE2E && window.__epheraE2E.linkRecoveryActive === false && window.__epheraE2E.signalingConnected === false,
+            () => window.__atonashiE2E && window.__atonashiE2E.linkRecoveryActive === false && window.__atonashiE2E.signalingConnected === false,
             null,
             { timeout: 10_000 }
           );
@@ -1794,26 +1796,26 @@ async function run() {
         console.log(`--- E2E (${label}): launching pages ---`);
         await sender.goto(senderUrl, { waitUntil: 'domcontentloaded' });
         await sender.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created',
+          () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created',
           null,
           { timeout: 10_000 }
         );
 
         await receiver.goto(receiverUrl, { waitUntil: 'domcontentloaded' });
         await receiver.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-joined',
+          () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-joined',
           null,
           { timeout: 10_000 }
         );
 
         console.log(`--- E2E (${label}): waiting for WebRTC transport open ---`);
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
-          receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
         ]);
 
         console.log(`--- E2E (${label}): waiting for peer ready ---`);
-        await sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         // Plain mode: receiver autoReady advertises crypto=none, so clear the auto-generated passphrase on the initiator.
         await sender.evaluate(() => {
@@ -1828,12 +1830,12 @@ async function run() {
 
         // Ensure the transfer is in-flight.
         await sender.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.sentBytes > 0 && window.__epheraE2E.sentDoneCount === 0,
+          () => window.__atonashiE2E && window.__atonashiE2E.sentBytes > 0 && window.__atonashiE2E.sentDoneCount === 0,
           null,
           { timeout: 10_000 }
         );
         await receiver.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.recvBytes > 0 && window.__epheraE2E.recvDoneCount === 0,
+          () => window.__atonashiE2E && window.__atonashiE2E.recvBytes > 0 && window.__atonashiE2E.recvDoneCount === 0,
           null,
           { timeout: 10_000 }
         );
@@ -1850,12 +1852,12 @@ async function run() {
 
         console.log(`--- E2E (${label}): waiting for sender abort ---`);
         await sender.waitForFunction(
-          () => window.__epheraE2E && (window.__epheraE2E.sentAbortCount >= 1 || window.__epheraE2E.error),
+          () => window.__atonashiE2E && (window.__atonashiE2E.sentAbortCount >= 1 || window.__atonashiE2E.error),
           null,
           { timeout: 20_000 }
         );
 
-        const senderState = await sender.evaluate(() => window.__epheraE2E);
+        const senderState = await sender.evaluate(() => window.__atonashiE2E);
         if (senderState.sentDoneCount !== 0) {
           throw new Error(`Expected sentDoneCount=0, got ${senderState.sentDoneCount}`);
         }
@@ -1894,8 +1896,8 @@ async function run() {
         await sender.goto(senderUrl, { waitUntil: 'domcontentloaded' });
         await receiver.goto(receiverUrl, { waitUntil: 'domcontentloaded' });
 
-        let sentBase = await sender.evaluate(() => (window.__epheraE2E && window.__epheraE2E.sentDoneCount) || 0);
-        let recvBase = await receiver.evaluate(() => (window.__epheraE2E && window.__epheraE2E.recvDoneCount) || 0);
+        let sentBase = await sender.evaluate(() => (window.__atonashiE2E && window.__atonashiE2E.sentDoneCount) || 0);
+        let recvBase = await receiver.evaluate(() => (window.__atonashiE2E && window.__atonashiE2E.recvDoneCount) || 0);
 
         for (let i = 0; i < cycles; i++) {
           const roomId = `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}-${label}-${i}`;
@@ -1928,31 +1930,31 @@ async function run() {
 
           // Reset per-cycle signaling markers so we can await cleanly.
           await Promise.all([
-            sender.evaluate(() => { if (window.__epheraE2E) window.__epheraE2E.signaling = null; }),
-            receiver.evaluate(() => { if (window.__epheraE2E) window.__epheraE2E.signaling = null; }),
+            sender.evaluate(() => { if (window.__atonashiE2E) window.__atonashiE2E.signaling = null; }),
+            receiver.evaluate(() => { if (window.__atonashiE2E) window.__atonashiE2E.signaling = null; }),
           ]);
 
           // Create must happen before join; otherwise join can race and fail "Join unavailable".
           await sender.evaluate(() => document.getElementById('create-room').click());
           await sender.waitForFunction(
-            () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created',
+            () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created',
             null,
             { timeout: e2eTimeout(10_000) }
           );
 
           await receiver.evaluate(() => document.getElementById('join-room').click());
           await receiver.waitForFunction(
-            () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-joined',
+            () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-joined',
             null,
             { timeout: e2eTimeout(10_000) }
           );
 
           await Promise.all([
-            sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: e2eTimeout(20_000) }),
-            receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: e2eTimeout(20_000) }),
+            sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: e2eTimeout(20_000) }),
+            receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: e2eTimeout(20_000) }),
           ]);
 
-          await sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.peerReady === true, null, { timeout: e2eTimeout(10_000) });
+          await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.peerReady === true, null, { timeout: e2eTimeout(10_000) });
 
           // Sync auto-generated passphrase.
           const autoPass = await sender.evaluate(() => (document.getElementById('passphrase') || {}).value || '');
@@ -1986,33 +1988,33 @@ async function run() {
           recvBase += 1;
 
           await Promise.all([
-            sender.waitForFunction((n) => window.__epheraE2E && window.__epheraE2E.sentDoneCount >= n, sentBase, { timeout: e2eTimeout(30_000) }),
-            receiver.waitForFunction((n) => window.__epheraE2E && window.__epheraE2E.recvDoneCount >= n, recvBase, { timeout: e2eTimeout(30_000) }),
+            sender.waitForFunction((n) => window.__atonashiE2E && window.__atonashiE2E.sentDoneCount >= n, sentBase, { timeout: e2eTimeout(30_000) }),
+            receiver.waitForFunction((n) => window.__atonashiE2E && window.__atonashiE2E.recvDoneCount >= n, recvBase, { timeout: e2eTimeout(30_000) }),
           ]);
 
           // Disconnect both; ensure state is reset for next cycle.
           await Promise.allSettled([
-            sender.evaluate(() => window.__epheraE2E && window.__epheraE2E.disconnect && window.__epheraE2E.disconnect()),
-            receiver.evaluate(() => window.__epheraE2E && window.__epheraE2E.disconnect && window.__epheraE2E.disconnect()),
+            sender.evaluate(() => window.__atonashiE2E && window.__atonashiE2E.disconnect && window.__atonashiE2E.disconnect()),
+            receiver.evaluate(() => window.__atonashiE2E && window.__atonashiE2E.disconnect && window.__atonashiE2E.disconnect()),
           ]);
 
           await Promise.all([
-            sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === false, null, { timeout: e2eTimeout(10_000) }),
-            receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === false, null, { timeout: e2eTimeout(10_000) }),
+            sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === false, null, { timeout: e2eTimeout(10_000) }),
+            receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === false, null, { timeout: e2eTimeout(10_000) }),
           ]);
         }
 
         // Forced GC leak check after repeated cycles.
         await forceGc(receiver);
         const gcState = await receiver.evaluate(() => {
-          const s = window.__epheraE2E;
+          const s = window.__atonashiE2E;
           if (!s) return null;
           const refs = Array.isArray(s.sessionWeakRefs) ? s.sessionWeakRefs : [];
           const alive = refs.filter((r) => r && typeof r.deref === 'function' && r.deref() !== undefined).length;
           return { totalRefs: refs.length, alive };
         });
 
-        if (!gcState) throw new Error('GC check: missing __epheraE2E state');
+        if (!gcState) throw new Error('GC check: missing __atonashiE2E state');
         if (gcState.alive !== 0) {
           throw new Error(`GC check after cycles: expected 0 live TransferSession refs, got ${gcState.alive}`);
         }
@@ -2176,12 +2178,12 @@ async function run() {
         });
 
         await sender.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created',
+          () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created',
           null,
           { timeout: 20_000 }
         );
         await sender.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.invitePackageReady === true,
+          () => window.__atonashiE2E && window.__atonashiE2E.invitePackageReady === true,
           null,
           { timeout: 10_000 }
         );
@@ -2197,7 +2199,7 @@ async function run() {
         if (!senderContract) throw new Error('Sender contract fields missing');
 
         const invitePackage = [
-          'Ephera Invite Package',
+          'Atonashi Invite Package',
           `Room ID: ${senderContract.roomId}`,
           `Room Auth Key: ${senderContract.roomJoinKey}`,
           `Join Link: ${senderContract.joinLink}`,
@@ -2216,7 +2218,7 @@ async function run() {
         }, invitePackage);
 
         await receiver.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-joined',
+          () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-joined',
           null,
           { timeout: 20_000 }
         );
@@ -2231,9 +2233,9 @@ async function run() {
           return true;
         }, null, { timeout: 10_000 });
         await receiver.waitForFunction(
-          () => window.__epheraE2E
-            && window.__epheraE2E.invitePackageAppliedCount >= 1
-            && window.__epheraE2E.invitePackageParseState === 'ok',
+          () => window.__atonashiE2E
+            && window.__atonashiE2E.invitePackageAppliedCount >= 1
+            && window.__atonashiE2E.invitePackageParseState === 'ok',
           null,
           { timeout: 10_000 }
         );
@@ -2256,8 +2258,8 @@ async function run() {
 
         console.log(`--- E2E (${label}): waiting for WebRTC transport open ---`);
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
-          receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
         ]);
 
         await receiver.evaluate(() => {
@@ -2266,7 +2268,7 @@ async function run() {
           btn.click();
         });
         await sender.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.peerReady === true,
+          () => window.__atonashiE2E && window.__atonashiE2E.peerReady === true,
           null,
           { timeout: 15_000 }
         );
@@ -2277,8 +2279,8 @@ async function run() {
         await sender.evaluate(() => document.getElementById('send-file').click());
 
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.sentDoneCount >= 1, null, { timeout: 60_000 }),
-          receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.recvDoneCount >= 1, null, { timeout: 60_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.sentDoneCount >= 1, null, { timeout: 60_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.recvDoneCount >= 1, null, { timeout: 60_000 }),
         ]);
 
         console.log(`--- E2E (${label}) PASS: invite package apply+join path transferred successfully ---`);
@@ -2320,7 +2322,7 @@ async function run() {
         });
 
         await sender.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created',
+          () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created',
           null,
           { timeout: 20_000 }
         );
@@ -2337,7 +2339,7 @@ async function run() {
         }, null, { timeout: 10_000 });
 
         const qr = await sender.evaluate(() => {
-          const e2e = window.__epheraE2E || {};
+          const e2e = window.__atonashiE2E || {};
           const canvas = document.getElementById('invite-qr-canvas');
           const dataUrl = canvas && !canvas.hidden && typeof canvas.toDataURL === 'function'
             ? canvas.toDataURL('image/png')
@@ -2379,7 +2381,7 @@ async function run() {
         fs.writeFileSync(qrPath, Buffer.from(m[1], 'base64'));
 
         const receiverScanContract = await receiver.evaluate(() => {
-          const s = window.__epheraE2E || {};
+          const s = window.__atonashiE2E || {};
           return {
             supported: !!s.qrScanSupported,
           };
@@ -2392,7 +2394,7 @@ async function run() {
           // Fallback for environments without BarcodeDetector: exercise the same
           // QR apply path via test hook so flow stays deterministic.
           await receiver.evaluate((raw) => {
-            const s = window.__epheraE2E;
+            const s = window.__atonashiE2E;
             if (!s || typeof s.applyQrRaw !== 'function') throw new Error('applyQrRaw hook unavailable');
             const ok = s.applyQrRaw(raw);
             if (!ok) throw new Error('applyQrRaw failed');
@@ -2400,7 +2402,7 @@ async function run() {
         }
 
         await receiver.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-joined',
+          () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-joined',
           null,
           { timeout: 20_000 }
         );
@@ -2409,7 +2411,7 @@ async function run() {
           if (expectedEngine) {
             await receiver.waitForFunction(
               (engine) => {
-                const s = window.__epheraE2E;
+                const s = window.__atonashiE2E;
                 return !!(s && s.qrLastScanStatus === 'ok' && s.qrScanEngine === engine);
               },
               expectedEngine,
@@ -2417,7 +2419,7 @@ async function run() {
             );
           } else {
             await receiver.waitForFunction(
-              () => window.__epheraE2E && window.__epheraE2E.qrLastScanStatus === 'ok',
+              () => window.__atonashiE2E && window.__atonashiE2E.qrLastScanStatus === 'ok',
               null,
               { timeout: 10_000 }
             );
@@ -2426,8 +2428,8 @@ async function run() {
 
         console.log(`--- E2E (${label}): waiting for WebRTC transport open ---`);
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
-          receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
         ]);
 
         await receiver.evaluate(() => {
@@ -2436,7 +2438,7 @@ async function run() {
           btn.click();
         });
         await sender.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.peerReady === true,
+          () => window.__atonashiE2E && window.__atonashiE2E.peerReady === true,
           null,
           { timeout: 15_000 }
         );
@@ -2447,8 +2449,8 @@ async function run() {
         await sender.evaluate(() => document.getElementById('send-file').click());
 
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.sentDoneCount >= 1, null, { timeout: 60_000 }),
-          receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.recvDoneCount >= 1, null, { timeout: 60_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.sentDoneCount >= 1, null, { timeout: 60_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.recvDoneCount >= 1, null, { timeout: 60_000 }),
         ]);
 
         console.log(`--- E2E (${label}) PASS: invite QR pairing path transferred successfully ---`);
@@ -2525,7 +2527,7 @@ async function run() {
         console.log(`--- E2E (${label}): the generator cannot be fetched ---`);
         await sender.evaluate(() => document.getElementById('launchpad-host').click());
         await sender.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created',
+          () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created',
           null,
           { timeout: 20_000 }
         );
@@ -2539,7 +2541,7 @@ async function run() {
           canvasHidden: document.getElementById('invite-qr-canvas').hidden,
           showHidden: document.getElementById('show-invite-qr').hidden,
           showDisabled: document.getElementById('show-invite-qr').disabled,
-          payload: String((window.__epheraE2E || {}).qrPayload || ''),
+          payload: String((window.__atonashiE2E || {}).qrPayload || ''),
           generator: typeof window.qrcode,
         }));
         if (!refused.canvasHidden || refused.showHidden || refused.showDisabled || refused.payload || refused.generator !== 'undefined') {
@@ -2565,7 +2567,7 @@ async function run() {
         await sender.waitForTimeout(400);
         const overtaken = await sender.evaluate(() => ({
           canvasHidden: document.getElementById('invite-qr-canvas').hidden,
-          payload: String((window.__epheraE2E || {}).qrPayload || ''),
+          payload: String((window.__atonashiE2E || {}).qrPayload || ''),
           state: document.getElementById('invite-qr-state').textContent || '',
         }));
         if (!overtaken.canvasHidden || overtaken.payload || /Point the other device|Could not load/.test(overtaken.state)) {
@@ -2585,7 +2587,7 @@ async function run() {
           return !!(canvas && !canvas.hidden);
         }, null, { timeout: 10_000 });
         const qr = await sender.evaluate(() => ({
-          payload: String((window.__epheraE2E || {}).qrPayload || ''),
+          payload: String((window.__atonashiE2E || {}).qrPayload || ''),
           dataUrl: document.getElementById('invite-qr-canvas').toDataURL('image/png'),
           state: document.getElementById('invite-qr-state').textContent || '',
         }));
@@ -2616,13 +2618,13 @@ async function run() {
         console.log(`--- E2E (${label}): the reader cannot be fetched ---`);
         await receiver.setInputFiles('#scan-qr-image-input', [qrPath]);
         await receiver.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.qrLastScanStatus === 'unavailable',
+          () => window.__atonashiE2E && window.__atonashiE2E.qrLastScanStatus === 'unavailable',
           null,
           { timeout: 10_000 }
         );
         const unread = await receiver.evaluate(() => ({
-          source: String(window.__epheraE2E.qrLastScanSource || ''),
-          signaling: String(window.__epheraE2E.signaling || ''),
+          source: String(window.__atonashiE2E.qrLastScanSource || ''),
+          signaling: String(window.__atonashiE2E.signaling || ''),
           state: document.getElementById('qr-pairing-state').textContent || '',
           reader: typeof window.jsQR,
         }));
@@ -2634,11 +2636,11 @@ async function run() {
         blocked.reader = false;
         await receiver.setInputFiles('#scan-qr-image-input', [qrPath]);
         await receiver.waitForFunction(() => {
-          const s = window.__epheraE2E;
+          const s = window.__atonashiE2E;
           return !!(s && s.qrLastScanStatus === 'ok' && s.qrScanEngine === 'jsqr');
         }, null, { timeout: 10_000 });
         await receiver.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-joined',
+          () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-joined',
           null,
           { timeout: 20_000 }
         );
@@ -2672,7 +2674,7 @@ async function run() {
         await page.goto(`${appBaseUrl}/index.html?e2e=1${receiverExtraQ}`, { waitUntil: 'domcontentloaded' });
 
         const scanSupported = await page.evaluate(() => {
-          const s = window.__epheraE2E || {};
+          const s = window.__atonashiE2E || {};
           return !!s.qrScanSupported;
         });
         if (!scanSupported) {
@@ -2691,13 +2693,13 @@ async function run() {
         await page.setInputFiles('#scan-qr-image-input', [invalidPngPath]);
 
         await page.waitForFunction(() => {
-          const s = window.__epheraE2E;
+          const s = window.__atonashiE2E;
           if (!s) return false;
           return s.qrLastScanStatus === 'empty' || s.qrLastScanStatus === 'error';
         }, null, { timeout: 10_000 });
 
         const scanState = await page.evaluate(() => {
-          const s = window.__epheraE2E || {};
+          const s = window.__atonashiE2E || {};
           return {
             source: String(s.qrLastScanSource || ''),
             status: String(s.qrLastScanStatus || ''),
@@ -2753,7 +2755,7 @@ async function run() {
         });
 
         await sender.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created',
+          () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created',
           null,
           { timeout: 20_000 }
         );
@@ -2770,7 +2772,7 @@ async function run() {
         }, null, { timeout: 10_000 });
 
         const qr = await sender.evaluate(() => {
-          const e2e = window.__epheraE2E || {};
+          const e2e = window.__atonashiE2E || {};
           const canvas = document.getElementById('invite-qr-canvas');
           const dataUrl = canvas && !canvas.hidden && typeof canvas.toDataURL === 'function'
             ? canvas.toDataURL('image/png')
@@ -2788,7 +2790,7 @@ async function run() {
 
         console.log(`--- E2E (${label}): installing fake camera QR stream ---`);
         const cameraContract = await receiver.evaluate(async (qrDataUrl) => {
-          const e2e = window.__epheraE2E || {};
+          const e2e = window.__atonashiE2E || {};
           const scanSupported = !!e2e.qrScanSupported;
           const hasMedia = !!(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function');
           const canCapture = !!(
@@ -2840,7 +2842,7 @@ async function run() {
           const media = navigator.mediaDevices;
           const original = media.getUserMedia.bind(media);
           media.getUserMedia = async () => stream;
-          window.__epheraFakeCamera = { media, original, stream, raf };
+          window.__atonashiFakeCamera = { media, original, stream, raf };
           return { ok: true };
         }, qr.dataUrl);
 
@@ -2859,7 +2861,7 @@ async function run() {
         if (expectedEngine) {
           await receiver.waitForFunction(
             (engine) => {
-              const s = window.__epheraE2E;
+              const s = window.__atonashiE2E;
               return !!(s && s.qrLastScanSource === 'camera' && s.qrLastScanStatus === 'ok' && s.qrScanEngine === engine);
             },
             expectedEngine,
@@ -2868,7 +2870,7 @@ async function run() {
         } else {
           await receiver.waitForFunction(
             () => {
-              const s = window.__epheraE2E;
+              const s = window.__atonashiE2E;
               return !!(s && s.qrLastScanSource === 'camera' && s.qrLastScanStatus === 'ok');
             },
             null,
@@ -2877,15 +2879,15 @@ async function run() {
         }
 
         await receiver.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-joined',
+          () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-joined',
           null,
           { timeout: e2eTimeout(20_000) }
         );
 
         console.log(`--- E2E (${label}): waiting for WebRTC transport open ---`);
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: e2eTimeout(20_000) }),
-          receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: e2eTimeout(20_000) }),
+          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: e2eTimeout(20_000) }),
+          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: e2eTimeout(20_000) }),
         ]);
 
         await receiver.evaluate(() => {
@@ -2894,7 +2896,7 @@ async function run() {
           btn.click();
         });
         await sender.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.peerReady === true,
+          () => window.__atonashiE2E && window.__atonashiE2E.peerReady === true,
           null,
           { timeout: e2eTimeout(15_000) }
         );
@@ -2905,15 +2907,15 @@ async function run() {
         await sender.evaluate(() => document.getElementById('send-file').click());
 
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.sentDoneCount >= 1, null, { timeout: 60_000 }),
-          receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.recvDoneCount >= 1, null, { timeout: 60_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.sentDoneCount >= 1, null, { timeout: 60_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.recvDoneCount >= 1, null, { timeout: 60_000 }),
         ]);
 
         console.log(`--- E2E (${label}) PASS: camera QR scan path transferred successfully ---`);
       } finally {
         try {
           await receiver.evaluate(() => {
-            const s = window.__epheraFakeCamera;
+            const s = window.__atonashiFakeCamera;
             if (!s) return;
             try {
               if (s.media && typeof s.original === 'function') s.media.getUserMedia = s.original;
@@ -2929,7 +2931,7 @@ async function run() {
             try {
               if (s.raf) cancelAnimationFrame(s.raf);
             } catch {}
-            try { delete window.__epheraFakeCamera; } catch {}
+            try { delete window.__atonashiFakeCamera; } catch {}
           });
         } catch {}
         try { await senderCtx.close(); } catch {}
@@ -2956,7 +2958,7 @@ async function run() {
         await page.goto(`${appBaseUrl}/index.html?e2e=1${receiverExtraQ}`, { waitUntil: 'domcontentloaded' });
 
         const cameraContract = await page.evaluate(() => {
-          const s = window.__epheraE2E || {};
+          const s = window.__atonashiE2E || {};
           const scanSupported = !!s.qrScanSupported;
           const hasMedia = !!(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function');
           const btn = document.getElementById('start-qr-camera');
@@ -2979,7 +2981,7 @@ async function run() {
           media.getUserMedia = async () => {
             throw new Error('NotAllowedError');
           };
-          window.__epheraFakeDeniedCamera = { media, original };
+          window.__atonashiFakeDeniedCamera = { media, original };
         });
 
         await page.evaluate(() => {
@@ -2990,7 +2992,7 @@ async function run() {
 
         await page.waitForFunction(
           () => {
-            const s = window.__epheraE2E;
+            const s = window.__atonashiE2E;
             return !!(s && s.qrLastScanSource === 'camera' && s.qrLastScanStatus === 'denied');
           },
           null,
@@ -2998,7 +3000,7 @@ async function run() {
         );
 
         const deniedState = await page.evaluate(() => {
-          const s = window.__epheraE2E || {};
+          const s = window.__atonashiE2E || {};
           const preview = document.getElementById('qr-camera-preview');
           const stop = document.getElementById('stop-qr-camera');
           return {
@@ -3027,12 +3029,12 @@ async function run() {
       } finally {
         try {
           await page.evaluate(() => {
-            const s = window.__epheraFakeDeniedCamera;
+            const s = window.__atonashiFakeDeniedCamera;
             if (!s) return;
             try {
               if (s.media && typeof s.original === 'function') s.media.getUserMedia = s.original;
             } catch {}
-            try { delete window.__epheraFakeDeniedCamera; } catch {}
+            try { delete window.__atonashiFakeDeniedCamera; } catch {}
           });
         } catch {}
         try { await ctx.close(); } catch {}
@@ -3055,7 +3057,7 @@ async function run() {
           if (!input) throw new Error('invite-package-input not found');
           if (!applyJoin) throw new Error('apply-join-invite-package button not found');
           input.value = [
-            'Ephera Invite Package',
+            'Atonashi Invite Package',
             'Room ID: invalid-room',
             'Room Auth Key: bad@key',
           ].join('\n');
@@ -3064,13 +3066,13 @@ async function run() {
         });
 
         await page.waitForFunction(
-          () => window.__epheraE2E && window.__epheraE2E.invitePackageParseState === 'invalid',
+          () => window.__atonashiE2E && window.__atonashiE2E.invitePackageParseState === 'invalid',
           null,
           { timeout: 10_000 }
         );
 
         const state = await page.evaluate(() => {
-          const s = window.__epheraE2E || null;
+          const s = window.__atonashiE2E || null;
           const status = (document.getElementById('status') || {}).textContent || '';
           const inviteState = (document.getElementById('invite-package-state') || {}).textContent || '';
           const disconnect = document.getElementById('disconnect');
@@ -3125,12 +3127,12 @@ async function run() {
 
         await Promise.all([
           sender.waitForFunction(
-            () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created',
+            () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created',
             null,
             { timeout: 10_000 }
           ),
           receiver.waitForFunction(
-            () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-joined',
+            () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-joined',
             null,
             { timeout: 10_000 }
           ),
@@ -3138,15 +3140,15 @@ async function run() {
 
         console.log(`--- E2E (${label}): waiting for WebRTC transport open ---`);
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
-          receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
         ]);
 
-        await sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): validating owner/peer role contract ---`);
         const readIdentity = async (page) => page.evaluate(() => {
-          const s = window.__epheraE2E;
+          const s = window.__atonashiE2E;
           if (!s) return null;
           return {
             peerId: s.peerId || null,
@@ -3281,12 +3283,12 @@ async function run() {
 
         await Promise.all([
           owner.waitForFunction(
-            () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created',
+            () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created',
             null,
             { timeout: 10_000 }
           ),
           peer.waitForFunction(
-            () => window.__epheraE2E && window.__epheraE2E.signaling === 'room-joined',
+            () => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-joined',
             null,
             { timeout: 10_000 }
           ),
@@ -3295,7 +3297,7 @@ async function run() {
         console.log(`--- E2E (${label}): waiting for initial role contract ---`);
         await Promise.all([
           owner.waitForFunction(() => {
-            const s = window.__epheraE2E;
+            const s = window.__atonashiE2E;
             if (!s) return false;
             return !!(
               s.localRole === 'owner' &&
@@ -3305,7 +3307,7 @@ async function run() {
             );
           }, null, { timeout: 10_000 }),
           peer.waitForFunction(() => {
-            const s = window.__epheraE2E;
+            const s = window.__atonashiE2E;
             if (!s) return false;
             return !!(
               s.localRole === 'peer' &&
@@ -3318,8 +3320,8 @@ async function run() {
 
         console.log(`--- E2E (${label}): waiting for WebRTC transport open ---`);
         await Promise.all([
-          owner.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
-          peer.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
+          owner.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
+          peer.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
         ]);
 
         const preTransferControls = await peer.evaluate(() => {
@@ -3344,7 +3346,7 @@ async function run() {
           ws.close({ code: 1001, reason: 'e2e: signaling stays down for the original owner' });
         });
         await owner.evaluate(() => {
-          const e = window.__epheraE2E;
+          const e = window.__atonashiE2E;
           if (!e || typeof e.closeSignaling !== 'function') {
             throw new Error('e2e closeSignaling hook not available');
           }
@@ -3352,7 +3354,7 @@ async function run() {
         });
 
         await peer.waitForFunction(() => {
-          const s = window.__epheraE2E;
+          const s = window.__atonashiE2E;
           const rotate = document.getElementById('rotate-room-key');
           const close = document.getElementById('close-room');
           if (!s) return false;
@@ -3369,7 +3371,7 @@ async function run() {
         console.log(`--- E2E (${label}): rotating room key as transferred owner ---`);
         const nextJoinKey = generateRoomJoinKey(`${label}-rotated`);
         const rotatedBaseline = await peer.evaluate(() => {
-          const s = window.__epheraE2E;
+          const s = window.__atonashiE2E;
           return s ? (s.roomKeyRotatedCount || 0) : 0;
         });
 
@@ -3384,7 +3386,7 @@ async function run() {
         }, nextJoinKey);
 
         await peer.waitForFunction(({ k, baseline }) => {
-          const s = window.__epheraE2E;
+          const s = window.__atonashiE2E;
           const keyInput = document.getElementById('room-join-key');
           if (!s || !keyInput) return false;
           return (
@@ -3417,7 +3419,7 @@ async function run() {
           }, nextJoinKey);
 
           await lateJoiner.waitForFunction(() => {
-            const s = window.__epheraE2E;
+            const s = window.__atonashiE2E;
             return !!(s && s.signaling === 'room-joined');
           }, null, { timeout: 12_000 });
         } finally {
@@ -3459,7 +3461,7 @@ async function run() {
 
 	        function createDirHandle(prefix = '') {
 	          return {
-	            name: prefix ? prefix.split('/').slice(-1)[0] : 'ephera-e2e',
+	            name: prefix ? prefix.split('/').slice(-1)[0] : 'atonashi-e2e',
 	            async requestPermission() { return 'granted'; },
 	            async getDirectoryHandle(name) {
 	              return createDirHandle(joinPath(prefix, name));
@@ -3558,6 +3560,9 @@ async function run() {
 	                      if (aborted) throw new Error('writable aborted');
 	                      if (closed) return;
 	                      closed = true;
+	                      // A disk that takes its time to finish a file.
+	                      const finishing = window.__atonashiFakeFs.closeDelayMs;
+	                      if (finishing) await new Promise((resolve) => setTimeout(resolve, finishing));
 
 	                      const out = new Uint8Array(entry.size);
 	                      let off = 0;
@@ -3580,7 +3585,7 @@ async function run() {
 	          };
 	        }
 
-	        window.__epheraFakeFs = {
+	        window.__atonashiFakeFs = {
 	          list() { return Object.keys(files).sort(); },
 	          digest(name) {
 	            const e = files[name];
@@ -3604,12 +3609,12 @@ async function run() {
 	      });
 
 	      await page.evaluate(() => {
-	        const s = window.__epheraE2E;
+	        const s = window.__atonashiE2E;
 	        if (s && typeof s.refreshPreflight === 'function') s.refreshPreflight();
 	      });
 
 	      await page.waitForFunction(() => {
-	        const s = window.__epheraE2E;
+	        const s = window.__atonashiE2E;
 	        const btn = document.getElementById('pick-receive-folder');
 	        if (!s || !btn) return false;
 	        return s.preflightFolderSaveCapable === true && btn.disabled === false;
@@ -3639,8 +3644,8 @@ async function run() {
 
         console.log(`--- E2E (${label}): waiting for WebRTC transport open ---`);
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
-          receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
         ]);
 
         console.log(`--- E2E (${label}): syncing auto-generated passphrase ---`);
@@ -3665,9 +3670,9 @@ async function run() {
         });
 
         // Wait for sender to observe receiver readiness (requires signaling).
-        await sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.peerReady === true, null, { timeout: 15_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.peerReady === true, null, { timeout: 15_000 });
         await receiver.waitForFunction(() => {
-          const s = window.__epheraE2E;
+          const s = window.__atonashiE2E;
           if (!s) return false;
           const modeOk = s.receiveDestinationMode === 'saved';
           const label = String(s.receiveDestinationLabel || '').toLowerCase();
@@ -3680,15 +3685,15 @@ async function run() {
         await sender.evaluate(() => document.getElementById('send-file').click());
 
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.sentDoneCount >= 1, null, { timeout: 60_000 }),
-          receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.recvDoneCount >= 1, null, { timeout: 60_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.sentDoneCount >= 1, null, { timeout: 60_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.recvDoneCount >= 1, null, { timeout: 60_000 }),
         ]);
 
         console.log(`--- E2E (${label}): waiting for saved delivery receipt ---`);
-        await sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.deliveredSavedCount >= 1, null, { timeout: 15_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.deliveredSavedCount >= 1, null, { timeout: 15_000 });
 
         const digest = await receiver.evaluate(() => {
-          const fs = window.__epheraFakeFs;
+          const fs = window.__atonashiFakeFs;
           if (!fs || typeof fs.list !== 'function' || typeof fs.digest !== 'function') return null;
           const names = fs.list();
           if (!Array.isArray(names) || names.length !== 1) return { names };
@@ -3707,13 +3712,13 @@ async function run() {
           throw new Error(`Saved last16 mismatch: ${JSON.stringify(digest.last16)}`);
         }
 
-        const receiverState = await receiver.evaluate(() => window.__epheraE2E);
-        if (!receiverState) throw new Error('Missing receiver __epheraE2E state');
+        const receiverState = await receiver.evaluate(() => window.__atonashiE2E);
+        if (!receiverState) throw new Error('Missing receiver __atonashiE2E state');
         if (receiverState.receiveDestinationMode !== 'saved') {
           throw new Error(`Expected saved destination mode, got ${receiverState.receiveDestinationMode}`);
         }
         const inboundOutcome = String(receiverState.lastInboundOutcome || '').toLowerCase();
-        if (!inboundOutcome.includes('saved -> ephera-e2e/e2e.bin')) {
+        if (!inboundOutcome.includes('saved -> atonashi-e2e/e2e.bin')) {
           throw new Error(`Expected saved inbound outcome, got ${JSON.stringify(receiverState.lastInboundOutcome)}`);
         }
 
@@ -3744,8 +3749,8 @@ async function run() {
 	        await receiver.goto(receiverUrl, { waitUntil: 'domcontentloaded' });
 
 	        await Promise.all([
-	          sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
-	          receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
+	          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
+	          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
 	        ]);
 
 	        console.log(`--- E2E (${label}): syncing auto-generated passphrase ---`);
@@ -3768,7 +3773,7 @@ async function run() {
 	          btn.click();
 	        });
 
-	        await sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.peerReady === true, null, { timeout: 15_000 });
+	        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.peerReady === true, null, { timeout: 15_000 });
 
 	        console.log(`--- E2E (${label}): selecting sender folder + sending ---`);
 	        await sender.setInputFiles('#folder-input', folderBatchRoot);
@@ -3776,14 +3781,14 @@ async function run() {
 	        await sender.evaluate(() => document.getElementById('send-file').click());
 
 	        await Promise.all([
-	          sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.sentDoneCount >= 2, null, { timeout: 60_000 }),
-	          receiver.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.recvDoneCount >= 2, null, { timeout: 60_000 }),
+	          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.sentDoneCount >= 2, null, { timeout: 60_000 }),
+	          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.recvDoneCount >= 2, null, { timeout: 60_000 }),
 	        ]);
 
-	        await sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.deliveredSavedCount >= 2, null, { timeout: 20_000 });
+	        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.deliveredSavedCount >= 2, null, { timeout: 20_000 });
 
 	        const fsState = await receiver.evaluate(() => {
-	          const fs = window.__epheraFakeFs;
+	          const fs = window.__atonashiFakeFs;
 	          if (!fs || typeof fs.list !== 'function' || typeof fs.digest !== 'function') return null;
 	          const names = fs.list();
 	          return {
@@ -3822,8 +3827,8 @@ async function run() {
 	          }
 	        }
 
-	        const receiverState = await receiver.evaluate(() => window.__epheraE2E);
-	        if (!receiverState) throw new Error('Missing receiver __epheraE2E state');
+	        const receiverState = await receiver.evaluate(() => window.__atonashiE2E);
+	        if (!receiverState) throw new Error('Missing receiver __atonashiE2E state');
 	        const recvTitles = Array.isArray(receiverState.recvTitles) ? receiverState.recvTitles : [];
 	        for (const expected of [folderBatchRelA, folderBatchRelB]) {
 	          if (!recvTitles.includes(expected)) {
@@ -3935,7 +3940,7 @@ async function run() {
             };
             const cards = document.querySelectorAll('#transfer-ledger-list .ledger-entry').length;
             const active = parse('transfer-ledger-active-count');
-            const s = window.__epheraE2E;
+            const s = window.__atonashiE2E;
             const recvDone = s ? Number(s.recvDoneCount || 0) : 0;
             return recvDone >= 41 && recvDone < 48 && cards >= 40 && active > 0;
           }, null, { timeout: 90_000 });
@@ -3975,13 +3980,13 @@ async function run() {
       try {
         console.log(`--- E2E (${label}): host creates the room and waits ---`);
         await host.goto(`${baseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${sigQ}${secretHash}`, { waitUntil: 'domcontentloaded' });
-        await host.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created', null, { timeout: 10_000 });
+        await host.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
         const linkBefore = await host.evaluate(() => document.getElementById('join-link').value);
 
         console.log(`--- E2E (${label}): signaling server dies ---`);
         try { signaling.proc.kill('SIGKILL'); } catch {}
         await withTimeout(signaling.exited, 5000);
-        await host.waitForFunction(() => window.__epheraE2E.signalingConnected === false, null, { timeout: 10_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.signalingConnected === false, null, { timeout: 10_000 });
 
         const whileDown = await host.evaluate(() => ({
           inviteVisible: !document.getElementById('invite-card').hidden,
@@ -3998,7 +4003,7 @@ async function run() {
         console.log(`--- E2E (${label}): signaling server returns; the room is recreated ---`);
         signaling = await startSignalingServer(signalPort);
         await host.waitForFunction(
-          () => window.__epheraE2E.signalingConnected === true && window.__epheraE2E.signalingReconnects >= 1 && window.__epheraE2E.localRole === 'owner',
+          () => window.__atonashiE2E.signalingConnected === true && window.__atonashiE2E.signalingReconnects >= 1 && window.__atonashiE2E.localRole === 'owner',
           null,
           { timeout: 30_000 }
         );
@@ -4006,14 +4011,14 @@ async function run() {
         console.log(`--- E2E (${label}): the original invite still connects ---`);
         await guest.goto(`${baseUrl}/index.html?e2e=1&role=join&autoReady=1&roomId=${encodeURIComponent(roomId)}${sigQ}${secretHash}`, { waitUntil: 'domcontentloaded' });
         await Promise.all([
-          host.waitForFunction(() => window.__epheraE2E.transportOpen === true && window.__epheraE2E.passphraseVerified === true, null, { timeout: 20_000 }),
-          guest.waitForFunction(() => window.__epheraE2E.transportOpen === true && window.__epheraE2E.passphraseVerified === true, null, { timeout: 20_000 }),
+          host.waitForFunction(() => window.__atonashiE2E.transportOpen === true && window.__atonashiE2E.passphraseVerified === true, null, { timeout: 20_000 }),
+          guest.waitForFunction(() => window.__atonashiE2E.transportOpen === true && window.__atonashiE2E.passphraseVerified === true, null, { timeout: 20_000 }),
         ]);
-        await host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         await host.setInputFiles('#file-input', [filePathSingle]);
         await host.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
         await host.evaluate(() => document.getElementById('send-file').click());
-        await guest.waitForFunction(() => window.__epheraE2E.recvDone === true, null, { timeout: 30_000 });
+        await guest.waitForFunction(() => window.__atonashiE2E.recvDone === true, null, { timeout: 30_000 });
       } finally {
         try { await hostCtx.close(); } catch {}
         try { await guestCtx.close(); } catch {}
@@ -4078,7 +4083,7 @@ async function run() {
           startStageHidden: document.getElementById('room-controls').hidden,
           keptRoomId: document.getElementById('room-id').value,
           keptKey: document.getElementById('room-join-key').value,
-          signalingConnected: window.__epheraE2E.signalingConnected,
+          signalingConnected: window.__atonashiE2E.signalingConnected,
         }));
         const expected = {
           noticeVisible: true,
@@ -4101,7 +4106,7 @@ async function run() {
         console.log(`--- E2E (${label}): the room appears; the same page joins without a reload ---`);
         const secretHash = `#roomJoinKey=${encodeURIComponent(roomJoinKey)}&passphrase=e2e-passphrase`;
         await host.goto(`${appBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
-        await host.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created', null, { timeout: 10_000 });
+        await host.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
 
         await guest.evaluate(() => {
           document.getElementById('passphrase').value = 'e2e-passphrase';
@@ -4110,12 +4115,12 @@ async function run() {
         });
 
         await Promise.all([
-          host.waitForFunction(() => window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
-          guest.waitForFunction(() => window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
+          host.waitForFunction(() => window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
+          guest.waitForFunction(() => window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
         ]);
         await Promise.all([
-          host.waitForFunction(() => window.__epheraE2E.passphraseVerified === true, null, { timeout: 20_000 }),
-          guest.waitForFunction(() => window.__epheraE2E.passphraseVerified === true, null, { timeout: 20_000 }),
+          host.waitForFunction(() => window.__atonashiE2E.passphraseVerified === true, null, { timeout: 20_000 }),
+          guest.waitForFunction(() => window.__atonashiE2E.passphraseVerified === true, null, { timeout: 20_000 }),
         ]);
         const noticeGone = await guest.evaluate(() => document.getElementById('notice').hidden);
         if (!noticeGone) throw new Error('The failure notice was still showing after a successful connection');
@@ -4128,7 +4133,7 @@ async function run() {
 
     // If the other device drops out before a channel exists, the host keeps
     // its room, so the invite it already shared still works. The device that drops out will
-    // only connect through a relay, and this server runs without Ephera's, so it never can.
+    // only connect through a relay, and this server runs without Atonashi's, so it never can.
     async function runHostKeepsRoomAfterEarlyLeaveScenario() {
       const label = 'host-keeps-room-after-early-leave';
       const roomId = `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}-${label}`;
@@ -4148,12 +4153,12 @@ async function run() {
       try {
         console.log(`--- E2E (${label}): host creates the room ---`);
         await host.goto(`${base}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
-        await host.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created', null, { timeout: 10_000 });
+        await host.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
         const linkBefore = await host.evaluate(() => document.getElementById('join-link').value);
 
         console.log(`--- E2E (${label}): a device joins but can never connect (relay-only, no relay), then leaves ---`);
         await first.goto(`${base}/index.html?e2e=1&role=join&icePolicy=relay&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
-        await first.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.signaling === 'room-joined', null, { timeout: 10_000 });
+        await first.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-joined', null, { timeout: 10_000 });
         // The host has started negotiating with it.
         await host.waitForFunction(() => document.getElementById('product-signal-label').textContent.includes('Connecting'), null, { timeout: 10_000 });
         await firstCtx.close();
@@ -4168,8 +4173,8 @@ async function run() {
           link: document.getElementById('join-link').value,
           signalingChip: document.getElementById('state-signaling').textContent,
           pill: document.getElementById('product-signal-label').textContent,
-          transportOpen: window.__epheraE2E.transportOpen,
-          role: window.__epheraE2E.localRole,
+          transportOpen: window.__atonashiE2E.transportOpen,
+          role: window.__atonashiE2E.localRole,
         }));
         if (!hostState.inviteVisible || hostState.link !== linkBefore || hostState.signalingChip !== 'signaling: connected'
           || hostState.transportOpen !== false || hostState.role !== 'owner' || hostState.pill !== 'Waiting for the other device') {
@@ -4179,16 +4184,16 @@ async function run() {
         console.log(`--- E2E (${label}): a second device uses the same invite and connects ---`);
         await second.goto(`${base}/index.html?e2e=1&role=join&autoReady=1&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
         await Promise.all([
-          host.waitForFunction(() => window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
-          second.waitForFunction(() => window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
+          host.waitForFunction(() => window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
+          second.waitForFunction(() => window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
         ]);
-        await host.waitForFunction(() => window.__epheraE2E.peerReady === true && window.__epheraE2E.passphraseVerified === true, null, { timeout: 20_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.peerReady === true && window.__atonashiE2E.passphraseVerified === true, null, { timeout: 20_000 });
 
         await host.setInputFiles('#file-input', [filePathSingle]);
         await host.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
         await host.evaluate(() => document.getElementById('send-file').click());
-        await second.waitForFunction(() => window.__epheraE2E.recvDone === true, null, { timeout: 30_000 });
-        const got = await second.evaluate(() => window.__epheraE2E.recvTotalBytes);
+        await second.waitForFunction(() => window.__atonashiE2E.recvDone === true, null, { timeout: 30_000 });
+        const got = await second.evaluate(() => window.__atonashiE2E.recvTotalBytes);
         if (got !== fileSize) throw new Error(`Second device received ${got} bytes, expected ${fileSize}`);
       } finally {
         try { await hostCtx.close(); } catch {}
@@ -4217,18 +4222,18 @@ async function run() {
       try {
         console.log(`--- E2E (${label}): connecting ---`);
         await sender.goto(`${appBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
-        await sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created', null, { timeout: 10_000 });
-        // 1 MiB budget so the limit can be exercised cheaply afterwards.
-        await receiver.goto(`${appBaseUrl}/index.html?e2e=1&role=join&downloadLimitMb=1&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
+        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
+        // A budget of little more than the first file, so the limit can be exercised cheaply afterwards.
+        await receiver.goto(`${appBaseUrl}/index.html?e2e=1&role=join&downloadLimitMb=0.55&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E.transportOpen === true && window.__epheraE2E.passphraseVerified === true, null, { timeout: 20_000 }),
-          receiver.waitForFunction(() => window.__epheraE2E.transportOpen === true && window.__epheraE2E.passphraseVerified === true, null, { timeout: 20_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E.transportOpen === true && window.__atonashiE2E.passphraseVerified === true, null, { timeout: 20_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E.transportOpen === true && window.__atonashiE2E.passphraseVerified === true, null, { timeout: 20_000 }),
         ]);
 
         console.log(`--- E2E (${label}): receiver picks download mode ---`);
         await receiver.evaluate(() => document.getElementById('ready-download').click());
-        await receiver.waitForFunction(() => window.__epheraE2E.receiveDestinationMode === 'download', null, { timeout: 5_000 });
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await receiver.waitForFunction(() => window.__atonashiE2E.receiveDestinationMode === 'download', null, { timeout: 5_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): a file inside the limit downloads intact ---`);
         const downloadPromise = receiver.waitForEvent('download', { timeout: 30_000 });
@@ -4244,7 +4249,7 @@ async function run() {
         if (!saved.equals(fileBuf)) {
           throw new Error(`Downloaded bytes differ from the sent file (${saved.length} vs ${fileBuf.length} bytes)`);
         }
-        await sender.waitForFunction(() => window.__epheraE2E.deliveredDownloadCount === 1, null, { timeout: 15_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.deliveredDownloadCount === 1, null, { timeout: 15_000 });
         const senderRow = await sender.evaluate(() => document.getElementById('transfers').textContent);
         if (!senderRow.includes('Delivered') || !senderRow.includes('offered it as a download')) throw new Error(`Sender row did not report a download delivery: ${senderRow}`);
 
@@ -4266,13 +4271,13 @@ async function run() {
           const notice = document.getElementById('notice');
           return !notice.hidden && document.getElementById('notice-title').textContent.includes('too large for download mode');
         }, null, { timeout: 10_000 });
-        // The refusal must actually stop the stream: at most one flow window
-        // (about 3 MiB) of the 12 MiB file may have left the sender.
-        const sentBytesAfterRefusal = await sender.evaluate(() => window.__epheraE2E.sentTotalBytes);
+        // The refusal must actually stop the stream: of the 12 MiB file no more may have been read
+        // than the few megabytes a browser reads ahead.
+        const sentBytesAfterRefusal = await sender.evaluate(() => window.__atonashiE2E.sentTotalBytes);
         if (sentBytesAfterRefusal > fileSize + 6 * 1024 * 1024) {
           throw new Error(`Sender kept streaming a refused file (${sentBytesAfterRefusal - fileSize} of ${tooBigBytes} bytes read)`);
         }
-        const stillOpen = await sender.evaluate(() => window.__epheraE2E.transportOpen);
+        const stillOpen = await sender.evaluate(() => window.__atonashiE2E.transportOpen);
         if (!stillOpen) throw new Error('A refused file tore down the whole session');
 
         console.log(`--- E2E (${label}): a small file over what is left is refused with the reason too ---`);
@@ -4281,7 +4286,7 @@ async function run() {
         await sender.setInputFiles('#file-input', [{
           name: 'small-over-limit.bin',
           mimeType: 'application/octet-stream',
-          buffer: Buffer.alloc(768 * 1024, 0x42),
+          buffer: Buffer.alloc(100 * 1024, 0x42),
         }]);
         await sender.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
         await sender.evaluate(() => document.getElementById('send-file').click());
@@ -4308,7 +4313,7 @@ async function run() {
         const second = await secondDownload;
         const secondSaved = fs.readFileSync(await second.path());
         if (!secondSaved.equals(fileBuf2)) throw new Error('Second download differs from the sent file');
-        await sender.waitForFunction(() => window.__epheraE2E.deliveredDownloadCount === 2, null, { timeout: 15_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.deliveredDownloadCount === 2, null, { timeout: 15_000 });
       } finally {
         try { await senderCtx.close(); } catch {}
         try { await receiverCtx.close(); } catch {}
@@ -4320,6 +4325,63 @@ async function run() {
     // DataChannel frames, underneath the app: drop or rewrite what a page sends (what a
     // man-in-the-middle could do to it), send frames of its own, and answer incoming
     // frames. Nothing in the app knows about it.
+    // A device's network goes away the way a phone's does when it changes to another: the
+    // page's own connections end at once, and nobody tells the server, which goes on
+    // believing in the old one. Without a network, new ones fail until there is one again.
+    const NETWORK_SCRIPT = () => {
+      const Real = window.WebSocket;
+      const open = new Set();
+      let network = true;
+      window.WebSocket = class extends Real {
+        constructor(...args) {
+          if (!network) {
+            const dead = { readyState: 3, send() {}, close() {} };
+            setTimeout(() => dead.onclose && dead.onclose(new CloseEvent('close')));
+            return dead;
+          }
+          super(...args);
+          open.add(this);
+          window.__e2eDialledAt = performance.now();
+        }
+      };
+      window.__e2eChangeNetwork = ({ stayAway = false } = {}) => {
+        network = !stayAway;
+        for (const ws of open) {
+          const { onclose } = ws;
+          ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+          ws.send = ws.close = () => {};
+          if (onclose) onclose.call(ws, new CloseEvent('close'));
+        }
+        open.clear();
+        window.__atonashiE2E.dropLink();
+      };
+      window.__e2eNetworkBack = () => {
+        network = true;
+        window.dispatchEvent(new Event('online'));
+      };
+    };
+
+    // Counts the frames that end a file or an offer, as a page sends them and as they reach it. A
+    // connection keeps its order, so what has ended has arrived whole.
+    const COUNT_ENDS_SCRIPT = () => {
+      const ends = { sent: 0, arrived: 0 };
+      window.__e2eEnds = ends;
+      const isEnd = (data) => (ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset) : new Uint8Array(data))[0] === 0x03;
+      const { send } = RTCDataChannel.prototype;
+      RTCDataChannel.prototype.send = function sendAndCount(data) {
+        if (isEnd(data)) ends.sent += 1;
+        return send.call(this, data);
+      };
+      window.RTCPeerConnection = class extends RTCPeerConnection {
+        constructor(...options) {
+          super(...options);
+          this.addEventListener('datachannel', ({ channel }) => {
+            channel.addEventListener('message', ({ data }) => { if (isEnd(data)) ends.arrived += 1; });
+          });
+        }
+      };
+    };
+
     const CHANNEL_TAP_SCRIPT = () => {
       const channels = [];
       window.__e2eSentFrames = [];
@@ -4351,7 +4413,7 @@ async function run() {
         const copy = frame.slice();
         if (window.__e2eRecord) window.__e2eSentFrames.push(copy.slice());
         // Stage 33: an offer goes ahead of every batch. The tampering is meant for the files.
-        const offerIds = window.__epheraE2E && window.__epheraE2E.offerTransferIds;
+        const offerIds = window.__atonashiE2E && window.__atonashiE2E.offerTransferIds;
         const offerFrame = Array.isArray(offerIds) && copy.length >= 9
           && offerIds.includes(Array.from(copy.subarray(1, 9), (b) => b.toString(16).padStart(2, '0')).join(''));
         if (typeof window.__e2eTamper === 'function' && !offerFrame) {
@@ -4398,11 +4460,11 @@ async function run() {
         try {
           console.log(`--- E2E (${label}): a device without the passphrase echoes the proof back ---`);
           await victim.goto(`${appBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}#roomJoinKey=${encodeURIComponent(roomJoinKey)}&passphrase=${passphrase}`, { waitUntil: 'domcontentloaded' });
-          await victim.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created', null, { timeout: 10_000 });
+          await victim.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
           await attacker.goto(`${appBaseUrl}/index.html?e2e=1&role=join&roomId=${encodeURIComponent(roomId)}#roomJoinKey=${encodeURIComponent(roomJoinKey)}`, { waitUntil: 'domcontentloaded' });
           await Promise.all([
-            victim.waitForFunction(() => window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
-            attacker.waitForFunction(() => window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
+            victim.waitForFunction(() => window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
+            attacker.waitForFunction(() => window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
           ]);
 
           // The victim offers its proof again and again; every one of them comes back.
@@ -4410,7 +4472,7 @@ async function run() {
           // instead of only counting echoes.)
           const echoDeadline = Date.now() + 15_000;
           while (Date.now() < echoDeadline) {
-            if (await victim.evaluate(() => window.__epheraE2E.passphraseVerified === true)) {
+            if (await victim.evaluate(() => window.__atonashiE2E.passphraseVerified === true)) {
               throw new Error('An echoed proof was accepted: the victim shows the passphrase as verified');
             }
             if (await attacker.evaluate(() => window.__e2eEchoed >= 3)) break;
@@ -4419,7 +4481,7 @@ async function run() {
           if (!(await attacker.evaluate(() => window.__e2eEchoed >= 3))) throw new Error('The echoing device never saw a proof to echo');
           await sleep(1500);
           const state = await victim.evaluate(() => ({
-            verified: window.__epheraE2E.passphraseVerified,
+            verified: window.__atonashiE2E.passphraseVerified,
             chip: (document.getElementById('security-chip') || {}).textContent || '',
             sendDisabled: document.getElementById('send-file').disabled,
           }));
@@ -4434,7 +4496,51 @@ async function run() {
         }
       }
 
-      // ---- 2. Two honest devices with somebody on the wire between them ----
+      // ---- 2. A passphrase is taken out again, and nothing asks for the proof that is due then ----
+      {
+        const roomId = `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}-${label}-cleared`;
+        const secretHash = `#roomJoinKey=${encodeURIComponent(generateRoomJoinKey(`${label}-cleared`))}`;
+        const hostCtx = await newContext();
+        const guestCtx = await newContext();
+        await hostCtx.addInitScript(CHANNEL_TAP_SCRIPT);
+        await guestCtx.addInitScript(CHANNEL_TAP_SCRIPT);
+        const host = await hostCtx.newPage();
+        const guest = await guestCtx.newPage();
+        const settles = (page, state, what) => page.waitForFunction((s) => window.__atonashiE2E.securityState === s, state, { timeout: 12_000 })
+          .catch(async () => { throw new Error(`${what}: "${await page.evaluate(() => window.__atonashiE2E.securityState)}"`); });
+
+        try {
+          console.log(`--- E2E (${label}): a proof right behind one that does not open counts, and a device whose passphrase was taken out gives one unasked ---`);
+          await host.goto(`${appBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${secretHash}&passphrase=${passphrase}`, { waitUntil: 'domcontentloaded' });
+          await host.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
+          await guest.goto(`${appBaseUrl}/index.html?e2e=1&role=join&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
+          await settles(guest, 'needed', 'A guest without the passphrase');
+          await guest.evaluate(() => {
+            window.__e2eTamper = (frame) => (frame[0] === 0x05 && (frame[1] & 0x80) && frame[9] === 1 ? null : frame);
+          });
+          // Whatever the guest sent before that has arrived and been looked at.
+          await settles(host, 'peer-missing', 'The host of a guest without the passphrase');
+          await sleep(800);
+          await host.evaluate(() => {
+            window.__e2eTamper = (frame) => {
+              if (frame[0] !== 0x05 || !(frame[1] & 0x80) || frame[9] !== 1) return frame;
+              const spoilt = frame.slice();
+              spoilt[spoilt.length - 1] ^= 1;
+              window.__e2eRawSend(spoilt);
+              return frame;
+            };
+            document.getElementById('clear-passphrase').click();
+          });
+          await settles(guest, 'sealed', 'The guest of a device whose passphrase was taken out');
+          await guest.evaluate(() => { window.__e2eTamper = null; });
+          await settles(host, 'sealed', 'The device whose passphrase was taken out');
+        } finally {
+          try { await hostCtx.close(); } catch {}
+          try { await guestCtx.close(); } catch {}
+        }
+      }
+
+      // ---- 3. Two honest devices with somebody on the wire between them ----
       const roomId = `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}-${label}-wire`;
       const roomJoinKey = generateRoomJoinKey(`${label}-wire`);
       const secretHash = `#roomJoinKey=${encodeURIComponent(roomJoinKey)}&passphrase=${passphrase}`;
@@ -4449,14 +4555,14 @@ async function run() {
 
       try {
         await sender.goto(`${appBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
-        await sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created', null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
         await receiver.goto(`${appBaseUrl}/index.html?e2e=1&role=join&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E.transportOpen === true && window.__epheraE2E.passphraseVerified === true, null, { timeout: 20_000 }),
-          receiver.waitForFunction(() => window.__epheraE2E.transportOpen === true && window.__epheraE2E.passphraseVerified === true, null, { timeout: 20_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E.transportOpen === true && window.__atonashiE2E.passphraseVerified === true, null, { timeout: 20_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E.transportOpen === true && window.__atonashiE2E.passphraseVerified === true, null, { timeout: 20_000 }),
         ]);
         await receiver.evaluate(() => document.getElementById('ready-download').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): a transfer cut short on the wire is not accepted as the file ---`);
         await sender.evaluate(() => {
@@ -4464,21 +4570,22 @@ async function run() {
           window.__e2eTamper = (frame) => {
             if (frame[0] === 0x02) {
               chunks += 1;
-              return chunks <= 2 ? frame : null;
+              return chunks <= 1 ? frame : null;
             }
             if (frame[0] === 0x03) {
-              // END says "2 chunks", matching what was let through.
-              frame[9] = 0; frame[10] = 0; frame[11] = 0; frame[12] = 2;
+              // END says "1 chunk", matching what was let through.
+              frame[9] = 0; frame[10] = 0; frame[11] = 0; frame[12] = 1;
             }
             return frame;
           };
         });
-        await sendOneFile(sender, 'cut-short.bin', crypto.randomBytes(1024 * 1024));
-        await receiver.waitForFunction(() => (window.__epheraE2E.recvAbortCount || 0) >= 1, null, { timeout: 20_000 });
+        // Two chunks: both go out before the first is confirmed.
+        await sendOneFile(sender, 'cut-short.bin', crypto.randomBytes(120 * 1024));
+        await receiver.waitForFunction(() => (window.__atonashiE2E.recvAbortCount || 0) >= 1, null, { timeout: 20_000 });
         await sender.waitForFunction(() => document.getElementById('transfers').textContent.includes('Stopped by the other device'), null, { timeout: 20_000 });
         const afterCut = {
-          receiver: await receiver.evaluate(() => ({ done: window.__epheraE2E.recvDoneCount || 0, rows: document.getElementById('transfers').textContent })),
-          sender: await sender.evaluate(() => ({ delivered: window.__epheraE2E.deliveredCount || 0 })),
+          receiver: await receiver.evaluate(() => ({ done: window.__atonashiE2E.recvDoneCount || 0, rows: document.getElementById('transfers').textContent })),
+          sender: await sender.evaluate(() => ({ delivered: window.__atonashiE2E.deliveredCount || 0 })),
         };
         if (afterCut.receiver.done !== 0 || downloads !== 0) throw new Error(`A truncated file was accepted (done=${afterCut.receiver.done}, downloads=${downloads})`);
         if (afterCut.sender.delivered !== 0) throw new Error('The sender was told a truncated file was delivered');
@@ -4494,8 +4601,12 @@ async function run() {
           };
         });
         const vanishedBytes = 64 * 1024;
+        const sentBefore = await sender.evaluate(() => window.__atonashiE2E.sentDoneCount || 0);
         await sendOneFile(sender, 'vanished.bin', crypto.randomBytes(vanishedBytes));
-        await sender.waitForFunction(() => document.getElementById('transfers').textContent.includes('waiting for the other device to confirm'), null, { timeout: 20_000 });
+        await sender.waitForFunction((n) => (window.__atonashiE2E.sentDoneCount || 0) > n, sentBefore, { timeout: 20_000 });
+        const claims = await sender.evaluate(() => Array.from(document.querySelectorAll('#transfers .transfer-out'))
+          .find((row) => row.textContent.includes('vanished.bin')).querySelector('.transfer-status').textContent);
+        if (claims !== 'Sending') throw new Error(`Nothing of a file has arrived, and its row says "${claims}"`);
         const droppedId = await sender.evaluate(() => window.__e2eDroppedId);
         if (!Array.isArray(droppedId) || droppedId.length !== 8) throw new Error('Could not capture the transfer id');
         await receiver.evaluate(({ id, bytes }) => {
@@ -4511,7 +4622,7 @@ async function run() {
         }, { id: droppedId, bytes: vanishedBytes });
         await sleep(1200);
         const afterForgery = await sender.evaluate(() => ({
-          delivered: window.__epheraE2E.deliveredCount || 0,
+          delivered: window.__atonashiE2E.deliveredCount || 0,
           rows: document.getElementById('transfers').textContent,
         }));
         if (afterForgery.delivered !== 0 || afterForgery.rows.includes('Delivered')) {
@@ -4529,10 +4640,10 @@ async function run() {
         await sendOneFile(sender, 'played-back.bin', replayBuf);
         const delivered = await firstDownload;
         if (!fs.readFileSync(await delivered.path()).equals(replayBuf)) throw new Error('The honest transfer did not arrive intact');
-        await sender.waitForFunction(() => window.__epheraE2E.deliveredDownloadCount === 1, null, { timeout: 15_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.deliveredDownloadCount === 1, null, { timeout: 15_000 });
         const beforeReplay = await receiver.evaluate(() => ({
-          done: window.__epheraE2E.recvDoneCount || 0,
-          refused: window.__epheraE2E.refusedInboundCount || 0,
+          done: window.__atonashiE2E.recvDoneCount || 0,
+          refused: window.__atonashiE2E.refusedInboundCount || 0,
         }));
         const downloadsBeforeReplay = downloads;
         await sender.evaluate(() => {
@@ -4542,13 +4653,13 @@ async function run() {
             if (isTransferFrame) window.__e2eRawSend(frame);
           }
         });
-        await receiver.waitForFunction((n) => (window.__epheraE2E.refusedInboundCount || 0) > n, beforeReplay.refused, { timeout: 10_000 });
+        await receiver.waitForFunction((n) => (window.__atonashiE2E.refusedInboundCount || 0) > n, beforeReplay.refused, { timeout: 10_000 });
         await sleep(800);
-        const afterReplay = await receiver.evaluate(() => window.__epheraE2E.recvDoneCount || 0);
+        const afterReplay = await receiver.evaluate(() => window.__atonashiE2E.recvDoneCount || 0);
         if (afterReplay !== beforeReplay.done || downloads !== downloadsBeforeReplay) {
           throw new Error(`A replayed transfer was accepted (done ${beforeReplay.done} -> ${afterReplay}, downloads ${downloadsBeforeReplay} -> ${downloads})`);
         }
-        if (!(await receiver.evaluate(() => window.__epheraE2E.transportOpen))) throw new Error('The replay tore the connection down');
+        if (!(await receiver.evaluate(() => window.__atonashiE2E.transportOpen))) throw new Error('The replay tore the connection down');
 
         console.log(`--- E2E (${label}): a text message is ignored ---`);
         // Frames are binary. A text message used to be read as a length, so this one
@@ -4556,8 +4667,8 @@ async function run() {
         await sender.evaluate(() => window.__e2eRawSendText('1000000000'));
         await sleep(600);
         const afterText = await receiver.evaluate(() => ({
-          open: window.__epheraE2E.transportOpen,
-          protocolErrors: window.__epheraE2E.protocolErrorCount || 0,
+          open: window.__atonashiE2E.transportOpen,
+          protocolErrors: window.__atonashiE2E.protocolErrorCount || 0,
         }));
         if (!afterText.open || afterText.protocolErrors !== 0) {
           throw new Error(`A text message disturbed the connection: ${JSON.stringify(afterText)}`);
@@ -4567,16 +4678,16 @@ async function run() {
         await sender.evaluate(() => window.__e2eRawSend(new Uint8Array([0x7f, 1, 2, 3, 4, 5, 6, 7, 8])));
         await receiver.waitForFunction(() => {
           const notice = document.getElementById('notice');
-          return window.__epheraE2E.protocolErrorCount === 1
+          return window.__atonashiE2E.protocolErrorCount === 1
             && !notice.hidden
             && document.getElementById('notice-title').textContent.includes('connection was closed');
         }, null, { timeout: 10_000 });
-        await sender.waitForFunction(() => window.__epheraE2E.transportOpen === false, null, { timeout: 15_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.transportOpen === false, null, { timeout: 15_000 });
       } finally {
         try { await senderCtx.close(); } catch {}
         try { await receiverCtx.close(); } catch {}
       }
-      console.log(`--- E2E (${label}) PASS: echo, truncation, forged receipt, replay, text and garbage were all refused ---`);
+      console.log(`--- E2E (${label}) PASS: echo, truncation, forged receipt, replay, text and garbage were all refused, and a cleared passphrase was noticed ---`);
     }
 
     async function runPlainDownloadKeepsNameScenario() {
@@ -4592,18 +4703,18 @@ async function run() {
       try {
         console.log(`--- E2E (${label}): connecting without a passphrase ---`);
         await sender.goto(`${appBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
-        await sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created', null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
         await sender.evaluate(() => document.getElementById('clear-passphrase').click());
         await receiver.goto(`${appBaseUrl}/index.html?e2e=1&role=join&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
-          receiver.waitForFunction(() => window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
         ]);
         await receiver.evaluate(() => document.getElementById('ready-download').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         // Without a passphrase nothing delays the receiver, so it used to pick the file
-        // name before the sender's metadata had arrived and saved "ephera-<id>.bin".
+        // name before the sender's metadata had arrived and saved "atonashi-<id>.bin".
         console.log(`--- E2E (${label}): the file keeps its name, and an empty file arrives too ---`);
         const body = crypto.randomBytes(300 * 1024);
         const first = receiver.waitForEvent('download', { timeout: 30_000 });
@@ -4613,14 +4724,14 @@ async function run() {
           throw new Error(`Without a passphrase the file was saved as ${JSON.stringify(download.suggestedFilename())}`);
         }
         if (!fs.readFileSync(await download.path()).equals(body)) throw new Error('Plain-mode download differs from the sent file');
-        await sender.waitForFunction(() => window.__epheraE2E.deliveredDownloadCount === 1, null, { timeout: 15_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.deliveredDownloadCount === 1, null, { timeout: 15_000 });
 
         const second = receiver.waitForEvent('download', { timeout: 30_000 });
         await sendOneFile(sender, 'empty.txt', Buffer.alloc(0));
         const empty = await second;
         if (empty.suggestedFilename() !== 'empty.txt') throw new Error(`Empty file was saved as ${JSON.stringify(empty.suggestedFilename())}`);
         if (fs.readFileSync(await empty.path()).length !== 0) throw new Error('Empty file arrived with content');
-        await sender.waitForFunction(() => window.__epheraE2E.deliveredDownloadCount === 2, null, { timeout: 15_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.deliveredDownloadCount === 2, null, { timeout: 15_000 });
       } finally {
         try { await senderCtx.close(); } catch {}
         try { await receiverCtx.close(); } catch {}
@@ -4641,29 +4752,29 @@ async function run() {
       try {
         console.log(`--- E2E (${label}): pressing Join twice still makes one connection ---`);
         await host.goto(`${appBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
-        await host.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created', null, { timeout: 10_000 });
+        await host.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
 
         // No role parameter: the page waits for a press. A second press used to open a
         // second signaling socket that took the seat this device needed.
         await joiner.goto(`${appBaseUrl}/index.html?e2e=1&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
-        await joiner.waitForFunction(() => window.__epheraE2E && document.getElementById('room-id').value.length > 0, null, { timeout: 10_000 });
+        await joiner.waitForFunction(() => window.__atonashiE2E && document.getElementById('room-id').value.length > 0, null, { timeout: 10_000 });
         await joiner.evaluate(() => {
           const button = document.getElementById('join-room');
           button.click();
           button.click();
         });
         await Promise.all([
-          host.waitForFunction(() => window.__epheraE2E.transportOpen === true && window.__epheraE2E.passphraseVerified === true, null, { timeout: 20_000 }),
-          joiner.waitForFunction(() => window.__epheraE2E.transportOpen === true && window.__epheraE2E.passphraseVerified === true, null, { timeout: 20_000 }),
+          host.waitForFunction(() => window.__atonashiE2E.transportOpen === true && window.__atonashiE2E.passphraseVerified === true, null, { timeout: 20_000 }),
+          joiner.waitForFunction(() => window.__atonashiE2E.transportOpen === true && window.__atonashiE2E.passphraseVerified === true, null, { timeout: 20_000 }),
         ]);
-        const joinerError = await joiner.evaluate(() => window.__epheraE2E.error || '');
+        const joinerError = await joiner.evaluate(() => window.__atonashiE2E.error || '');
         if (joinerError) throw new Error(`The second press produced an error: ${joinerError}`);
 
         console.log(`--- E2E (${label}): files chosen for this session are gone when it ends ---`);
         await host.setInputFiles('#file-input', [{ name: 'staged.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(1024, 7) }]);
         await host.waitForFunction(() => !document.getElementById('send-selection-summary').textContent.includes('No files chosen'), null, { timeout: 5_000 });
-        await host.evaluate(() => window.__epheraE2E.disconnect());
-        await host.waitForFunction(() => window.__epheraE2E.transportOpen === false, null, { timeout: 10_000 });
+        await host.evaluate(() => window.__atonashiE2E.disconnect());
+        await host.waitForFunction(() => window.__atonashiE2E.transportOpen === false, null, { timeout: 10_000 });
         const summaryAfter = await host.evaluate(() => document.getElementById('send-selection-summary').textContent);
         if (!summaryAfter.includes('No files chosen')) {
           throw new Error(`A file chosen for the ended session is still staged: ${JSON.stringify(summaryAfter)}`);
@@ -4691,24 +4802,24 @@ async function run() {
         for (const byte of buffer) sum = (sum + byte) >>> 0;
         return sum;
       };
-      const savedFiles = () => receiver.evaluate(() => window.__epheraFakeFs.list().map((name) => {
-        const d = window.__epheraFakeFs.digest(name);
+      const savedFiles = () => receiver.evaluate(() => window.__atonashiFakeFs.list().map((name) => {
+        const d = window.__atonashiFakeFs.digest(name);
         return { name, size: d ? d.size : null, sum: d ? d.sum : null };
       }));
-      const waitDelivered = (count) => sender.waitForFunction((n) => (window.__epheraE2E.deliveredSavedCount || 0) >= n, count, { timeout: 20_000 });
+      const waitDelivered = (count) => sender.waitForFunction((n) => (window.__atonashiE2E.deliveredSavedCount || 0) >= n, count, { timeout: 20_000 });
 
       try {
         console.log(`--- E2E (${label}): connecting and choosing a receive folder ---`);
         await sender.goto(`${appBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
-        await sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created', null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
         await receiver.goto(`${appBaseUrl}/index.html?e2e=1&role=join&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E.transportOpen === true && window.__epheraE2E.passphraseVerified === true, null, { timeout: 20_000 }),
-          receiver.waitForFunction(() => window.__epheraE2E.transportOpen === true && window.__epheraE2E.passphraseVerified === true, null, { timeout: 20_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E.transportOpen === true && window.__atonashiE2E.passphraseVerified === true, null, { timeout: 20_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E.transportOpen === true && window.__atonashiE2E.passphraseVerified === true, null, { timeout: 20_000 }),
         ]);
         await installFakeFolderPicker(receiver);
         await receiver.evaluate(() => document.getElementById('pick-receive-folder').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): a name at the length limit never overwrites the file already there ---`);
         const longName = `${'x'.repeat(116)}.txt`;
@@ -4767,11 +4878,11 @@ async function run() {
             return chunks < 3 ? frame : null;
           };
         });
-        const abortsBefore = await receiver.evaluate(() => window.__epheraE2E.recvAbortCount || 0);
+        const abortsBefore = await receiver.evaluate(() => window.__atonashiE2E.recvAbortCount || 0);
         await sendOneFile(sender, 'never-finished.bin', crypto.randomBytes(1024 * 1024));
-        await receiver.waitForFunction((n) => (window.__epheraE2E.recvAbortCount || 0) > n, abortsBefore, { timeout: 20_000 });
+        await receiver.waitForFunction((n) => (window.__atonashiE2E.recvAbortCount || 0) > n, abortsBefore, { timeout: 20_000 });
         await sleep(300);
-        const leftovers = await receiver.evaluate(() => window.__epheraFakeFs.list().filter((name) => name.startsWith('never-finished')));
+        const leftovers = await receiver.evaluate(() => window.__atonashiFakeFs.list().filter((name) => name.startsWith('never-finished')));
         if (leftovers.length !== 0) throw new Error(`A failed transfer left a file behind: ${leftovers.join(', ')}`);
       } finally {
         try { await senderCtx.close(); } catch {}
@@ -4787,7 +4898,7 @@ async function run() {
 
     function waitLinkVerified(...pages) {
       return Promise.all(pages.map((page) => page.waitForFunction(
-        () => window.__epheraE2E.transportOpen === true && window.__epheraE2E.passphraseVerified === true,
+        () => window.__atonashiE2E.transportOpen === true && window.__atonashiE2E.passphraseVerified === true,
         null,
         { timeout: 25_000 }
       )));
@@ -4810,7 +4921,7 @@ async function run() {
       const host = await hostCtx.newPage();
       const guest = await guestCtx.newPage();
       await host.goto(`${base}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${hostExtra}${secretHash}${hostHash}`, { waitUntil: 'domcontentloaded' });
-      await host.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created', null, { timeout: 10_000 });
+      await host.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
       await guest.goto(`${base}/index.html?e2e=1&role=join&roomId=${encodeURIComponent(roomId)}${guestExtra}${secretHash}${guestHash}`, { waitUntil: 'domcontentloaded' });
       if (verify) await waitLinkVerified(host, guest);
       return { host, guest, hostCtx, guestCtx, roomId, roomJoinKey };
@@ -4826,7 +4937,7 @@ async function run() {
 
     function resumeState(page) {
       return page.evaluate(() => {
-        const s = window.__epheraE2E;
+        const s = window.__atonashiE2E;
         return {
           error: s.error || '',
           linkRecoveries: s.linkRecoveries || 0,
@@ -4854,7 +4965,7 @@ async function run() {
 
       // Stored so far of the file being received, across resumes.
       const waitStored = (target) => receiver.waitForFunction((t) => {
-        const s = window.__epheraE2E;
+        const s = window.__atonashiE2E;
         const base = s.resumedInboundCount ? (s.lastResumeOffset || 0) : 0;
         return base + (s.recvBytes || 0) >= t;
       }, target, { timeout: 40_000 });
@@ -4862,7 +4973,7 @@ async function run() {
       try {
         await installFakeFolderPicker(receiver);
         await receiver.evaluate(() => document.getElementById('pick-receive-folder').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         const idle = [await resumeState(sender), await resumeState(receiver)];
         if (idle.some((s) => s.wakeLockWanted)) throw new Error('The screen lock was wanted before any transfer');
@@ -4870,7 +4981,7 @@ async function run() {
         console.log(`--- E2E (${label}): the link drops a third of the way in ---`);
         await sendOneFile(sender, name, body);
         await waitStored(5 * MIB);
-        await sender.evaluate(() => window.__epheraE2E.dropLink());
+        await sender.evaluate(() => window.__atonashiE2E.dropLink());
         await Promise.all([waitRowText(sender, 'out', 'Paused at'), waitRowText(receiver, 'in', 'Paused at')]);
 
         const pausedSender = await resumeState(sender);
@@ -4889,13 +5000,13 @@ async function run() {
           throw new Error(`Expected one row per device while paused, got ${pausedSender.outRows.length}/${pausedReceiver.inRows.length}`);
         }
         const storedAtFirstDrop = pausedReceiver.recvBytes;
-        const unfinished = await receiver.evaluate((n) => ({ list: window.__epheraFakeFs.list(), done: !!window.__epheraFakeFs.digest(n) }), name);
+        const unfinished = await receiver.evaluate((n) => ({ list: window.__atonashiFakeFs.list(), done: !!window.__atonashiFakeFs.digest(n) }), name);
         if (unfinished.list.join('|') !== name || unfinished.done) throw new Error(`Unexpected folder state while paused: ${JSON.stringify(unfinished)}`);
 
         console.log(`--- E2E (${label}): it continues on a new connection, from what the receiver confirmed ---`);
         await waitLinkVerified(sender, receiver);
-        await sender.waitForFunction(() => (window.__epheraE2E.resumedOutboundCount || 0) === 1, null, { timeout: 20_000 });
-        await receiver.waitForFunction(() => (window.__epheraE2E.resumedInboundCount || 0) === 1, null, { timeout: 20_000 });
+        await sender.waitForFunction(() => (window.__atonashiE2E.resumedOutboundCount || 0) === 1, null, { timeout: 20_000 });
+        await receiver.waitForFunction(() => (window.__atonashiE2E.resumedInboundCount || 0) === 1, null, { timeout: 20_000 });
         const first = { sender: await resumeState(sender), receiver: await resumeState(receiver) };
         if (first.sender.outOffset !== first.receiver.inOffset) {
           throw new Error(`Devices disagree on the resume point: ${first.sender.outOffset} vs ${first.receiver.inOffset}`);
@@ -4906,11 +5017,11 @@ async function run() {
 
         console.log(`--- E2E (${label}): it drops again, this time from the other device ---`);
         await waitStored(11 * MIB);
-        await receiver.evaluate(() => window.__epheraE2E.dropLink());
+        await receiver.evaluate(() => window.__atonashiE2E.dropLink());
         await Promise.all([waitRowText(sender, 'out', 'Paused at'), waitRowText(receiver, 'in', 'Paused at')]);
         await waitLinkVerified(sender, receiver);
-        await sender.waitForFunction(() => (window.__epheraE2E.resumedOutboundCount || 0) === 2, null, { timeout: 20_000 });
-        await receiver.waitForFunction(() => (window.__epheraE2E.resumedInboundCount || 0) === 2, null, { timeout: 20_000 });
+        await sender.waitForFunction(() => (window.__atonashiE2E.resumedOutboundCount || 0) === 2, null, { timeout: 20_000 });
+        await receiver.waitForFunction(() => (window.__atonashiE2E.resumedInboundCount || 0) === 2, null, { timeout: 20_000 });
         const second = { sender: await resumeState(sender), receiver: await resumeState(receiver) };
         if (second.sender.outOffset !== second.receiver.inOffset) {
           throw new Error(`Devices disagree on the second resume point: ${second.sender.outOffset} vs ${second.receiver.inOffset}`);
@@ -4920,12 +5031,12 @@ async function run() {
         }
 
         console.log(`--- E2E (${label}): the saved file is byte-identical ---`);
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredSavedCount || 0) === 1, null, { timeout: 60_000 });
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredSavedCount || 0) === 1, null, { timeout: 60_000 });
         const saved = await receiver.evaluate(async (n) => ({
-          list: window.__epheraFakeFs.list(),
-          digest: window.__epheraFakeFs.digest(n),
-          sha256: await window.__epheraFakeFs.sha256(n),
-          seeks: window.__epheraFakeFs.seeks(n),
+          list: window.__atonashiFakeFs.list(),
+          digest: window.__atonashiFakeFs.digest(n),
+          sha256: await window.__atonashiFakeFs.sha256(n),
+          seeks: window.__atonashiFakeFs.seeks(n),
         }), name);
         if (saved.list.join('|') !== name) throw new Error(`Expected exactly one saved file, got ${saved.list.join(', ')}`);
         if (!saved.digest || saved.digest.size !== body.length) throw new Error(`Saved size ${saved.digest && saved.digest.size} differs from ${body.length}`);
@@ -4941,13 +5052,13 @@ async function run() {
         }
         if (done.sender.error || done.receiver.error) throw new Error(`Unexpected error state: ${done.sender.error || done.receiver.error}`);
         if (done.sender.noticeVisible || done.receiver.noticeVisible) throw new Error('The "connection lost" notice was still showing after the reconnect');
-        await Promise.all([sender, receiver].map((page) => page.waitForFunction(() => window.__epheraE2E.wakeLockWanted === false, null, { timeout: 5_000 })));
+        await Promise.all([sender, receiver].map((page) => page.waitForFunction(() => window.__atonashiE2E.wakeLockWanted === false, null, { timeout: 5_000 })));
 
         console.log(`--- E2E (${label}): the restored connection takes a new file ---`);
         const after = crypto.randomBytes(300 * 1024);
         await sendOneFile(sender, 'after-resume.bin', after);
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredSavedCount || 0) === 2, null, { timeout: 20_000 });
-        const afterSha = await receiver.evaluate(() => window.__epheraFakeFs.sha256('after-resume.bin'));
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredSavedCount || 0) === 2, null, { timeout: 20_000 });
+        const afterSha = await receiver.evaluate(() => window.__atonashiFakeFs.sha256('after-resume.bin'));
         if (afterSha !== sha256Hex(after)) throw new Error('A file sent after the resume arrived damaged');
       } finally {
         try { await hostCtx.close(); } catch {}
@@ -4965,19 +5076,19 @@ async function run() {
       const body = crypto.randomBytes(14 * MIB);
 
       const waitStored = (target) => receiver.waitForFunction((t) => {
-        const s = window.__epheraE2E;
+        const s = window.__atonashiE2E;
         const base = s.resumedInboundCount ? (s.lastResumeOffset || 0) : 0;
         return base + (s.recvBytes || 0) >= t;
       }, target, { timeout: 40_000 });
       const loseNetwork = (page) => page.evaluate(() => {
-        window.__epheraE2E.closeSignaling();
-        window.__epheraE2E.dropLink();
+        window.__atonashiE2E.closeSignaling();
+        window.__atonashiE2E.dropLink();
       });
 
       try {
         await installFakeFolderPicker(receiver);
         await receiver.evaluate(() => document.getElementById('pick-receive-folder').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): the device that made the room loses its network ---`);
         await sendOneFile(sender, name, body);
@@ -4985,20 +5096,20 @@ async function run() {
         await loseNetwork(sender);
         await Promise.all([waitRowText(sender, 'out', 'Paused at'), waitRowText(receiver, 'in', 'Paused at')]);
         await waitLinkVerified(sender, receiver);
-        await receiver.waitForFunction(() => (window.__epheraE2E.resumedInboundCount || 0) === 1, null, { timeout: 30_000 });
+        await receiver.waitForFunction(() => (window.__atonashiE2E.resumedInboundCount || 0) === 1, null, { timeout: 30_000 });
 
         console.log(`--- E2E (${label}): then the device that joined loses its network ---`);
         await waitStored(9 * MIB);
         await loseNetwork(receiver);
         await Promise.all([waitRowText(sender, 'out', 'Paused at'), waitRowText(receiver, 'in', 'Paused at')]);
         await waitLinkVerified(sender, receiver);
-        await receiver.waitForFunction(() => (window.__epheraE2E.resumedInboundCount || 0) === 2, null, { timeout: 30_000 });
+        await receiver.waitForFunction(() => (window.__atonashiE2E.resumedInboundCount || 0) === 2, null, { timeout: 30_000 });
 
         console.log(`--- E2E (${label}): the saved file is byte-identical ---`);
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredSavedCount || 0) === 1, null, { timeout: 60_000 });
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredSavedCount || 0) === 1, null, { timeout: 60_000 });
         const saved = await receiver.evaluate(async (n) => ({
-          list: window.__epheraFakeFs.list(),
-          sha256: await window.__epheraFakeFs.sha256(n),
+          list: window.__atonashiFakeFs.list(),
+          sha256: await window.__atonashiFakeFs.sha256(n),
         }), name);
         if (saved.list.join('|') !== name) throw new Error(`Expected exactly one saved file, got ${saved.list.join(', ')}`);
         if (saved.sha256 !== sha256Hex(body)) throw new Error('The file differs from the file that was sent');
@@ -5006,7 +5117,7 @@ async function run() {
         const r = await resumeState(receiver);
         if (s.error || r.error) throw new Error(`Unexpected error state: ${s.error || r.error}`);
         if (s.outRows.length !== 1 || r.inRows.length !== 1) throw new Error(`Expected one row per device, got ${s.outRows.length}/${r.inRows.length}`);
-        const signaling = await Promise.all([sender, receiver].map((page) => page.evaluate(() => window.__epheraE2E.signalingConnected === true)));
+        const signaling = await Promise.all([sender, receiver].map((page) => page.evaluate(() => window.__atonashiE2E.signalingConnected === true)));
         if (signaling.some((ok) => !ok)) throw new Error('A device did not get its signaling connection back');
       } finally {
         try { await hostCtx.close(); } catch {}
@@ -5033,24 +5144,24 @@ async function run() {
       try {
         await installFakeFolderPicker(receiver);
         await receiver.evaluate(() => document.getElementById('pick-receive-folder').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): the link drops with files done, in flight, and still queued ---`);
         await sender.setInputFiles('#file-input', files);
         await sender.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
         await sender.evaluate(() => document.getElementById('send-file').click());
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredSavedCount || 0) >= 2, null, { timeout: 40_000 });
-        await receiver.evaluate(() => window.__epheraE2E.dropLink());
-        await Promise.all([sender, receiver].map((page) => page.waitForFunction(() => (window.__epheraE2E.linkRecoveries || 0) >= 1, null, { timeout: 8_000 })));
-        const deliveredAtDrop = await sender.evaluate(() => window.__epheraE2E.deliveredSavedCount || 0);
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredSavedCount || 0) >= 2, null, { timeout: 40_000 });
+        await receiver.evaluate(() => window.__atonashiE2E.dropLink());
+        await Promise.all([sender, receiver].map((page) => page.waitForFunction(() => (window.__atonashiE2E.linkRecoveries || 0) >= 1, null, { timeout: 8_000 })));
+        const deliveredAtDrop = await sender.evaluate(() => window.__atonashiE2E.deliveredSavedCount || 0);
         if (deliveredAtDrop >= files.length) throw new Error('The link dropped too late to interrupt anything');
 
         console.log(`--- E2E (${label}): every file arrives exactly once (${deliveredAtDrop} were done before the drop) ---`);
         await waitLinkVerified(sender, receiver);
-        await sender.waitForFunction((n) => (window.__epheraE2E.deliveredSavedCount || 0) === n, files.length, { timeout: 120_000 });
+        await sender.waitForFunction((n) => (window.__atonashiE2E.deliveredSavedCount || 0) === n, files.length, { timeout: 120_000 });
         const saved = await receiver.evaluate(async () => {
           const out = {};
-          for (const name of window.__epheraFakeFs.list()) out[name] = await window.__epheraFakeFs.sha256(name);
+          for (const name of window.__atonashiFakeFs.list()) out[name] = await window.__atonashiFakeFs.sha256(name);
           return out;
         });
         if (Object.keys(saved).sort().join('|') !== names.join('|')) {
@@ -5069,7 +5180,7 @@ async function run() {
         if (r.inRows.length !== files.length || !r.inRows.every((t) => t.includes('Saved to'))) {
           throw new Error(`Receiver rows: ${JSON.stringify(r.inRows.map((t) => t.slice(0, 60)))}`);
         }
-        const delivered = await sender.evaluate(() => window.__epheraE2E.deliveredCount || 0);
+        const delivered = await sender.evaluate(() => window.__atonashiE2E.deliveredCount || 0);
         if (delivered !== files.length) throw new Error(`Sender counted ${delivered} deliveries for ${files.length} files`);
         if (s.resumedOut < 1) throw new Error('Nothing was continued');
       } finally {
@@ -5086,60 +5197,66 @@ async function run() {
       // tests an ordinary resume instead: the receiver continues each file from what it has.
       // Every check below still applies to such a run; it is then run again, up to three
       // times, until one has tested the wait.
-      for (let attempt = 1; attempt <= 3; attempt += 1) {
-        // eslint-disable-next-line no-await-in-loop
-        const waited = await runResumeSlowReceiverAttempt(label);
-        if (waited) {
-          console.log(`--- E2E (${label}) PASS: files the receiver was still writing were confirmed once, not refused and not saved twice ---`);
-          return;
+      const cases = [
+        // A device from before Stage 51 is handed a file this small at once, so nothing of it is
+        // confirmed when the link drops. (Megabytes at once make Chrome lose packets by the hundred,
+        // and a busy computer may then wait for them for a minute.)
+        { name: 'nothing confirmed', guestExtra: `&recvDelayMs=1000&protoFeatures=${BEFORE_STAGE_51}`, chunks: [4, 5] },
+        // A current one confirms chunk by chunk, and two of them go out before the first is confirmed.
+        { name: 'half of one confirmed', guestExtra: '&recvDelayMs=3000', chunks: [2, 1] },
+      ];
+      for (const one of cases) {
+        let waited = false;
+        for (let attempt = 1; attempt <= 3 && !waited; attempt += 1) {
+          // eslint-disable-next-line no-await-in-loop
+          waited = await runResumeSlowReceiverAttempt(label, one);
+          if (!waited) console.log(`--- E2E (${label}): attempt ${attempt} did not test the wait (the drop came too late); running it again ---`);
         }
-        console.log(`--- E2E (${label}): attempt ${attempt} did not test the wait (the drop landed late); running it again ---`);
+        if (!waited) throw new Error(`No continuation had to wait for a first attempt in three runs (${one.name})`);
       }
-      throw new Error('No continuation had to wait for a first attempt in three runs');
+      console.log(`--- E2E (${label}) PASS: files the receiver was still writing were confirmed once, not refused and not saved twice ---`);
     }
 
     // One run. True when a continuation had to wait for the first attempt.
-    async function runResumeSlowReceiverAttempt(label) {
+    async function runResumeSlowReceiverAttempt(label, { name, guestExtra, chunks }) {
       // A slow receiver is still writing a file after the sender has handed all of it over.
       // The link drops then and is back before the receiver has finished. The first attempt
       // completes the file by itself, so its continuation must neither be refused nor be
       // saved as a second copy: it waits for the first attempt and is confirmed.
-      const { host: sender, guest: receiver, hostCtx, guestCtx } = await connectPair({ label, guestExtra: '&recvDelayMs=250' });
-      const files = [
-        // Fits in one flow window: sent in one go, with nothing confirmed when the link drops.
-        { name: 'slow-a.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(44 * 64 * 1024) },
-        // Larger than the window: part of it is confirmed by the time all of it has been sent.
-        { name: 'slow-b.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(50 * 64 * 1024) },
-      ];
+      const { host: sender, guest: receiver, hostCtx, guestCtx } = await connectPair({ label, guestExtra, initScript: COUNT_ENDS_SCRIPT });
+      const files = chunks.map((n, i) => ({
+        name: `slow-${'ab'[i]}.bin`,
+        mimeType: 'application/octet-stream',
+        buffer: crypto.randomBytes(n * 63 * 1024),
+      }));
       const names = files.map((f) => f.name);
 
       try {
         await installFakeFolderPicker(receiver);
         await receiver.evaluate(() => document.getElementById('pick-receive-folder').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
-        console.log(`--- E2E (${label}): everything is sent, the receiver is still writing, and the link drops ---`);
+        console.log(`--- E2E (${label}): everything is sent, the receiver is still writing, and the link drops (${name}) ---`);
         await sender.setInputFiles('#file-input', files);
         await sender.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
         await sender.evaluate(() => document.getElementById('send-file').click());
-        await sender.waitForFunction(() => {
-          const rows = Array.from(document.querySelectorAll('#transfers .transfer-out'));
-          return rows.length === 2 && rows.every((r) => r.textContent.includes('waiting for the other device to confirm'));
-        }, null, { timeout: 40_000 });
-        const before = await receiver.evaluate(() => ({
-          done: window.__epheraE2E.recvDoneCount || 0,
-          saved: window.__epheraFakeFs.list().length,
-        }));
-        if (before.done !== 0) throw new Error('The receiver finished a file before the link dropped; the scenario tested nothing');
-        await receiver.evaluate(() => window.__epheraE2E.dropLink());
-        await Promise.all([sender, receiver].map((page) => page.waitForFunction(() => (window.__epheraE2E.linkRecoveries || 0) >= 1, null, { timeout: 8_000 })));
+        await sender.waitForFunction(() => window.__atonashiE2E.sentDoneCount === 2, null, { timeout: 40_000 });
+        // What the browser has taken is still on its way. Cut off then, the receiver would continue
+        // from what it has.
+        const ends = await sender.evaluate(() => window.__e2eEnds.sent);
+        await receiver.waitForFunction((n) => window.__e2eEnds.arrived === n, ends, { timeout: 20_000 });
+        // Both files leave side by side. When the first chunk of the second gets ahead of the
+        // second of the first, the receiver has finished one before the last chunk has gone.
+        if (await receiver.evaluate(() => (window.__atonashiE2E.recvDoneCount || 0) > 0)) return false;
+        await receiver.evaluate(() => window.__atonashiE2E.dropLink());
+        await Promise.all([sender, receiver].map((page) => page.waitForFunction(() => (window.__atonashiE2E.linkRecoveries || 0) >= 1, null, { timeout: 8_000 })));
 
         console.log(`--- E2E (${label}): each file is confirmed once and saved once ---`);
         await waitLinkVerified(sender, receiver);
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredSavedCount || 0) === 2, null, { timeout: 60_000 });
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredSavedCount || 0) === 2, null, { timeout: 60_000 });
         const saved = await receiver.evaluate(async () => {
           const out = {};
-          for (const name of window.__epheraFakeFs.list()) out[name] = await window.__epheraFakeFs.sha256(name);
+          for (const name of window.__atonashiFakeFs.list()) out[name] = await window.__atonashiFakeFs.sha256(name);
           return out;
         });
         if (Object.keys(saved).sort().join('|') !== names.join('|')) {
@@ -5161,8 +5278,8 @@ async function run() {
           throw new Error(`Receiver rows: ${JSON.stringify(r.inRows.map((t) => t.slice(0, 70)))}`);
         }
         const counts = await Promise.all([
-          sender.evaluate(() => window.__epheraE2E.deliveredCount || 0),
-          receiver.evaluate(() => window.__epheraE2E.inboundAttemptWaits || 0),
+          sender.evaluate(() => window.__atonashiE2E.deliveredCount || 0),
+          receiver.evaluate(() => window.__atonashiE2E.inboundAttemptWaits || 0),
         ]);
         if (counts[0] !== 2) throw new Error(`Sender counted ${counts[0]} deliveries for 2 files`);
         // The link has to have come back while the first attempt was still writing, or
@@ -5177,7 +5294,7 @@ async function run() {
     // The line above the transfer rows that speaks for the whole batch, as a person reads it.
     function overallState(page) {
       return page.evaluate(() => {
-        const s = window.__epheraE2E || {};
+        const s = window.__atonashiE2E || {};
         const box = document.getElementById('transfers-overall');
         const read = (side) => {
           const row = document.getElementById(`overall-${side}`);
@@ -5223,18 +5340,19 @@ async function run() {
       // A batch is offered first; this receiver takes it at once, so its line follows one
       // round trip after Send.
       const sendingLine = () => sender.waitForFunction(() => {
-        const o = window.__epheraE2E.overallOut;
+        const o = window.__atonashiE2E.overallOut;
         return !!o && o.label === 'Sending';
       }, null, { timeout: 5_000 });
 
       try {
         await installFakeFolderPicker(receiver);
         await receiver.evaluate(() => document.getElementById('pick-receive-folder').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): one file has the line too, on the first screen ---`);
-        // Two flow windows, to a receiver this slow: for some seconds it is still being
-        // handed over, then for some more it has all gone out and is not confirmed yet.
+        // For some seconds a receiver this slow takes it in, and then its disk takes its time to
+        // finish the file: all of it has arrived, and nothing is confirmed as saved yet.
+        await receiver.evaluate(() => { window.__atonashiFakeFs.closeDelayMs = 1500; });
         const ALONE = /^1 file · (\d+)% · (.+) of (.+)$/;
         await sender.setInputFiles('#file-input', [
           { name: 'alone.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(6 * MIB) },
@@ -5243,9 +5361,9 @@ async function run() {
         await sender.evaluate(() => document.getElementById('send-file').click());
         await waitRowText(sender, 'out', 'alone.bin');
         const flying = await sender.evaluate(() => ({
-          title: window.__epheraE2E.guideTitle,
-          handedOver: window.__epheraE2E.sentDoneCount || 0,
-          delivered: window.__epheraE2E.deliveredSavedCount || 0,
+          title: window.__atonashiE2E.guideTitle,
+          handedOver: window.__atonashiE2E.sentDoneCount || 0,
+          delivered: window.__atonashiE2E.deliveredSavedCount || 0,
         }));
         if (flying.handedOver !== 0 || flying.delivered !== 0) throw new Error('The single file had gone out before it could be watched');
         // The sending page used to keep the title it had before Send was pressed.
@@ -5257,7 +5375,7 @@ async function run() {
           throw new Error(`Sender line for a single file: ${describe(s)}`);
         }
         await receiver.waitForFunction(() => {
-          const o = window.__epheraE2E.overallIn;
+          const o = window.__atonashiE2E.overallIn;
           return !!o && o.visible && o.label === 'Receiving' && /^1 file · /.test(o.text);
         }, null, { timeout: 10_000 });
         for (const [who, page] of [['sender', sender], ['receiver', receiver]]) {
@@ -5274,37 +5392,44 @@ async function run() {
             throw new Error(`${who}: the line is not on the first screen: ${JSON.stringify(where)}`);
           }
         }
-        // All of the file went out at once, and the receipt comes when the receiver has
-        // stored it. In between the sender's figure moves: it keeps counting what the
-        // receiver acknowledges.
-        await sender.waitForFunction(() => (window.__epheraE2E.sentDoneCount || 0) >= 1, null, { timeout: 10_000 });
-        // The line is repainted at most every 100 ms: let what was acknowledged while the
-        // file was still going out reach the page before taking the figure to beat.
-        await sender.waitForTimeout(400);
-        const handedOver = await sender.evaluate(() => ({
-          percent: window.__epheraE2E.overallOut.percent,
-          delivered: window.__epheraE2E.deliveredSavedCount || 0,
-          title: window.__epheraE2E.guideTitle,
-          screenLock: window.__epheraE2E.wakeLockWanted,
-          row: Array.from(document.querySelectorAll('#transfers .transfer-out')).map((el) => el.textContent).join(' | '),
-        }));
-        if (handedOver.delivered !== 0) throw new Error('The single file was confirmed before it could be watched');
-        // Handed over is not delivered: the page still says so, and keeps the screen on.
-        if (!handedOver.row.includes('waiting for the other device to confirm')) {
-          throw new Error(`Row of a file that has gone out and is not confirmed: ${handedOver.row}`);
+        // What the sender counts, in the line and in the row, is what the other device has: never
+        // more than that, and it moves. The row says so in the same words as the line.
+        let shown = -1;
+        for (const least of [20, 50, 80]) {
+          // eslint-disable-next-line no-await-in-loop
+          await sender.waitForFunction((n) => window.__atonashiE2E.overallOut.percent >= n, least, { timeout: 30_000 });
+          // eslint-disable-next-line no-await-in-loop
+          const out = await sender.evaluate(() => ({
+            line: window.__atonashiE2E.overallOut.percent,
+            row: document.querySelector('#transfers .transfer-out .transfer-status').textContent,
+            delivered: window.__atonashiE2E.deliveredSavedCount || 0,
+          }));
+          // eslint-disable-next-line no-await-in-loop
+          const has = await receiver.evaluate((all) => (100 * window.__atonashiE2E.recvBytes) / all, 6 * MIB);
+          const row = Number((/^Sending · (\d+)%$/.exec(out.row) || [])[1]);
+          if (out.delivered !== 0 || !(out.line > shown) || !(out.line <= has) || !(row <= has) || Math.abs(row - out.line) > 5) {
+            throw new Error(`The sender says ${out.line} % and "${out.row}" when the receiver has ${has.toFixed(1)} % (${shown} % before)`);
+          }
+          shown = out.line;
         }
-        if (handedOver.title !== 'Transferring…') {
-          throw new Error(`With its only file sent and not confirmed, the sending page said "${handedOver.title}"`);
-        }
-        if (handedOver.screenLock !== true) throw new Error('The screen lock was let go before the file was confirmed');
-        await sender.waitForFunction((before) => {
-          const st = window.__epheraE2E;
-          return (st.deliveredSavedCount || 0) === 0 && st.overallOut.percent > before;
-        }, handedOver.percent, { timeout: 15_000 });
 
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredSavedCount || 0) === 1, null, { timeout: 20_000 });
+        // Arrived is not saved: the page still says so, and keeps the screen on.
+        await waitRowText(sender, 'out', 'Sent · waiting for the other device to confirm', 30_000);
+        const arrived = await sender.evaluate(() => ({
+          delivered: window.__atonashiE2E.deliveredSavedCount || 0,
+          title: window.__atonashiE2E.guideTitle,
+          screenLock: window.__atonashiE2E.wakeLockWanted,
+        }));
+        if (arrived.delivered !== 0) throw new Error('The single file was confirmed before it could be watched');
+        if (arrived.title !== 'Transferring…') {
+          throw new Error(`With its only file sent and not confirmed, the sending page said "${arrived.title}"`);
+        }
+        if (arrived.screenLock !== true) throw new Error('The screen lock was let go before the file was confirmed');
+        await receiver.evaluate(() => { window.__atonashiFakeFs.closeDelayMs = 0; });
+
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredSavedCount || 0) === 1, null, { timeout: 20_000 });
         await receiver.waitForFunction(() => {
-          const o = window.__epheraE2E.overallIn;
+          const o = window.__atonashiE2E.overallIn;
           return !!o && o.label === 'Received';
         }, null, { timeout: 10_000 });
         s = await overallState(sender);
@@ -5334,17 +5459,17 @@ async function run() {
         }
         // Told, not counted: the receiver says twelve while most of them have yet to start.
         await receiver.waitForFunction(() => {
-          const o = window.__epheraE2E.overallIn;
+          const o = window.__atonashiE2E.overallIn;
           return !!o && o.visible && o.files === 12 && o.label === 'Receiving'
             && document.querySelectorAll('#transfers .transfer-in').length < 12;
         }, null, { timeout: 15_000 });
 
         console.log(`--- E2E (${label}): both lines count up ---`);
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredSavedCount || 0) >= 3, null, { timeout: 40_000 });
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredSavedCount || 0) >= 3, null, { timeout: 40_000 });
         // Speed and time left join a line once the run has gone on for a moment.
         for (const [page, key] of [[sender, 'overallOut'], [receiver, 'overallIn']]) {
           await page.waitForFunction(([k, source]) => {
-            const o = window.__epheraE2E[k];
+            const o = window.__atonashiE2E[k];
             return !!o && new RegExp(source).test(o.text);
           }, [key, SPEED_AND_TIME_LEFT.source], { timeout: 10_000 });
         }
@@ -5378,15 +5503,15 @@ async function run() {
           receiver.waitForFunction(() => document.getElementById('overall-in-label').textContent === 'Paused'
             && document.getElementById('overall-in').dataset.tone === 'paused', null, { timeout: 8_000 }),
         ];
-        await receiver.evaluate(() => window.__epheraE2E.dropLink());
+        await receiver.evaluate(() => window.__atonashiE2E.dropLink());
         await Promise.all(paused);
-        const deliveredAtDrop = await sender.evaluate(() => window.__epheraE2E.deliveredSavedCount || 0);
+        const deliveredAtDrop = await sender.evaluate(() => window.__atonashiE2E.deliveredSavedCount || 0);
         if (deliveredAtDrop >= 13) throw new Error('The link dropped too late to interrupt anything');
 
         await waitLinkVerified(sender, receiver);
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredSavedCount || 0) === 13, null, { timeout: 120_000 });
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredSavedCount || 0) === 13, null, { timeout: 120_000 });
         await receiver.waitForFunction(() => {
-          const o = window.__epheraE2E.overallIn;
+          const o = window.__atonashiE2E.overallIn;
           return !!o && o.label === 'Received';
         }, null, { timeout: 10_000 });
         s = await overallState(sender);
@@ -5398,7 +5523,7 @@ async function run() {
         if (!r.in.shown || r.in.label !== 'Received' || r.in.text !== s.out.text || r.in.tone !== 'done' || r.in.now !== 100) {
           throw new Error(`Receiver line when everything arrived: ${JSON.stringify(r.in)} (sender: ${s.out.text})`);
         }
-        const resumed = await sender.evaluate(() => window.__epheraE2E.resumedOutboundCount || 0);
+        const resumed = await sender.evaluate(() => window.__atonashiE2E.resumedOutboundCount || 0);
         if (resumed < 1) throw new Error('Nothing was continued, so the lines were not tested across a drop');
 
         console.log(`--- E2E (${label}): a new batch starts a new count, and a file that is stopped is named ---`);
@@ -5417,7 +5542,7 @@ async function run() {
         if (s.out.label !== 'Sending' || !m || m[1] !== '0' || m[2] !== '3') {
           throw new Error(`Sender line for the second batch: ${JSON.stringify(s.out)}`);
         }
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredSavedCount || 0) === 15, null, { timeout: 40_000 });
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredSavedCount || 0) === 15, null, { timeout: 40_000 });
         r = await overallState(receiver);
         if (r.inFiles !== 3 || r.in.label !== 'Receiving') throw new Error(`Receiver line for the second batch: ${JSON.stringify(r.in)}`);
         const stopped = await sender.evaluate(() => {
@@ -5431,8 +5556,8 @@ async function run() {
         if (!stopped) throw new Error('The large file could not be cancelled');
 
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E.overallOut && window.__epheraE2E.overallOut.label === 'Sent', null, { timeout: 15_000 }),
-          receiver.waitForFunction(() => window.__epheraE2E.overallIn && window.__epheraE2E.overallIn.label === 'Received', null, { timeout: 15_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E.overallOut && window.__atonashiE2E.overallOut.label === 'Sent', null, { timeout: 15_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E.overallIn && window.__atonashiE2E.overallIn.label === 'Received', null, { timeout: 15_000 }),
         ]);
         s = await overallState(sender);
         r = await overallState(receiver);
@@ -5446,7 +5571,7 @@ async function run() {
         console.log(`--- E2E (${label}): files going the other way get a line of their own ---`);
         await installFakeFolderPicker(sender);
         await sender.evaluate(() => document.getElementById('pick-receive-folder').click());
-        await receiver.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await receiver.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         await receiver.setInputFiles('#file-input', [
           { name: 'back-a.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(150 * 1024) },
           { name: 'back-b.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(150 * 1024) },
@@ -5454,8 +5579,8 @@ async function run() {
         await receiver.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
         await receiver.evaluate(() => document.getElementById('send-file').click());
         await Promise.all([
-          receiver.waitForFunction(() => window.__epheraE2E.overallOut && window.__epheraE2E.overallOut.label === 'Sent', null, { timeout: 30_000 }),
-          sender.waitForFunction(() => window.__epheraE2E.overallIn && window.__epheraE2E.overallIn.label === 'Received', null, { timeout: 30_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E.overallOut && window.__atonashiE2E.overallOut.label === 'Sent', null, { timeout: 30_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E.overallIn && window.__atonashiE2E.overallIn.label === 'Received', null, { timeout: 30_000 }),
         ]);
         s = await overallState(sender);
         r = await overallState(receiver);
@@ -5469,7 +5594,7 @@ async function run() {
         }
 
         console.log(`--- E2E (${label}): leaving the room takes the lines with it ---`);
-        await sender.evaluate(() => window.__epheraE2E.disconnect());
+        await sender.evaluate(() => window.__atonashiE2E.disconnect());
         await sender.waitForFunction(() => document.getElementById('transfers-overall').hidden === true, null, { timeout: 10_000 });
         await receiver.waitForFunction(() => document.getElementById('transfers-overall').hidden === true, null, { timeout: 30_000 });
       } finally {
@@ -5493,22 +5618,22 @@ async function run() {
 
       try {
         await receiver.evaluate(() => document.getElementById('ready-download').click());
-        await receiver.waitForFunction(() => window.__epheraE2E.receiveDestinationMode === 'download', null, { timeout: 5_000 });
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await receiver.waitForFunction(() => window.__atonashiE2E.receiveDestinationMode === 'download', null, { timeout: 5_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         const downloads = [];
         receiver.on('download', (d) => downloads.push(d));
 
         console.log(`--- E2E (${label}): the link drops while the file is held in memory ---`);
         await sendOneFile(sender, name, body);
-        await receiver.waitForFunction((t) => (window.__epheraE2E.recvBytes || 0) >= t, 4 * MIB, { timeout: 40_000 });
-        await receiver.evaluate(() => window.__epheraE2E.dropLink());
+        await receiver.waitForFunction((t) => (window.__atonashiE2E.recvBytes || 0) >= t, 4 * MIB, { timeout: 40_000 });
+        await receiver.evaluate(() => window.__atonashiE2E.dropLink());
         await Promise.all([waitRowText(sender, 'out', 'Paused at'), waitRowText(receiver, 'in', 'Paused at')]);
         if (downloads.length !== 0) throw new Error('A download was offered for an unfinished file');
 
         console.log(`--- E2E (${label}): it continues and the download is byte-identical ---`);
         await waitLinkVerified(sender, receiver);
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredDownloadCount || 0) === 1, null, { timeout: 60_000 });
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredDownloadCount || 0) === 1, null, { timeout: 60_000 });
         for (let i = 0; i < 100 && downloads.length === 0; i++) {
           // eslint-disable-next-line no-await-in-loop
           await new Promise((r) => setTimeout(r, 100));
@@ -5533,16 +5658,16 @@ async function run() {
     }
 
     // Stage 37: both devices show the file's SHA-256, the same on each, as the same.
-    async function expectFingerprintsMatch(label, pages, body) {
+    async function expectFingerprintsMatch(label, pages, body, timeout = 30_000) {
       const want = crypto.createHash('sha256').update(body).digest('hex');
       const short = want.slice(0, 16).toUpperCase().match(/.{4}/g).join(' ');
       for (const [who, page] of pages) {
         let seen = null;
         try {
           await page.waitForFunction(
-            (hex) => Object.values(window.__epheraE2E.fingerprints || {}).some((f) => f.own === hex && f.peer === hex && f.state === 'match'),
+            (hex) => Object.values(window.__atonashiE2E.fingerprints || {}).some((f) => f.own === hex && f.peer === hex && f.state === 'match'),
             want,
-            { timeout: 30_000 }
+            { timeout }
           );
           seen = await page.evaluate((hex) => {
             const line = Array.from(document.querySelectorAll('#transfers .transfer-fingerprint')).find((el) => el.dataset.hex === hex);
@@ -5550,30 +5675,30 @@ async function run() {
           }, want);
         } catch {}
         if (!seen || seen.code !== short || seen.state !== 'match' || !seen.text.includes('Same on both devices')) {
-          const all = await page.evaluate(() => window.__epheraE2E.fingerprints || null);
+          const all = await page.evaluate(() => window.__atonashiE2E.fingerprints || null);
           throw new Error(`${label}: the ${who} should show ${short} as the same on both devices, shows ${JSON.stringify(seen)} (${JSON.stringify(all)})`);
         }
       }
     }
 
-    // What an Ephera from before Stage 37 says it does: no quantum-safe keys, no fingerprints.
+    // What an Atonashi from before Stage 37 says it does: no quantum-safe keys, no fingerprints.
     const BEFORE_STAGE_37 = 'capabilities-v1,ready-v1,meaning-v1,receipt-v1,receipt-v2,secure-passphrase-v1,flow-v1,link-binding-v1,resume-v1,text-v1,offer-v1,alive-v1,code-v1';
 
     // Stage 37: two current devices agree quantum-safe keys and say so, and both show one
-    // fingerprint for a file. With an older Ephera there is neither, and files still go.
+    // fingerprint for a file. With an older Atonashi there is neither, and files still go.
     async function runQuantumSafeScenario() {
       const label = 'quantum-safe';
       const pair = await connectPair({ label, guestCtxOptions: { acceptDownloads: true } });
       try {
         for (const page of [pair.host, pair.guest]) {
           await page.waitForFunction(
-            () => window.__epheraE2E.pqAgreed === true && !document.getElementById('security-pq').hidden,
+            () => window.__atonashiE2E.pqAgreed === true && !document.getElementById('security-pq').hidden,
             null,
             { timeout: 15_000 }
           );
         }
         await pair.guest.evaluate(() => document.getElementById('ready-download').click());
-        await pair.host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await pair.host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         const body = crypto.randomBytes(300_000);
         await selectAndSend(pair.host, [{ name: 'checked.bin', mimeType: 'application/octet-stream', buffer: body }]);
         await expectFingerprintsMatch(label, [['sender', pair.host], ['receiver', pair.guest]], body);
@@ -5605,7 +5730,7 @@ async function run() {
       });
       try {
         await wrong.guest.evaluate(() => document.getElementById('ready-download').click());
-        await wrong.host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await wrong.host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         const body = crypto.randomBytes(100_000);
         const real = crypto.createHash('sha256').update(body).digest('hex');
         await selectAndSend(wrong.host, [{ name: 'changed.bin', mimeType: 'application/octet-stream', buffer: body }]);
@@ -5613,7 +5738,7 @@ async function run() {
           let seen = null;
           try {
             await page.waitForFunction(
-              (hex) => Object.values(window.__epheraE2E.fingerprints || {}).some((f) => f.own === hex && f.peer && f.state === 'mismatch'),
+              (hex) => Object.values(window.__atonashiE2E.fingerprints || {}).some((f) => f.own === hex && f.peer && f.state === 'mismatch'),
               own,
               { timeout: 30_000 }
             );
@@ -5623,7 +5748,7 @@ async function run() {
             }, own);
           } catch {}
           if (!seen || seen.state !== 'mismatch' || !seen.text.includes('Not the same on the other device') || seen.text.includes('Same on both devices')) {
-            const all = await page.evaluate(() => window.__epheraE2E.fingerprints || null);
+            const all = await page.evaluate(() => window.__atonashiE2E.fingerprints || null);
             throw new Error(`${label}: the ${who} should warn that the fingerprints differ: ${JSON.stringify(seen)} (${JSON.stringify(all)})`);
           }
         }
@@ -5636,15 +5761,15 @@ async function run() {
       const old = await connectPair({ label: `${label}-old`, hostExtra: `&protoFeatures=${BEFORE_STAGE_37}`, guestCtxOptions: { acceptDownloads: true } });
       try {
         await old.guest.evaluate(() => document.getElementById('ready-download').click());
-        await old.host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await old.host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         await selectAndSend(old.host, [{ name: 'from-old.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(50_000) }]);
-        await old.host.waitForFunction(() => (window.__epheraE2E.deliveredCount || 0) === 1, null, { timeout: 15_000 });
+        await old.host.waitForFunction(() => (window.__atonashiE2E.deliveredCount || 0) === 1, null, { timeout: 15_000 });
         for (const [who, page] of [['older', old.host], ['current', old.guest]]) {
           const st = await page.evaluate(() => ({
-            pq: window.__epheraE2E.pqAgreed === true,
+            pq: window.__atonashiE2E.pqAgreed === true,
             shown: !document.getElementById('security-pq').hidden,
             fingerprints: document.querySelectorAll('#transfers .transfer-fingerprint').length,
-            security: window.__epheraE2E.securityState,
+            security: window.__atonashiE2E.securityState,
           }));
           if (st.pq || st.shown || st.fingerprints || st.security !== 'verified') {
             throw new Error(`${label}: the ${who} device with an older one: ${JSON.stringify(st)}`);
@@ -5654,7 +5779,7 @@ async function run() {
         try { await old.hostCtx.close(); } catch {}
         try { await old.guestCtx.close(); } catch {}
       }
-      console.log(`--- E2E (${label}) PASS: with an older Ephera, the passphrase alone, no claim of either ---`);
+      console.log(`--- E2E (${label}) PASS: with an older Atonashi, the passphrase alone, no claim of either ---`);
     }
 
     // Stage 37: with Hide my address on and no relay, nothing is started, so no direct
@@ -5673,15 +5798,15 @@ async function run() {
           box.dispatchEvent(new Event('change'));
         });
         for (const button of ['launchpad-host', 'launchpad-host', 'offline-show']) {
-          await page.evaluate(() => { window.__epheraE2E.notice = ''; });
+          await page.evaluate(() => { window.__atonashiE2E.notice = ''; });
           await page.evaluate((id) => document.getElementById(id).click(), button);
           const want = button === 'offline-show' ? 'Hide my address is on' : 'No relay to hide your address behind';
-          await page.waitForFunction((t) => window.__epheraE2E.notice === t, want, { timeout: 10_000 });
+          await page.waitForFunction((t) => window.__atonashiE2E.notice === t, want, { timeout: 10_000 });
         }
         await sleep(1500);
         const st = await page.evaluate(() => ({
-          signaling: window.__epheraE2E.signaling,
-          connected: window.__epheraE2E.transportOpen === true,
+          signaling: window.__atonashiE2E.signaling,
+          connected: window.__atonashiE2E.transportOpen === true,
           offline: !document.getElementById('offline-pair-card').hidden,
         }));
         if (st.signaling === 'room-created' || st.connected || st.offline) {
@@ -5710,23 +5835,23 @@ async function run() {
       return sent;
     }
 
-    // Both devices of a pair connected through Ephera's relay, checked, and showing a code
+    // Both devices of a pair connected through Atonashi's relay, checked, and showing a code
     // other than `old`.
-    function waitOnEpheraRelay(pages, old = '') {
+    function waitOnAtonashiRelay(pages, old = '') {
       return Promise.all(pages.map((page) => page.waitForFunction((was) => {
-        const s = window.__epheraE2E;
-        return s.transportOpen === true && s.passphraseVerified === true && s.epheraRelay === true
+        const s = window.__atonashiE2E;
+        return s.transportOpen === true && s.passphraseVerified === true && s.atonashiRelay === true
           && s.route === 'relay' && !!s.securityCode && s.securityCode !== was;
       }, old, { timeout: 25_000 })));
     }
 
     async function sameSecurityCode(label, pages) {
-      const codes = await Promise.all(pages.map((page) => page.evaluate(() => window.__epheraE2E.securityCode)));
+      const codes = await Promise.all(pages.map((page) => page.evaluate(() => window.__atonashiE2E.securityCode)));
       if (codes.some((code) => code !== codes[0])) throw new Error(`${label}: the devices show different codes: ${codes.join(' / ')}`);
       return codes[0];
     }
 
-    // Stage 43: two devices with no direct route meet on Ephera's relay, show the same code
+    // Stage 43: two devices with no direct route meet on Atonashi's relay, show the same code
     // and send a file sealed end to end. The link drops partway; the room brings them back,
     // again on the relay, and the file continues from where the receiver had got to.
     async function runRelayFallbackScenario() {
@@ -5736,26 +5861,26 @@ async function run() {
       const name = 'relayed.bin';
       const body = crypto.randomBytes(8 * MIB);
       try {
-        await waitOnEpheraRelay([sender, receiver]);
+        await waitOnAtonashiRelay([sender, receiver]);
         const first = await sameSecurityCode(label, [sender, receiver]);
-        const asked = await sender.evaluate(() => window.__epheraE2E.relayRequests || 0);
+        const asked = await sender.evaluate(() => window.__atonashiE2E.relayRequests || 0);
         if (asked !== 1) throw new Error(`${label}: the device that made the room asked for the relay ${asked} times`);
 
         await installFakeFolderPicker(receiver);
         await receiver.evaluate(() => document.getElementById('pick-receive-folder').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         await sendOneFile(sender, name, body);
-        await receiver.waitForFunction((n) => (window.__epheraE2E.recvBytes || 0) >= n, 2 * MIB, { timeout: 40_000 });
-        await receiver.evaluate(() => window.__epheraE2E.dropLink());
+        await receiver.waitForFunction((n) => (window.__atonashiE2E.recvBytes || 0) >= n, 2 * MIB, { timeout: 40_000 });
+        await receiver.evaluate(() => window.__atonashiE2E.dropLink());
 
-        await waitOnEpheraRelay([sender, receiver], first);
+        await waitOnAtonashiRelay([sender, receiver], first);
         await sameSecurityCode(label, [sender, receiver]);
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredSavedCount || 0) === 1, null, { timeout: 60_000 });
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredSavedCount || 0) === 1, null, { timeout: 60_000 });
         const after = await Promise.all([sender, receiver].map((page) => resumeState(page)));
         if (after[0].resumedOut !== 1 || after[1].resumedIn !== 1 || after[0].outOffset !== after[1].inOffset || after[0].outOffset < MIB) {
           throw new Error(`${label}: the file did not continue where it stopped: ${JSON.stringify(after.map((s) => [s.resumedOut, s.resumedIn, s.outOffset, s.inOffset]))}`);
         }
-        const saved = await receiver.evaluate((n) => window.__epheraFakeFs.sha256(n), name);
+        const saved = await receiver.evaluate((n) => window.__atonashiFakeFs.sha256(n), name);
         if (saved !== sha256Hex(body)) throw new Error(`${label}: the saved file differs from the one sent`);
       } finally {
         try { await hostCtx.close(); } catch {}
@@ -5764,14 +5889,15 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: on the relay with one code, through a drop and back ---`);
     }
 
-    // Stage 43: hiding an address with no TURN server goes through Ephera's relay, and the
+    // Stage 43: hiding an address with no TURN server goes through Atonashi's relay, and the
     // hiding device never sends the other one a description or an address: once as the
     // device that made the room, once as the one that joined.
-    async function runHideAddressOnEpheraRelayScenario() {
+    async function runHideAddressOnAtonashiRelayScenario() {
       for (const hiding of ['host', 'guest']) {
-        const label = `hide-address-ephera-relay-${hiding}`;
+        const label = `hide-address-atonashi-relay-${hiding}`;
         const hostCtx = await newContext();
         const guestCtx = await newContext({ acceptDownloads: true });
+        await guestCtx.addInitScript(NETWORK_SCRIPT);
         const host = await hostCtx.newPage();
         const guest = await guestCtx.newPage();
         const hider = hiding === 'host' ? host : guest;
@@ -5785,7 +5911,7 @@ async function run() {
           await host.goto(`${appBaseUrl}/index.html?e2e=1`, { waitUntil: 'domcontentloaded' });
           if (hiding === 'host') await hide(host);
           await host.evaluate(() => document.getElementById('launchpad-host').click());
-          await host.waitForFunction(() => window.__epheraE2E.signaling === 'room-created', null, { timeout: 20_000 });
+          await host.waitForFunction(() => window.__atonashiE2E.signaling === 'room-created', null, { timeout: 20_000 });
           const room = await host.evaluate(() => ({
             roomId: document.getElementById('room-id').value,
             roomJoinKey: document.getElementById('room-join-key').value,
@@ -5799,11 +5925,11 @@ async function run() {
             document.getElementById('passphrase').value = r.passphrase;
             document.getElementById('join-room').click();
           }, room);
-          await waitOnEpheraRelay([host, guest]);
+          await waitOnAtonashiRelay([host, guest]);
           await sameSecurityCode(label, [host, guest]);
 
           await guest.evaluate(() => document.getElementById('ready-download').click());
-          await host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+          await host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
           const body = crypto.randomBytes(300_000);
           await selectAndSend(host, [{ name: 'hidden.bin', mimeType: 'application/octet-stream', buffer: body }]);
           await expectFingerprintsMatch(label, [['host', host], ['guest', guest]], body);
@@ -5812,12 +5938,21 @@ async function run() {
             null,
             { timeout: 15_000 }
           );
+          if (hiding === 'guest') {
+            console.log(`--- E2E (${label}): the guest changes its network, and the host does not wait for half a minute of quiet ---`);
+            await guest.evaluate(() => window.__e2eChangeNetwork());
+            await host.waitForFunction(() => window.__atonashiE2E.linkRecoveries === 1 && window.__atonashiE2E.peerReady, null, { timeout: 15_000 });
+            await waitOnAtonashiRelay([host, guest]);
+            const again = crypto.randomBytes(300_000);
+            await selectAndSend(host, [{ name: 'moved.bin', mimeType: 'application/octet-stream', buffer: again }]);
+            await expectFingerprintsMatch(label, [['host', host], ['guest', guest]], again);
+          }
           if (sent.length) throw new Error(`${label}: the hiding device sent ${sent.join(', ')}`);
         } finally {
           try { await hostCtx.close(); } catch {}
           try { await guestCtx.close(); } catch {}
         }
-        console.log(`--- E2E (${label}) PASS: through Ephera's relay, and nothing of its address sent ---`);
+        console.log(`--- E2E (${label}) PASS: through Atonashi's relay, and nothing of its address sent ---`);
       }
     }
 
@@ -5832,7 +5967,7 @@ async function run() {
       try {
         // The first pair uses up the allowance; it is counted when their session ends.
         const spent = await connectPair({ label: `${label}-spend`, hostExtra: noDirect, guestExtra: noDirect, verify: false, base });
-        await waitOnEpheraRelay([spent.host, spent.guest]);
+        await waitOnAtonashiRelay([spent.host, spent.guest]);
         await spent.hostCtx.close();
         await spent.guestCtx.close();
 
@@ -5846,7 +5981,7 @@ async function run() {
           const started = Date.now();
           await Promise.all([told(late.host), told(late.guest)]);
           if (Date.now() - started > 10_000) throw new Error(`${label}: the devices were told only after ${Date.now() - started} ms`);
-          const kept = await late.host.evaluate(() => window.__epheraE2E.signalingConnected === true && !!document.getElementById('join-link').value);
+          const kept = await late.host.evaluate(() => window.__atonashiE2E.signalingConnected === true && !!document.getElementById('join-link').value);
           if (!kept) throw new Error(`${label}: the host lost its room`);
         } finally {
           try { await late.hostCtx.close(); } catch {}
@@ -5875,7 +6010,7 @@ async function run() {
           box.dispatchEvent(new Event('change'));
           document.getElementById('launchpad-host').click();
         });
-        await host.waitForFunction(() => window.__epheraE2E.signaling === 'room-created', null, { timeout: 20_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.signaling === 'room-created', null, { timeout: 20_000 });
         const room = await host.evaluate(() => ({
           roomId: document.getElementById('room-id').value,
           roomJoinKey: document.getElementById('room-join-key').value,
@@ -5885,7 +6020,7 @@ async function run() {
         await guest.goto(`${hideAppBaseUrl}/index.html?e2e=1&role=join&roomId=${encodeURIComponent(room.roomId)}${hash}`, { waitUntil: 'domcontentloaded' });
         await waitLinkVerified(host, guest);
 
-        const config = await Promise.all([host, guest].map((p) => p.evaluate(() => window.__epheraE2E.connectionConfig)));
+        const config = await Promise.all([host, guest].map((p) => p.evaluate(() => window.__atonashiE2E.connectionConfig)));
         if (config[0].policy !== 'relay' || !config[0].urls.length || !config[0].urls.every((u) => /^turns?:/.test(u))) {
           throw new Error(`${label}: the hiding device should use only relays, uses ${JSON.stringify(config[0])}`);
         }
@@ -5894,7 +6029,7 @@ async function run() {
         }
 
         await guest.evaluate(() => document.getElementById('ready-download').click());
-        await host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         const body = crypto.randomBytes(200_000);
         await selectAndSend(host, [{ name: 'hidden.bin', mimeType: 'application/octet-stream', buffer: body }]);
         await expectFingerprintsMatch(label, [['hiding', host], ['other', guest]], body);
@@ -5904,8 +6039,8 @@ async function run() {
           null,
           { timeout: 15_000 }
         );
-        await guest.waitForFunction(() => Array.isArray(window.__epheraE2E.remoteCandidateTypes) && window.__epheraE2E.remoteCandidateTypes.length > 0, null, { timeout: 15_000 });
-        const seen = await guest.evaluate(() => window.__epheraE2E.remoteCandidateTypes);
+        await guest.waitForFunction(() => Array.isArray(window.__atonashiE2E.remoteCandidateTypes) && window.__atonashiE2E.remoteCandidateTypes.length > 0, null, { timeout: 15_000 });
+        const seen = await guest.evaluate(() => window.__atonashiE2E.remoteCandidateTypes);
         if (!seen.includes('relay') || seen.some((t) => t !== 'relay' && t !== 'prflx')) {
           throw new Error(`${label}: the other device learned candidates of the hiding one: ${JSON.stringify(seen)}`);
         }
@@ -5926,14 +6061,14 @@ async function run() {
       const body = crypto.randomBytes(8 * MIB);
 
       const receivedSince = (before, target) => receiver.waitForFunction(
-        ({ b, t }) => (window.__epheraE2E.recvTotalBytes || 0) - b >= t,
+        ({ b, t }) => (window.__atonashiE2E.recvTotalBytes || 0) - b >= t,
         { b: before, t: target },
         { timeout: 40_000 }
       );
-      const recvTotal = () => receiver.evaluate(() => window.__epheraE2E.recvTotalBytes || 0);
+      const recvTotal = () => receiver.evaluate(() => window.__atonashiE2E.recvTotalBytes || 0);
       // Drop the link, wait for the paused row, then press the button with that label.
       const dropThenPress = (buttonId) => receiver.evaluate(async (id) => {
-        window.__epheraE2E.dropLink();
+        window.__atonashiE2E.dropLink();
         const deadline = Date.now() + 3000;
         while (Date.now() < deadline) {
           const discard = Array.from(document.querySelectorAll('#transfers .transfer-in .transfer-cancel'))
@@ -5952,32 +6087,32 @@ async function run() {
       try {
         await installFakeFolderPicker(receiver);
         await receiver.evaluate(() => document.getElementById('pick-receive-folder').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): the receiver discards its half while the link is down ---`);
         let before = await recvTotal();
         await sendOneFile(sender, name, body);
         await receivedSince(before, 3 * MIB);
         await dropThenPress('');
-        await receiver.waitForFunction(() => window.__epheraFakeFs.list().length === 0, null, { timeout: 5_000 });
+        await receiver.waitForFunction(() => window.__atonashiFakeFs.list().length === 0, null, { timeout: 5_000 });
 
         console.log(`--- E2E (${label}): the sender is told it cannot continue, and nothing partial is kept ---`);
         await waitLinkVerified(sender, receiver);
-        await receiver.waitForFunction(() => (window.__epheraE2E.resumeRefusedCount || 0) === 1, null, { timeout: 20_000 });
+        await receiver.waitForFunction(() => (window.__atonashiE2E.resumeRefusedCount || 0) === 1, null, { timeout: 20_000 });
         await waitRowText(sender, 'out', 'Could not continue', 10_000);
         const refused = { sender: await resumeState(sender), receiver: await resumeState(receiver) };
         if (refused.sender.outOffset < 1 * MIB) throw new Error(`The sender did not try to continue (offset ${refused.sender.outOffset})`);
         if (!refused.sender.outRows.some((t) => t.includes('Send the file again'))) throw new Error('The sender was not told to send the file again');
         if (refused.sender.error || refused.receiver.error) throw new Error(`Unexpected error state: ${refused.sender.error || refused.receiver.error}`);
-        const leftovers = await receiver.evaluate(() => window.__epheraFakeFs.list());
+        const leftovers = await receiver.evaluate(() => window.__atonashiFakeFs.list());
         if (leftovers.length !== 0) throw new Error(`A refused resume left files behind: ${leftovers.join(', ')}`);
-        const delivered = await sender.evaluate(() => window.__epheraE2E.deliveredCount || 0);
+        const delivered = await sender.evaluate(() => window.__atonashiE2E.deliveredCount || 0);
         if (delivered !== 0) throw new Error('A refused file was reported as delivered');
 
         console.log(`--- E2E (${label}): sending it again works ---`);
         await sendOneFile(sender, name, body);
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredSavedCount || 0) === 1, null, { timeout: 60_000 });
-        const again = await receiver.evaluate(async (n) => ({ list: window.__epheraFakeFs.list(), sha256: await window.__epheraFakeFs.sha256(n) }), name);
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredSavedCount || 0) === 1, null, { timeout: 60_000 });
+        const again = await receiver.evaluate(async (n) => ({ list: window.__atonashiFakeFs.list(), sha256: await window.__atonashiFakeFs.sha256(n) }), name);
         if (again.list.join('|') !== name || again.sha256 !== sha256Hex(body)) throw new Error(`The file sent again did not arrive intact: ${again.list.join(', ')}`);
 
         console.log(`--- E2E (${label}): a device that leaves while a transfer is paused ends it at once ---`);
@@ -5993,13 +6128,13 @@ async function run() {
         const gone = await sender.evaluate(() => ({
           rows: document.querySelectorAll('#transfers .transfer').length,
           canCreate: !document.getElementById('create-room').disabled,
-          wakeLockWanted: !!window.__epheraE2E.wakeLockWanted,
-          recovering: !!window.__epheraE2E.linkRecoveryActive,
+          wakeLockWanted: !!window.__atonashiE2E.wakeLockWanted,
+          recovering: !!window.__atonashiE2E.linkRecoveryActive,
         }));
         if (gone.rows !== 0 || !gone.canCreate || gone.wakeLockWanted || gone.recovering) {
           throw new Error(`The sender did not end its session cleanly: ${JSON.stringify(gone)}`);
         }
-        await receiver.waitForFunction((n) => window.__epheraFakeFs.list().join('|') === n, name, { timeout: 5_000 });
+        await receiver.waitForFunction((n) => window.__atonashiFakeFs.list().join('|') === n, name, { timeout: 5_000 });
       } finally {
         try { await hostCtx.close(); } catch {}
         try { await guestCtx.close(); } catch {}
@@ -6017,7 +6152,7 @@ async function run() {
         OfflineSocket.OPEN = 1;
         OfflineSocket.CLOSING = 2;
         OfflineSocket.CLOSED = 3;
-        const live = window.__epheraE2E;
+        const live = window.__atonashiE2E;
         live.closeSignaling();
         window.WebSocket = OfflineSocket;
         live.dropLink();
@@ -6037,9 +6172,9 @@ async function run() {
       const imposter = await imposterCtx.newPage();
 
       try {
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         await sendOneFile(sender, 'not-for-you.bin', crypto.randomBytes(8 * MIB));
-        await receiver.waitForFunction((t) => (window.__epheraE2E.recvBytes || 0) >= t, 3 * MIB, { timeout: 40_000 });
+        await receiver.waitForFunction((t) => (window.__atonashiE2E.recvBytes || 0) >= t, 3 * MIB, { timeout: 40_000 });
 
         console.log(`--- E2E (${label}): the receiving device vanishes without a word ---`);
         await vanish(receiver, guestCtx);
@@ -6051,17 +6186,17 @@ async function run() {
           { waitUntil: 'domcontentloaded' }
         );
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E.transportOpen === true, null, { timeout: 25_000 }),
-          imposter.waitForFunction(() => window.__epheraE2E.transportOpen === true, null, { timeout: 25_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E.transportOpen === true, null, { timeout: 25_000 }),
+          imposter.waitForFunction(() => window.__atonashiE2E.transportOpen === true, null, { timeout: 25_000 }),
         ]);
         // Give a resume every chance to start.
         await new Promise((r) => setTimeout(r, 4000));
 
         const host = await resumeState(sender);
         const other = await imposter.evaluate(() => ({
-          recvTotalBytes: window.__epheraE2E.recvTotalBytes || 0,
+          recvTotalBytes: window.__atonashiE2E.recvTotalBytes || 0,
           rows: document.querySelectorAll('#transfers .transfer').length,
-          verified: !!window.__epheraE2E.passphraseVerified,
+          verified: !!window.__atonashiE2E.passphraseVerified,
         }));
         if (host.resumedOut !== 0) throw new Error('A paused transfer was continued to a device that did not prove the passphrase');
         if (!host.outRows.some((t) => t.includes('Paused at'))) throw new Error(`The paused transfer did not stay paused: ${JSON.stringify(host.outRows)}`);
@@ -6088,18 +6223,18 @@ async function run() {
       const receiver = await guestCtx.newPage();
       const other = await otherCtx.newPage();
       const joinUrl = (extra) => `${appBaseUrl}/index.html?e2e=1&role=join&autoReady=1${extra}&roomId=${encodeURIComponent(roomId)}${secretHash}`;
-      const linkUp = (...pages) => Promise.all(pages.map((page) => page.waitForFunction(() => window.__epheraE2E.transportOpen === true, null, { timeout: 25_000 })));
+      const linkUp = (...pages) => Promise.all(pages.map((page) => page.waitForFunction(() => window.__atonashiE2E.transportOpen === true, null, { timeout: 25_000 })));
 
       try {
         await sender.goto(`${appBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
-        await sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created', null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
         await sender.evaluate(() => document.getElementById('clear-passphrase').click());
         await receiver.goto(joinUrl('&recvDelayMs=6'), { waitUntil: 'domcontentloaded' });
         await linkUp(sender, receiver);
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         await sendOneFile(sender, 'for-the-first-device.bin', crypto.randomBytes(8 * MIB));
-        await receiver.waitForFunction((t) => (window.__epheraE2E.recvBytes || 0) >= t, 3 * MIB, { timeout: 40_000 });
+        await receiver.waitForFunction((t) => (window.__atonashiE2E.recvBytes || 0) >= t, 3 * MIB, { timeout: 40_000 });
 
         console.log(`--- E2E (${label}): the receiving device vanishes and a different one opens the link ---`);
         await vanish(receiver, guestCtx);
@@ -6112,7 +6247,7 @@ async function run() {
         await new Promise((r) => setTimeout(r, 1500));
         const host = await resumeState(sender);
         const got = await other.evaluate(() => ({
-          recvTotalBytes: window.__epheraE2E.recvTotalBytes || 0,
+          recvTotalBytes: window.__atonashiE2E.recvTotalBytes || 0,
           rows: document.querySelectorAll('#transfers .transfer').length,
         }));
         if (host.resumedOut !== 0) throw new Error('A paused transfer was continued to a different device');
@@ -6125,8 +6260,8 @@ async function run() {
         console.log(`--- E2E (${label}): a file sent to the new device on purpose arrives ---`);
         const onPurpose = crypto.randomBytes(200 * 1024);
         await sendOneFile(sender, 'on-purpose.bin', onPurpose);
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredCount || 0) === 1, null, { timeout: 20_000 });
-        const received = await other.evaluate(() => window.__epheraE2E.recvTotalBytes || 0);
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredCount || 0) === 1, null, { timeout: 20_000 });
+        const received = await other.evaluate(() => window.__atonashiE2E.recvTotalBytes || 0);
         if (received !== onPurpose.length) throw new Error(`The new device received ${received} bytes, expected ${onPurpose.length}`);
       } finally {
         try { await hostCtx.close(); } catch {}
@@ -6175,7 +6310,7 @@ async function run() {
       const lock = (page) => page.evaluate(() => ({ ...window.__e2eWakeLock }));
 
       try {
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         const idle = [await lock(sender), await lock(receiver)];
         if (idle.some((s) => s.requests !== 0)) throw new Error(`The screen lock was requested while nothing was transferring: ${JSON.stringify(idle)}`);
 
@@ -6186,7 +6321,7 @@ async function run() {
         if (during.some((s) => s.types.some((t) => t !== 'screen'))) throw new Error(`Unexpected wake lock type: ${JSON.stringify(during)}`);
 
         console.log(`--- E2E (${label}): and let go when it is done ---`);
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredCount || 0) === 1, null, { timeout: 60_000 });
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredCount || 0) === 1, null, { timeout: 60_000 });
         await Promise.all([sender, receiver].map((page) => page.waitForFunction(
           () => window.__e2eWakeLock.active === 0 && window.__e2eWakeLock.requests >= 1 && window.__e2eWakeLock.releases === window.__e2eWakeLock.requests,
           null,
@@ -6206,7 +6341,7 @@ async function run() {
       // address can be opened. Pasted files are chosen as if dropped; pasted text goes into
       // the message box.
       const { host, guest, hostCtx, guestCtx } = await connectPair({ label });
-      const NOTE = 'Hello from Ephera.\nA second line, with ünïcödé and 👋';
+      const NOTE = 'Hello from Atonashi.\nA second line, with ünïcödé and 👋';
       const LINK = 'https://example.com/path?q=1#top';
       const SHOWN = 'Shown only here and never saved: it is gone when this tab is closed.';
       const sendText = async (page, text) => {
@@ -6215,7 +6350,7 @@ async function run() {
         await page.click('#send-message');
       };
       const received = (page, text) => page.waitForFunction(
-        (t) => (window.__epheraE2E.receivedMessages || []).includes(t),
+        (t) => (window.__atonashiE2E.receivedMessages || []).includes(t),
         text,
         { timeout: 15_000 },
       );
@@ -6236,7 +6371,7 @@ async function run() {
         // Both screens show the same security code, worked out from the connection itself.
         const codes = [];
         for (const page of [host, guest]) {
-          const handle = await page.waitForFunction(() => window.__epheraE2E.securityCode || false, null, { timeout: 10_000 });
+          const handle = await page.waitForFunction(() => window.__atonashiE2E.securityCode || false, null, { timeout: 10_000 });
           codes.push(await handle.jsonValue());
         }
         const onScreen = await guest.evaluate(() => (document.getElementById('security-code').hidden ? '' : document.getElementById('security-code-value').textContent));
@@ -6245,7 +6380,7 @@ async function run() {
         }
 
         const before = await host.evaluate(() => ({
-          peerReady: window.__epheraE2E.peerReady,
+          peerReady: window.__atonashiE2E.peerReady,
           filesBlocked: document.getElementById('send-file').disabled,
         }));
         if (before.peerReady === true || !before.filesBlocked) throw new Error(`Not the starting point this test needs: ${JSON.stringify(before)}`);
@@ -6253,9 +6388,9 @@ async function run() {
         console.log(`--- E2E (${label}): a message goes before the other device has chosen anything for files ---`);
         await sendText(host, NOTE);
         await received(guest, NOTE);
-        await host.waitForFunction(() => (window.__epheraE2E.deliveredTextCount || 0) === 1, null, { timeout: 15_000 });
+        await host.waitForFunction(() => (window.__atonashiE2E.deliveredTextCount || 0) === 1, null, { timeout: 15_000 });
         const counts = await host.evaluate(() => ({
-          delivered: window.__epheraE2E.deliveredCount || 0,
+          delivered: window.__atonashiE2E.deliveredCount || 0,
           box: document.getElementById('message-input').value,
         }));
         if (counts.delivered !== 1 || counts.box !== '') throw new Error(`After sending a message: ${JSON.stringify(counts)}`);
@@ -6333,7 +6468,7 @@ async function run() {
       const WANT = { 'dot.png': 1, 'claims-to-be.png': 'none', 'notes.bin': 'none' };
       try {
         await receiver.evaluate(() => document.getElementById('ready-download').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         await sender.setInputFiles('#file-input', [
           { name: 'dot.png', mimeType: 'image/png', buffer: DOT },
           { name: 'claims-to-be.png', mimeType: 'image/png', buffer: crypto.randomBytes(2048) },
@@ -6341,7 +6476,7 @@ async function run() {
         ]);
         await sender.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
         await sender.evaluate(() => document.getElementById('send-file').click());
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredCount || 0) === 3, null, { timeout: 20_000 });
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredCount || 0) === 3, null, { timeout: 20_000 });
         for (const [who, page, direction] of [['sender', sender, 'out'], ['receiver', receiver, 'in']]) {
           const deadline = Date.now() + 10_000;
           let seen = await thumbs(page, direction);
@@ -6412,7 +6547,7 @@ async function run() {
         }));
         photo = Buffer.concat([encoded.subarray(0, 2), app1, encoded.subarray(2)]);
         await receiver.evaluate(() => document.getElementById('ready-download').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): the position is gone on arrival, every other byte is the same ---`);
         const cleaned = await send(' Location will be removed from 1 photo.');
@@ -6427,7 +6562,7 @@ async function run() {
         await sender.evaluate(() => document.getElementById('strip-location').click());
         const kept = await send(' 1 photo will be sent with where it was taken.');
         if (!kept.equals(photo)) throw new Error('With the box unticked the photo was changed');
-        const removed = await sender.evaluate(() => window.__epheraE2E.locationsRemoved || 0);
+        const removed = await sender.evaluate(() => window.__atonashiE2E.locationsRemoved || 0);
         if (removed !== 1) throw new Error(`Locations removed: ${removed}`);
       } finally {
         try { await hostCtx.close(); } catch {}
@@ -6467,7 +6602,7 @@ async function run() {
       };
       try {
         await receiver.evaluate(() => document.getElementById('ready-download').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): the author and the date are gone on arrival ---`);
         const cleaned = await send(' will be removed from 1 PDF.');
@@ -6480,7 +6615,7 @@ async function run() {
         await sender.evaluate(() => document.getElementById('strip-details').click());
         const kept = await send(' 1 PDF will be sent with its other hidden details.');
         if (!kept.equals(pdf)) throw new Error('With the box unticked the PDF was changed');
-        const removed = await sender.evaluate(() => window.__epheraE2E.detailsRemoved || 0);
+        const removed = await sender.evaluate(() => window.__atonashiE2E.detailsRemoved || 0);
         if (removed !== 1) throw new Error(`Details removed: ${removed}`);
       } finally {
         try { await hostCtx.close(); } catch {}
@@ -6500,16 +6635,31 @@ async function run() {
         document.dispatchEvent(new Event('visibilitychange'));
       }, away);
       let from = 0;
-      const told = (n) => receiver.waitForFunction(({ n, from }) => (window.__epheraE2E.alerts || []).slice(from).filter((a) => a.counted).length === n, { n, from }, { timeout: 15_000 });
+      const told = (n) => receiver.waitForFunction(({ n, from }) => (window.__atonashiE2E.alerts || []).slice(from).filter((a) => a.counted).length === n, { n, from }, { timeout: 15_000 });
       try {
         const offered = await receiver.evaluate(() => !document.getElementById('alert-popups-row').hidden && document.getElementById('alert-popups').checked);
         if (!offered) throw new Error('Pop-ups the browser already allows are not on');
+        // Stage 51: an audio element plays the chime. Making an audio context can hold the page.
+        await receiver.evaluate(() => {
+          window.__sound = { contexts: 0, played: 0 };
+          window.AudioContext = class extends window.AudioContext {
+            constructor(...options) {
+              super(...options);
+              window.__sound.contexts += 1;
+            }
+          };
+          const { play } = HTMLMediaElement.prototype;
+          HTMLMediaElement.prototype.play = function playAndCount() {
+            this.addEventListener('ended', () => { window.__sound.played += 1; }, { once: true });
+            return play.call(this);
+          };
+        });
         // The person's own click, which also makes the sound ready.
         await receiver.click('#ready-discard');
         // Looking at it: anything counted while the devices connected is cleared.
         await look(false);
         const title = await receiver.title();
-        from = await receiver.evaluate(() => (window.__epheraE2E.alerts || []).length);
+        from = await receiver.evaluate(() => (window.__atonashiE2E.alerts || []).length);
         await receiver.evaluate(() => {
           const Real = window.Notification;
           window.__popups = [];
@@ -6521,7 +6671,7 @@ async function run() {
           };
           Object.defineProperty(window.Notification, 'permission', { get: () => Real.permission });
         });
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): a message and a file while away are counted, with a chime and a pop-up each ---`);
         await look(true);
@@ -6534,11 +6684,13 @@ async function run() {
         // A second chime within a moment of the first is left out, so only the first is checked.
         const away = await receiver.evaluate((i) => ({
           title: document.title,
-          alerts: window.__epheraE2E.alerts.slice(i).filter((a) => a.counted).map((a, n) => `${a.kind}${a.chimed || n ? '' : ' silent'}${a.popup ? ' pop-up' : ''}`),
+          alerts: window.__atonashiE2E.alerts.slice(i).filter((a) => a.counted).map((a, n) => `${a.kind}${a.chimed || n ? '' : ' silent'}${a.popup ? ' pop-up' : ''}`),
           popups: window.__popups,
         }), from);
-        const want = { title: `(2) ${title}`, alerts: ['message pop-up', 'received pop-up'], popups: ['Ephera: A message arrived', 'Ephera: Files received'] };
+        const want = { title: `(2) ${title}`, alerts: ['message pop-up', 'received pop-up'], popups: ['Atonashi: A message arrived', 'Atonashi: Files received'] };
         if (JSON.stringify(away) !== JSON.stringify(want)) throw new Error(`While away: ${JSON.stringify(away)}`);
+        await receiver.waitForFunction(() => window.__sound.played > 0, null, { timeout: 10_000 });
+        if (await receiver.evaluate(() => window.__sound.contexts)) throw new Error('The chime made an audio context');
 
         console.log(`--- E2E (${label}): coming back clears the count ---`);
         await look(false);
@@ -6594,7 +6746,7 @@ async function run() {
 
     function offerCounts(page) {
       return page.evaluate(() => {
-        const s = window.__epheraE2E;
+        const s = window.__atonashiE2E;
         return {
           made: s.offersMade || 0,
           received: s.offersReceived || 0,
@@ -6632,7 +6784,7 @@ async function run() {
         await installFakeFolderPicker(receiver);
 
         console.log(`--- E2E (${label}): Send is open before the other device has chosen anything ---`);
-        const start = await sender.evaluate(() => ({ peerReady: window.__epheraE2E.peerReady }));
+        const start = await sender.evaluate(() => ({ peerReady: window.__atonashiE2E.peerReady }));
         if (start.peerReady !== false) throw new Error(`The receiver should not have chosen yet: ${JSON.stringify(start)}`);
         await selectAndSend(sender, batch);
 
@@ -6663,10 +6815,10 @@ async function run() {
         await selectAndSend(sender, batch);
         await waitOfferRows(receiver, 'in', (r) => r.length === 2 && r[1].actions.length === 3, 'Second offer');
         await clickOfferAction(receiver, 1, 'Save to a folder');
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredSavedCount || 0) === 3, null, { timeout: 20_000 });
-        const saved = await receiver.evaluate(() => window.__epheraFakeFs.list());
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredSavedCount || 0) === 3, null, { timeout: 20_000 });
+        const saved = await receiver.evaluate(() => window.__atonashiFakeFs.list());
         if (saved.join() !== [...NAMES].sort().join()) throw new Error(`Saved: ${JSON.stringify(saved)}`);
-        if (await receiver.evaluate(() => window.__epheraFakeFs.sha256('notes.bin')) !== crypto.createHash('sha256').update(NOTES).digest('hex')) {
+        if (await receiver.evaluate(() => window.__atonashiFakeFs.sha256('notes.bin')) !== crypto.createHash('sha256').update(NOTES).digest('hex')) {
           throw new Error('notes.bin arrived changed');
         }
         rows = await offerRows(receiver, 'in');
@@ -6676,11 +6828,11 @@ async function run() {
         console.log(`--- E2E (${label}): once a folder is chosen, Accept is one press ---`);
         await selectAndSend(sender, [{ name: 'again.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(1000) }]);
         rows = await waitOfferRows(receiver, 'in', (r) => r.length === 2, 'Third offer');
-        if (rows[1].title !== 'again.bin' || rows[1].actions.join() !== 'Accept,Decline' || rows[1].outcome !== 'Accepting saves them into “ephera-e2e”.') {
+        if (rows[1].title !== 'again.bin' || rows[1].actions.join() !== 'Accept,Decline' || rows[1].outcome !== 'Accepting saves them into “atonashi-e2e”.') {
           throw new Error(`Third offer: ${JSON.stringify(rows[1])}`);
         }
         await clickOfferAction(receiver, 1, 'Accept');
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredSavedCount || 0) === 4, null, { timeout: 20_000 });
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredSavedCount || 0) === 4, null, { timeout: 20_000 });
 
         console.log(`--- E2E (${label}): the sender withdraws a batch before the answer ---`);
         await selectAndSend(sender, [{ name: 'withdraw-me.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(1000) }]);
@@ -6698,7 +6850,7 @@ async function run() {
         console.log(`--- E2E (${label}): four batches wait at most; a fifth is refused ---`);
         for (let i = 0; i < 5; i++) {
           await selectAndSend(sender, [{ name: `wait-${i}.bin`, mimeType: 'application/octet-stream', buffer: crypto.randomBytes(100) }]);
-          await sender.waitForFunction((n) => (window.__epheraE2E.offersMade || 0) === n, 5 + i, { timeout: 10_000 });
+          await sender.waitForFunction((n) => (window.__atonashiE2E.offersMade || 0) === n, 5 + i, { timeout: 10_000 });
         }
         rows = await waitOfferRows(sender, 'out', (r) => r.length === 7 && r[6].status === 'Not sent', 'The fifth waiting batch');
         if (!rows[6].outcome.startsWith('The other device already has several batches waiting')) throw new Error(`Fifth batch: ${JSON.stringify(rows[6])}`);
@@ -6716,7 +6868,7 @@ async function run() {
         });
         const shownBefore = (await offerCounts(receiver)).shown;
         await selectAndSend(sender, [{ name: 'auto.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(1000) }]);
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredSavedCount || 0) === 5, null, { timeout: 20_000 });
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredSavedCount || 0) === 5, null, { timeout: 20_000 });
         counts = [await offerCounts(sender), await offerCounts(receiver)];
         if (counts[1].shown !== shownBefore || counts[1].received !== 9 || counts[1].error || counts[0].error) {
           throw new Error(`Taken without asking: ${JSON.stringify(counts)}`);
@@ -6733,7 +6885,7 @@ async function run() {
       const label = 'forged-offer';
       // Stage 33: a device that asks first takes only what it accepted. A file sent without
       // an offer, under one never made, or swapped for another after the answer is refused,
-      // and so is every file from an older Ephera, which cannot offer, until the receiver
+      // and so is every file from an older Atonashi, which cannot offer, until the receiver
       // stops asking.
       const { host: sender, guest: receiver, hostCtx, guestCtx } = await connectPair({ label, guestExtra: '&askEachBatch=1&autoReady=1' });
       const refusedRow = (page, direction, name) => page.evaluate(({ d, n }) => {
@@ -6743,7 +6895,7 @@ async function run() {
       }, { d: direction, n: name });
       const expectRefused = async (name, notAccepted) => {
         // Refusals of one batch can land in the same frame, so wait for at least this many.
-        await receiver.waitForFunction((n) => (window.__epheraE2E.notAcceptedCount || 0) >= n, notAccepted, { timeout: 15_000 });
+        await receiver.waitForFunction((n) => (window.__atonashiE2E.notAcceptedCount || 0) >= n, notAccepted, { timeout: 15_000 });
         const deadline = Date.now() + 15_000;
         let outRow = await refusedRow(sender, 'out', name);
         while ((!outRow || outRow.status !== 'Refused · not accepted') && Date.now() < deadline) {
@@ -6757,7 +6909,7 @@ async function run() {
         if (!outRow || outRow.status !== 'Refused · not accepted') throw new Error(`${name} on the sender: ${JSON.stringify(outRow)}`);
       };
       try {
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): a file sent without an offer ---`);
         await sender.evaluate(() => { window.__e2eSkipOffer = true; });
@@ -6783,7 +6935,7 @@ async function run() {
         await expectRefused('evil.exe', 3);
         await expectRefused('innocent.txt', 4);
         const counts = [await offerCounts(sender), await offerCounts(receiver)];
-        const refused = await receiver.evaluate(() => window.__epheraE2E.notAcceptedCount || 0);
+        const refused = await receiver.evaluate(() => window.__atonashiE2E.notAcceptedCount || 0);
         if (refused !== 4 || counts[0].delivered !== 0 || counts[1].error) {
           throw new Error(`After the refusals: ${refused} refused, ${JSON.stringify(counts)}`);
         }
@@ -6792,18 +6944,18 @@ async function run() {
         try { await guestCtx.close(); } catch {}
       }
 
-      console.log(`--- E2E (${label}): an older Ephera, which cannot offer ---`);
+      console.log(`--- E2E (${label}): an older Atonashi, which cannot offer ---`);
       const OLD = 'capabilities-v1,ready-v1,meaning-v1,receipt-v1,receipt-v2,secure-passphrase-v1,flow-v1,link-binding-v1,resume-v1,text-v1';
       const old = await connectPair({ label: `${label}-old`, hostExtra: `&protoFeatures=${OLD}`, guestExtra: '&askEachBatch=1&autoReady=1' });
       try {
-        await old.host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await old.host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         // It neither says it can offer nor does.
         await old.host.evaluate(() => { window.__e2eSkipOffer = true; });
         await selectAndSend(old.host, [{ name: 'from-old.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(5000) }]);
-        await old.guest.waitForFunction(() => (window.__epheraE2E.notAcceptedCount || 0) === 1, null, { timeout: 15_000 });
-        const notice = await old.guest.evaluate(() => window.__epheraE2E.notice);
-        if (notice !== 'The other device runs an older Ephera') throw new Error(`Notice: ${notice}`);
-        if ((await offerCounts(old.host)).made !== 0) throw new Error('The older Ephera made an offer');
+        await old.guest.waitForFunction(() => (window.__atonashiE2E.notAcceptedCount || 0) === 1, null, { timeout: 15_000 });
+        const notice = await old.guest.evaluate(() => window.__atonashiE2E.notice);
+        if (notice !== 'The other device runs an older Atonashi') throw new Error(`Notice: ${notice}`);
+        if ((await offerCounts(old.host)).made !== 0) throw new Error('The older Atonashi made an offer');
 
         await old.guest.evaluate(() => {
           const box = document.getElementById('ask-each-batch');
@@ -6811,7 +6963,7 @@ async function run() {
           box.dispatchEvent(new Event('change'));
         });
         await selectAndSend(old.host, [{ name: 'from-old-again.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(5000) }]);
-        await old.host.waitForFunction(() => (window.__epheraE2E.deliveredCount || 0) === 1, null, { timeout: 15_000 });
+        await old.host.waitForFunction(() => (window.__atonashiE2E.deliveredCount || 0) === 1, null, { timeout: 15_000 });
       } finally {
         try { await old.hostCtx.close(); } catch {}
         try { await old.guestCtx.close(); } catch {}
@@ -6819,35 +6971,83 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: only what was accepted is taken ---`);
     }
 
+    // How long each packet that came alone waited until the browser would say that it is there
+    // (RFC 9260, 6.2): it does at the second one, when its own page sends something, or after 200 ms.
+    function recordLonePackets() {
+      const PACKET_BYTES = 1160;
+      const HELD_MS = 200;
+      const waits = [];
+      let came = 0;
+      let since = 0;
+      const waited = () => (since ? Math.min(HELD_MS, Math.round(performance.now() - since)) : 0);
+      const said = () => {
+        if (since) waits.push(waited());
+        since = 0;
+      };
+      const heard = (e) => {
+        if (waited() === HELD_MS) said();
+        for (let left = e.data.byteLength || 1; left > 0; left -= PACKET_BYTES) {
+          came += 1;
+          if (since) said();
+          else since = performance.now();
+        }
+      };
+      const { prototype } = RTCDataChannel;
+      const { send } = prototype;
+      prototype.send = function recordedSend(data) {
+        said();
+        return send.call(this, data);
+      };
+      // Listening before the page does: the page may answer at once.
+      const onmessage = Object.getOwnPropertyDescriptor(prototype, 'onmessage');
+      Object.defineProperty(prototype, 'onmessage', {
+        ...onmessage,
+        set(handler) {
+          if (handler) this.addEventListener('message', heard);
+          onmessage.set.call(this, handler);
+        },
+      });
+      window.__lone = () => ({ came, waits: [...waits, waited()] });
+    }
+
     async function runVanishedPeerScenario() {
       const label = 'vanished';
       // Stage 33: a device that vanishes without closing anything is noticed in seconds.
       // Here its page crashes: its connections die with it and not a byte more comes, the
       // way a shut lid or a lost network looks from the other side.
-      const { host, guest, hostCtx, guestCtx } = await connectPair({ label, guestExtra: '&autoReady=1&recvDelayMs=20' });
+      const { host, guest, hostCtx, guestCtx } = await connectPair({ label, guestExtra: '&autoReady=1&recvDelayMs=20', initScript: recordLonePackets });
       try {
-        await host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
-        await Promise.all([host, guest].map((p) => p.waitForFunction(() => window.__epheraE2E.liveness === true, null, { timeout: 10_000 })));
+        await host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
+        await Promise.all([host, guest].map((p) => p.waitForFunction(() => window.__atonashiE2E.liveness === true, null, { timeout: 10_000 })));
 
-        console.log(`--- E2E (${label}): a link with nothing to send stays ---`);
+        console.log(`--- E2E (${label}): a link with nothing to send stays, and no packet waits alone ---`);
+        await selectAndSend(host, [{ name: 'before.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(300 * 1024) }]);
+        await host.waitForFunction(() => (window.__atonashiE2E.deliveredCount || 0) === 1, null, { timeout: 15_000 });
+        await guest.fill('#message-input', 'Got it');
+        await guest.click('#send-message');
+        await host.waitForFunction(() => (window.__atonashiE2E.receivedMessages || []).includes('Got it'), null, { timeout: 10_000 });
         await host.waitForTimeout(5_000);
         for (const p of [host, guest]) {
-          const s = await p.evaluate(() => ({ silent: window.__epheraE2E.silentDrops || 0, open: window.__epheraE2E.transportOpen }));
+          const s = await p.evaluate(() => ({ silent: window.__atonashiE2E.silentDrops || 0, open: window.__atonashiE2E.transportOpen }));
           if (s.silent !== 0 || s.open !== true) throw new Error(`An idle link did not stay: ${JSON.stringify(s)}`);
+          const { came, waits } = await p.evaluate(() => window.__lone());
+          if (came < 10) throw new Error(`Only ${came} packets were seen`);
+          // The browser would have held back its answer until then, and on a long road that is too late.
+          if (Math.max(...waits) >= 200) throw new Error(`A packet waited alone for ${Math.max(...waits)} ms (of ${waits.length})`);
         }
 
         console.log(`--- E2E (${label}): the other device vanishes in the middle of a file ---`);
         await selectAndSend(host, [{ name: 'cut-off.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(24 * MIB) }]);
-        await guest.waitForFunction(() => (window.__epheraE2E.recvBytes || 0) > 2 * 1024 * 1024, null, { timeout: 20_000 });
-        if ((await host.evaluate(() => window.__epheraE2E.silentDrops || 0)) !== 0) throw new Error('A link carrying a file went quiet');
+        await guest.waitForFunction(() => (window.__atonashiE2E.recvBytes || 0) > 2 * 1024 * 1024, null, { timeout: 20_000 });
+        if ((await host.evaluate(() => window.__atonashiE2E.silentDrops || 0)) !== 0) throw new Error('A link carrying a file went quiet');
         const cdp = await guestCtx.newCDPSession(guest);
         const crashedAt = Date.now();
         cdp.send('Page.crash').catch(() => {});
-        await host.waitForFunction(() => (window.__epheraE2E.silentDrops || 0) === 1, null, { timeout: 15_000 });
+        await host.waitForFunction(() => (window.__atonashiE2E.silentDrops || 0) === 1, null, { timeout: 15_000 });
         const took = Date.now() - crashedAt;
         const after = await host.evaluate(() => ({
-          recovering: window.__epheraE2E.linkRecoveryActive === true,
-          notice: window.__epheraE2E.notice,
+          recovering: window.__atonashiE2E.linkRecoveryActive === true,
+          notice: window.__atonashiE2E.notice,
         }));
         if (!after.recovering || after.notice !== 'Connection lost. Reconnecting…') throw new Error(`After the other device vanished: ${JSON.stringify(after)}`);
         // Quiet for 3 s, seen at the next beat: well inside the 10 to 30 s the browser takes.
@@ -6875,13 +7075,13 @@ async function run() {
       };
       const { host, guest, hostCtx, guestCtx } = await connectPair({ label, guestExtra: '&autoReady=1', initScript });
       try {
-        await host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 20_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 20_000 });
         for (const page of [host, guest]) {
-          const retries = await page.evaluate(() => window.__epheraE2E.descriptionRetries || 0);
+          const retries = await page.evaluate(() => window.__atonashiE2E.descriptionRetries || 0);
           if (retries !== 1) throw new Error(`Descriptions made again: ${retries}`);
         }
         await selectAndSend(host, [{ name: 'after-retry.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(200 * 1024) }]);
-        await host.waitForFunction(() => (window.__epheraE2E.deliveredCount || 0) === 1, null, { timeout: 20_000 });
+        await host.waitForFunction(() => (window.__atonashiE2E.deliveredCount || 0) === 1, null, { timeout: 20_000 });
         console.log(`--- E2E (${label}) PASS: a refused description was made again on both devices, and they connected ---`);
       } finally {
         try { await hostCtx.close(); } catch {}
@@ -6908,8 +7108,8 @@ async function run() {
       if (initScript) await hostCtx.addInitScript(initScript);
       const host = await hostCtx.newPage();
       await host.goto(`${appBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
-      await host.waitForFunction(() => /^[0-9]{9}$/.test(window.__epheraE2E.joinCode || ''), null, { timeout: 10_000 });
-      const code = await host.evaluate(() => window.__epheraE2E.joinCode);
+      await host.waitForFunction(() => /^[0-9]{9}$/.test(window.__atonashiE2E.joinCode || ''), null, { timeout: 10_000 });
+      const code = await host.evaluate(() => window.__atonashiE2E.joinCode);
       return { host, hostCtx, code };
     }
 
@@ -6927,7 +7127,7 @@ async function run() {
     }
 
     function waitNotice(page, title, timeout = 15_000) {
-      return page.waitForFunction((t) => window.__epheraE2E.notice === t, title, { timeout });
+      return page.waitForFunction((t) => window.__atonashiE2E.notice === t, title, { timeout });
     }
 
     async function runJoinCodeScenario() {
@@ -6947,9 +7147,9 @@ async function run() {
 
         console.log(`--- E2E (${label}): the right code, typed with spaces as shown ---`);
         await typeJoinCode(guest, shown);
-        await Promise.all([host, guest].map((p) => p.waitForFunction(() => window.__epheraE2E.joinCodeMatched === 1 && window.__epheraE2E.passphraseVerified === true, null, { timeout: 20_000 })));
+        await Promise.all([host, guest].map((p) => p.waitForFunction(() => window.__atonashiE2E.joinCodeMatched === 1 && window.__atonashiE2E.passphraseVerified === true, null, { timeout: 20_000 })));
         if (await guest.inputValue('#passphrase') !== 'e2e-passphrase') throw new Error('The host passphrase did not come across');
-        if (await host.evaluate(() => window.__epheraE2E.joinCode) !== '') throw new Error('The used code is still shown');
+        if (await host.evaluate(() => window.__atonashiE2E.joinCode) !== '') throw new Error('The used code is still shown');
 
         const asked = await guest.evaluate(() => window.__wsSent.map((m) => JSON.parse(m)).filter((m) => m.type === 'join-code'));
         if (asked.length !== 1 || JSON.stringify(Object.keys(asked[0]).sort()) !== '["nameplate","sid","type"]'
@@ -6962,9 +7162,9 @@ async function run() {
           if (leaked.length > 0) throw new Error(`The ${name} sent the code's secret digits to the server: ${leaked[0]}`);
         }
 
-        await host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         await selectAndSend(host, [{ name: 'by-code.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(300 * 1024) }]);
-        await host.waitForFunction(() => (window.__epheraE2E.deliveredCount || 0) === 1, null, { timeout: 20_000 });
+        await host.waitForFunction(() => (window.__atonashiE2E.deliveredCount || 0) === 1, null, { timeout: 20_000 });
         console.log(`--- E2E (${label}) PASS: joined by code; its secret digits never reached the server ---`);
       } finally {
         try { await hostCtx.close(); } catch {}
@@ -6981,8 +7181,8 @@ async function run() {
       const { guest: late, guestCtx: lateCtx } = await openCodeGuest();
       try {
         await host.click('#new-join-code');
-        await host.waitForFunction((old) => /^[0-9]{9}$/.test(window.__epheraE2E.joinCode || '') && window.__epheraE2E.joinCode !== old, first, { timeout: 10_000 });
-        const code = await host.evaluate(() => window.__epheraE2E.joinCode);
+        await host.waitForFunction((old) => /^[0-9]{9}$/.test(window.__atonashiE2E.joinCode || '') && window.__atonashiE2E.joinCode !== old, first, { timeout: 10_000 });
+        const code = await host.evaluate(() => window.__atonashiE2E.joinCode);
         await typeJoinCode(late, first);
         await waitNotice(late, 'No room has that code');
 
@@ -6997,17 +7197,17 @@ async function run() {
         await Promise.all([host, guest].map((p) => waitNotice(p, 'The join code did not match')));
         for (const page of [host, guest]) {
           const s = await page.evaluate(() => ({
-            failed: window.__epheraE2E.joinCodeFailed,
-            matched: window.__epheraE2E.joinCodeMatched || 0,
-            signaling: window.__epheraE2E.signalingConnected,
-            delivered: window.__epheraE2E.deliveredCount || 0,
+            failed: window.__atonashiE2E.joinCodeFailed,
+            matched: window.__atonashiE2E.joinCodeMatched || 0,
+            signaling: window.__atonashiE2E.signalingConnected,
+            delivered: window.__atonashiE2E.deliveredCount || 0,
           }));
           if (s.failed !== 1 || s.matched !== 0 || s.signaling !== false || s.delivered !== 0) throw new Error(`After a wrong code: ${JSON.stringify(s)}`);
         }
         if (await guest.inputValue('#passphrase') !== '') throw new Error('A wrong code got the passphrase');
 
         console.log(`--- E2E (${label}): the code is used up ---`);
-        await late.evaluate(() => { window.__epheraE2E.notice = ''; });
+        await late.evaluate(() => { window.__atonashiE2E.notice = ''; });
         await typeJoinCode(late, code);
         await waitNotice(late, 'No room has that code');
         console.log(`--- E2E (${label}) PASS: a wrong code failed on both devices and used the code up ---`);
@@ -7023,13 +7223,13 @@ async function run() {
     // its own offer, a guest sends back, and a device leaving or being removed leaves the
     // others alone.
     function devicesOf(page) {
-      return page.evaluate(() => window.__epheraE2E.devices || []);
+      return page.evaluate(() => window.__atonashiE2E.devices || []);
     }
 
     async function waitDevices(page, verified, what, timeout = 25_000) {
       try {
-        await page.waitForFunction((n) => (window.__epheraE2E.devices || []).length === n
-          && window.__epheraE2E.devices.every((d) => d.verified), verified, { timeout });
+        await page.waitForFunction((n) => (window.__atonashiE2E.devices || []).length === n
+          && window.__atonashiE2E.devices.every((d) => d.verified), verified, { timeout });
       } catch {
         throw new Error(`${what}: ${JSON.stringify(await devicesOf(page))}`);
       }
@@ -7037,16 +7237,16 @@ async function run() {
 
     async function addSeat(host, seats) {
       await host.click('#add-device');
-      await host.waitForFunction((n) => window.__epheraE2E.roomSeats === n && !document.getElementById('invite-card').hidden
-        && /^[0-9]{9}$/.test(window.__epheraE2E.joinCode || ''), seats, { timeout: 10_000 });
-      return host.evaluate(() => window.__epheraE2E.joinCode);
+      await host.waitForFunction((n) => window.__atonashiE2E.roomSeats === n && !document.getElementById('invite-card').hidden
+        && /^[0-9]{9}$/.test(window.__atonashiE2E.joinCode || ''), seats, { timeout: 10_000 });
+      return host.evaluate(() => window.__atonashiE2E.joinCode);
     }
 
     async function runSeveralDevicesScenario() {
       const label = 'several-devices';
-      const { host, guest: first, hostCtx, guestCtx, roomId, roomJoinKey } = await connectPair({ label, guestExtra: '&autoReady=1&askEachBatch=1' });
+      const { host, guest: first, hostCtx, guestCtx, roomId, roomJoinKey } = await connectPair({ label, guestExtra: '&autoReady=1&askEachBatch=1', hostInit: NETWORK_SCRIPT });
       const contexts = [hostCtx, guestCtx];
-      const recvDone = (page) => page.evaluate(() => window.__epheraE2E.recvDoneCount || 0);
+      const recvDone = (page) => page.evaluate(() => window.__atonashiE2E.recvDoneCount || 0);
       const file = (name) => ({ name, mimeType: 'application/octet-stream', buffer: crypto.randomBytes(200 * 1024) });
       try {
         await host.evaluate(() => document.getElementById('ready-discard').click());
@@ -7059,8 +7259,9 @@ async function run() {
         await addSeat(host, 3);
         const secondCtx = await newContext();
         contexts.push(secondCtx);
+        await secondCtx.addInitScript(NETWORK_SCRIPT);
         const second = await secondCtx.newPage();
-        await second.goto(`${appBaseUrl}/index.html?e2e=1&role=join&roomId=${encodeURIComponent(roomId)}&autoReady=1#roomJoinKey=${encodeURIComponent(roomJoinKey)}&passphrase=e2e-passphrase`, { waitUntil: 'domcontentloaded' });
+        await second.goto(`${appBaseUrl}/index.html?e2e=1&role=join&roomId=${encodeURIComponent(roomId)}&autoReady=1&recvDelayMs=6#roomJoinKey=${encodeURIComponent(roomJoinKey)}&passphrase=e2e-passphrase`, { waitUntil: 'domcontentloaded' });
         await waitLinkVerified(second);
         await waitDevices(host, 2, 'Two devices');
         if (!(await host.evaluate(() => document.getElementById('invite-card').hidden))) throw new Error('The invite is still shown with no seat left');
@@ -7084,15 +7285,15 @@ async function run() {
         }, next);
         await typeJoinCode(wrong, wrongCode);
         await waitNotice(wrong, 'The join code did not match');
-        await host.waitForFunction(() => / typed a different join code$/.test(window.__epheraE2E.notice || '')
-          && window.__epheraE2E.roomSeats === 4, null, { timeout: 15_000 });
+        await host.waitForFunction(() => / typed a different join code$/.test(window.__atonashiE2E.notice || '')
+          && window.__atonashiE2E.roomSeats === 4, null, { timeout: 15_000 });
         await waitDevices(host, 3, 'Three devices after a wrong code');
         const names = await host.evaluate(() => Array.from(document.querySelectorAll('#device-list .device-name')).map((n) => n.textContent));
         if (new Set(names).size !== 3) throw new Error(`Devices are not told apart: ${JSON.stringify(names)}`);
         // Each line shows its own security code, and the passphrase card shows none of them.
         const codes = await host.evaluate(() => ({
           rows: Array.from(document.querySelectorAll('#device-list .device-code')).map((c) => (c.hidden ? '' : c.lastChild.textContent)),
-          own: window.__epheraE2E.devices.map((d) => d.securityCode),
+          own: window.__atonashiE2E.devices.map((d) => d.securityCode),
           single: !document.getElementById('security-code').hidden,
         }));
         if (codes.single || codes.rows.some((c) => !c) || codes.rows.join() !== codes.own.join()) throw new Error(`Security codes: ${JSON.stringify(codes)}`);
@@ -7104,7 +7305,7 @@ async function run() {
         await host.evaluate(() => document.getElementById('send-file').click());
         await waitOfferRows(first, 'in', (rows) => rows.length === 1, 'The first device was not asked');
         await clickOfferAction(first, 0, 'Decline');
-        await host.waitForFunction(() => (window.__epheraE2E.deliveredCount || 0) === 2, null, { timeout: 20_000 });
+        await host.waitForFunction(() => (window.__atonashiE2E.deliveredCount || 0) === 2, null, { timeout: 20_000 });
         await waitOfferRows(host, 'out', (rows) => rows.some((r) => r.status === 'Declined'), 'No declined row on the host');
         const labelled = await host.evaluate(() => Array.from(document.querySelectorAll('#transfers .transfer-out .transfer-device'))
           .filter((el) => getComputedStyle(el).display !== 'none').map((el) => el.textContent));
@@ -7114,48 +7315,81 @@ async function run() {
         console.log(`--- E2E (${label}): only to the ticked devices ---`);
         await host.click('#device-list .device:nth-child(1) input');
         await selectAndSend(host, [file('to-two.bin')]);
-        await host.waitForFunction(() => (window.__epheraE2E.deliveredCount || 0) === 4, null, { timeout: 20_000 });
+        await host.waitForFunction(() => (window.__atonashiE2E.deliveredCount || 0) === 4, null, { timeout: 20_000 });
         if ((await offerCounts(first)).received !== 1 || await recvDone(second) !== 2 || await recvDone(third) !== 2) throw new Error('An unticked device was sent to');
         const NOTE = 'To the ticked devices';
         await host.fill('#message-input', NOTE);
         await host.waitForFunction(() => !document.getElementById('send-message').disabled, null, { timeout: 10_000 });
         await host.click('#send-message');
         for (const g of [second, third]) {
-          await g.waitForFunction((t) => (window.__epheraE2E.receivedMessages || []).includes(t), NOTE, { timeout: 15_000 });
+          await g.waitForFunction((t) => (window.__atonashiE2E.receivedMessages || []).includes(t), NOTE, { timeout: 15_000 });
         }
-        await host.waitForFunction(() => (window.__epheraE2E.deliveredCount || 0) === 6, null, { timeout: 15_000 });
-        if ((await first.evaluate(() => window.__epheraE2E.receivedMessages || [])).length) throw new Error('A message reached an unticked device');
+        await host.waitForFunction(() => (window.__atonashiE2E.deliveredCount || 0) === 6, null, { timeout: 15_000 });
+        if ((await first.evaluate(() => window.__atonashiE2E.receivedMessages || [])).length) throw new Error('A message reached an unticked device');
 
         console.log(`--- E2E (${label}): a guest sends back ---`);
         await selectAndSend(second, [file('back.bin')]);
-        await second.waitForFunction(() => (window.__epheraE2E.deliveredCount || 0) === 1, null, { timeout: 20_000 });
+        await second.waitForFunction(() => (window.__atonashiE2E.deliveredCount || 0) === 1, null, { timeout: 20_000 });
         if (await recvDone(host) !== 1) throw new Error('The host did not get the file sent back');
 
         console.log(`--- E2E (${label}): the host's link to the server drops; it keeps its room ---`);
-        const hostPeer = await host.evaluate(() => window.__epheraE2E.peerId);
-        await host.evaluate(() => window.__epheraE2E.closeSignaling());
+        const hostPeer = await host.evaluate(() => window.__atonashiE2E.peerId);
+        await host.evaluate(() => window.__atonashiE2E.closeSignaling());
         await host.waitForFunction((old) => {
-          const s = window.__epheraE2E;
+          const s = window.__atonashiE2E;
           return s.signalingConnected === true && s.peerId && s.peerId !== old && s.localRole === 'owner' && s.roomSeats === 4;
         }, hostPeer, { timeout: 20_000 });
         await waitDevices(host, 3, 'Three devices after the host came back');
         for (const g of [first, second, third]) {
-          if ((await g.evaluate(() => window.__epheraE2E.localRole)) === 'owner') throw new Error('A guest took the room over');
+          if ((await g.evaluate(() => window.__atonashiE2E.localRole)) === 'owner') throw new Error('A guest took the room over');
         }
+
+        console.log(`--- E2E (${label}): one changes its network in the middle of a file and comes back as the device it was ---`);
+        const before = await devicesOf(host);
+        const delivered = await host.evaluate(() => window.__atonashiE2E.deliveredCount);
+        await host.click('#device-list .device:nth-child(3) input');
+        await selectAndSend(host, [{ name: 'cut-off.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(12 * MIB) }]);
+        await second.waitForFunction((n) => window.__atonashiE2E.recvBytes >= n, 3 * MIB, { timeout: 20_000 });
+        await second.evaluate(() => window.__e2eChangeNetwork());
+        await waitRowText(host, 'out', 'Paused at');
+        await waitDevices(host, 3, 'Three devices after one came back');
+        await host.waitForFunction((n) => window.__atonashiE2E.deliveredCount === n, delivered + 1, { timeout: 30_000 })
+          .catch(async () => { throw new Error(`The file did not go on to the device that came back: ${JSON.stringify(await devicesOf(host))}`); });
+        if (await recvDone(second) !== 3) throw new Error('The device that came back did not get the rest of its file');
+
+        console.log(`--- E2E (${label}): the host is without a network for a while, tries again as soon as there is one, and knows each device ---`);
+        await host.evaluate(() => window.__e2eChangeNetwork({ stayAway: true }));
+        await host.waitForFunction(() => window.__atonashiE2E.devices.every((d) => d.recovering), null, { timeout: 10_000 });
+        // The fourth pause is two seconds long.
+        await host.waitForFunction(() => /reconnect scheduled \(attempt 4\)/.test(document.getElementById('activity-timeline').textContent), null, { timeout: 10_000 });
+        const waited = await host.evaluate(async () => {
+          const from = performance.now();
+          window.__e2eDialledAt = 0;
+          window.__e2eNetworkBack();
+          while (!window.__e2eDialledAt) await new Promise((done) => { setTimeout(done, 20); });
+          return window.__e2eDialledAt - from;
+        });
+        if (waited > 1500) throw new Error(`With the network back, the next attempt came only after ${Math.round(waited)} ms`);
+        await waitDevices(host, 3, 'Three devices after the host was without a network');
+        const after = await devicesOf(host);
+        if (after.map((d) => d.name).join() !== before.map((d) => d.name).join() || after[0].peerId !== before[0].peerId || after[2].peerId !== before[2].peerId) {
+          throw new Error(`The devices are not the ones they were: ${JSON.stringify({ before, after })}`);
+        }
+        await host.click('#device-list .device:nth-child(3) input');
 
         console.log(`--- E2E (${label}): one leaves, one is removed ---`);
         await first.click('#disconnect');
-        await host.waitForFunction(() => / left$/.test(window.__epheraE2E.notice || '') && window.__epheraE2E.roomSeats === 3, null, { timeout: 15_000 });
+        await host.waitForFunction(() => / left$/.test(window.__atonashiE2E.notice || '') && window.__atonashiE2E.roomSeats === 3, null, { timeout: 15_000 });
         await waitDevices(host, 2, 'Two devices after one left');
         await host.click('#device-list .device:nth-child(2) .device-remove');
         await waitNotice(third, 'The host removed this device');
-        if (await third.evaluate(() => window.__epheraE2E.signalingConnected || !document.getElementById('disconnect').disabled)) throw new Error('The removed device stayed in its session');
-        await host.waitForFunction(() => window.__epheraE2E.roomSeats === 2 && !document.body.classList.contains('multi-device'), null, { timeout: 10_000 });
+        if (await third.evaluate(() => window.__atonashiE2E.signalingConnected || !document.getElementById('disconnect').disabled)) throw new Error('The removed device stayed in its session');
+        await host.waitForFunction(() => window.__atonashiE2E.roomSeats === 2 && !document.body.classList.contains('multi-device'), null, { timeout: 10_000 });
         await waitDevices(host, 1, 'One device after a removal');
         await selectAndSend(host, [file('last.bin')]);
-        await host.waitForFunction(() => (window.__epheraE2E.deliveredCount || 0) === 7, null, { timeout: 20_000 });
-        if (await recvDone(second) !== 3) throw new Error('The device left in the room did not get the last file');
-        console.log(`--- E2E (${label}) PASS: four devices, a wrong code, choosing devices, a decline, a message, a reply, the host back as owner, a leave and a removal ---`);
+        await host.waitForFunction(() => (window.__atonashiE2E.deliveredCount || 0) === 8, null, { timeout: 20_000 });
+        if (await recvDone(second) !== 4) throw new Error('The device left in the room did not get the last file');
+        console.log(`--- E2E (${label}) PASS: four devices, a wrong code, choosing devices, a decline, a message, a reply, the host back as owner, a change of network in the middle of a file, a host without a network, a leave and a removal ---`);
       } finally {
         for (const ctx of contexts) {
           try { await ctx.close(); } catch {}
@@ -7171,29 +7405,29 @@ async function run() {
       const { host: sender, guest: receiver, hostCtx, guestCtx } = await connectPair({ label, guestExtra: '&askEachBatch=1' });
       try {
         await receiver.evaluate(() => document.getElementById('ready-download').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): accepted while the connection is down ---`);
         await selectAndSend(sender, [{ name: 'later.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(64 * 1024) }]);
         await waitOfferRows(receiver, 'in', (r) => r.length === 1 && r[0].actions.join() === 'Accept,Decline', 'Offer of later.bin');
         await waitOfferRows(sender, 'out', (r) => r.length === 1, 'Waiting row for later.bin');
-        await sender.evaluate(() => window.__epheraE2E.dropLink());
+        await sender.evaluate(() => window.__atonashiE2E.dropLink());
         await waitOfferRows(receiver, 'in', (r) => r[0].status === 'Waiting for your answer · connection lost', 'Offer while the connection is down');
         await waitOfferRows(sender, 'out', (r) => r[0].status === 'Paused · connection lost', 'Waiting row while the connection is down');
         await clickOfferAction(receiver, 0, 'Accept');
         await waitOfferRows(receiver, 'in', (r) => r[0].status === 'Accepted · waiting for the connection', 'Accepted while down');
-        await sender.waitForFunction(() => (window.__epheraE2E.deliveredDownloadCount || 0) === 1, null, { timeout: 40_000 });
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredDownloadCount || 0) === 1, null, { timeout: 40_000 });
         if ((await offerRows(receiver, 'in')).length !== 0) throw new Error('The accepted offer kept its row');
 
         console.log(`--- E2E (${label}): withdrawn while the connection is down ---`);
         await selectAndSend(sender, [{ name: 'gone.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(1000) }]);
         await waitOfferRows(receiver, 'in', (r) => r.length === 1 && r[0].actions.length === 2, 'Offer of gone.bin');
         await waitOfferRows(sender, 'out', (r) => r.length === 1 && r[0].cancel, 'Waiting row for gone.bin');
-        await sender.evaluate(() => window.__epheraE2E.dropLink());
+        await sender.evaluate(() => window.__atonashiE2E.dropLink());
         await waitOfferRows(sender, 'out', (r) => r[0].status === 'Paused · connection lost', 'gone.bin paused');
         await sender.evaluate(() => document.querySelector('#transfers .transfer-out .offer').parentElement.querySelector('.transfer-cancel').click());
         await waitOfferRows(sender, 'out', (r) => r[0].status === 'Cancelled', 'gone.bin cancelled');
-        await receiver.waitForFunction(() => window.__epheraE2E.transportOpen === true && window.__epheraE2E.passphraseVerified === true, null, { timeout: 40_000 });
+        await receiver.waitForFunction(() => window.__atonashiE2E.transportOpen === true && window.__atonashiE2E.passphraseVerified === true, null, { timeout: 40_000 });
         const rows = await waitOfferRows(receiver, 'in', (r) => r[0].status === 'Withdrawn', 'gone.bin withdrawn after the connection came back', 30_000);
         if (rows[0].outcome !== 'The other device did not offer these again after the connection came back.') throw new Error(`Withdrawn: ${JSON.stringify(rows[0])}`);
         const counts = [await offerCounts(sender), await offerCounts(receiver)];
@@ -7224,15 +7458,15 @@ async function run() {
 
       try {
         await sender.goto(`${appBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}&protoFeatures=${BEFORE_STAGE_37}${secretHash}`, { waitUntil: 'domcontentloaded' });
-        await sender.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created', null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
         await sender.evaluate(() => document.getElementById('clear-passphrase').click());
         await receiver.goto(`${appBaseUrl}/index.html?e2e=1&role=join&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
         await Promise.all([
-          sender.waitForFunction(() => window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
-          receiver.waitForFunction(() => window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 }),
+          sender.waitForFunction(() => window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
         ]);
         await receiver.evaluate(() => document.getElementById('ready-download').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         await sender.evaluate(() => {
           window.__e2eTamper = (frame) => {
             if (frame[0] !== 0x05 || (frame[1] & 0x80) !== 0 || frame[9] !== 0) return frame;
@@ -7251,11 +7485,11 @@ async function run() {
           };
         });
         const refused = async (name, statedSize) => {
-          const before = await receiver.evaluate(() => window.__epheraE2E.recvAbortCount || 0);
+          const before = await receiver.evaluate(() => window.__atonashiE2E.recvAbortCount || 0);
           await sender.evaluate((size) => { window.__e2eStatedSize = size; }, statedSize);
           await sendOneFile(sender, name, crypto.randomBytes(100 * 1024));
-          await receiver.waitForFunction((n) => (window.__epheraE2E.recvAbortCount || 0) > n, before, { timeout: 20_000 });
-          return receiver.evaluate(() => ({ error: window.__epheraE2E.error, taken: window.__epheraE2E.recvBytes || 0 }));
+          await receiver.waitForFunction((n) => (window.__atonashiE2E.recvAbortCount || 0) > n, before, { timeout: 20_000 });
+          return receiver.evaluate(() => ({ error: window.__atonashiE2E.error, taken: window.__atonashiE2E.recvBytes || 0 }));
         };
 
         console.log(`--- E2E (${label}): a message that says it is 100 KB is refused before any of it is taken in ---`);
@@ -7267,9 +7501,9 @@ async function run() {
         const endless = await refused('forged-short', 1024);
         if (endless.error !== 'Message too long') throw new Error(`Endless message: ${JSON.stringify(endless)}`);
 
-        const shown = await receiver.evaluate(() => (window.__epheraE2E.receivedMessages || []).length);
+        const shown = await receiver.evaluate(() => (window.__atonashiE2E.receivedMessages || []).length);
         if (shown !== 0 || downloads !== 0) throw new Error(`A forged message got through (shown=${shown}, downloads=${downloads})`);
-        if (!(await receiver.evaluate(() => window.__epheraE2E.transportOpen))) throw new Error('The refusals tore the connection down');
+        if (!(await receiver.evaluate(() => window.__atonashiE2E.transportOpen))) throw new Error('The refusals tore the connection down');
 
         console.log(`--- E2E (${label}): in a room, what only a connection without the server carries is ignored ---`);
         // Stage 36: an app frame (META, reserved domain, flag 0x08) stands in for the server's
@@ -7288,7 +7522,7 @@ async function run() {
           window.__e2eRawSend(frame);
         });
         await receiver.waitForTimeout(1000);
-        const afterApp = await receiver.evaluate(() => ({ compatible: window.__epheraE2E.capabilitiesCompatible, open: window.__epheraE2E.transportOpen }));
+        const afterApp = await receiver.evaluate(() => ({ compatible: window.__atonashiE2E.capabilitiesCompatible, open: window.__atonashiE2E.transportOpen }));
         if (afterApp.compatible !== true || afterApp.open !== true) throw new Error(`An app frame was taken in a room: ${JSON.stringify(afterApp)}`);
       } finally {
         try { await senderCtx.close(); } catch {}
@@ -7306,20 +7540,20 @@ async function run() {
       const ctxB = await newContext({});
       const a = await ctxA.newPage();
       const b = await ctxB.newPage();
-      const state = (page) => page.evaluate(() => window.__epheraE2E.nearby || null);
+      const state = (page) => page.evaluate(() => window.__atonashiE2E.nearby || null);
       const sees = (page, name) => page.waitForFunction(
-        (n) => { const s = window.__epheraE2E.nearby; return !!s && s.on && (n === null ? s.peers.length === 0 : s.peers.includes(n)); },
+        (n) => { const s = window.__atonashiE2E.nearby; return !!s && s.on && (n === null ? s.peers.length === 0 : s.peers.includes(n)); },
         name,
         { timeout: 15_000 },
       );
       const asked = (page) => page.waitForFunction(() => {
-        const s = window.__epheraE2E.nearby;
+        const s = window.__atonashiE2E.nearby;
         return !!s && s.asked !== '' && !document.getElementById('nearby-request').hidden;
       }, null, { timeout: 10_000 });
       try {
         for (const page of [a, b]) {
           await page.goto(`${appBaseUrl}/index.html?e2e=1&dashboard=1`, { waitUntil: 'domcontentloaded' });
-          await page.waitForFunction(() => { const s = window.__epheraE2E.nearby; return !!s && s.on && s.self !== ''; }, null, { timeout: 15_000 });
+          await page.waitForFunction(() => { const s = window.__atonashiE2E.nearby; return !!s && s.on && s.self !== ''; }, null, { timeout: 15_000 });
         }
         const nameA = (await state(a)).self;
         const nameB = (await state(b)).self;
@@ -7331,7 +7565,7 @@ async function run() {
         await sees(a, null);
         await b.check('#nearby-visible');
         // A new visit to the network: a new name.
-        await b.waitForFunction(() => { const s = window.__epheraE2E.nearby; return !!s && s.on && s.self !== ''; }, null, { timeout: 15_000 });
+        await b.waitForFunction(() => { const s = window.__atonashiE2E.nearby; return !!s && s.on && s.self !== ''; }, null, { timeout: 15_000 });
         const nameB2 = (await state(b)).self;
         await sees(a, nameB2);
 
@@ -7347,18 +7581,18 @@ async function run() {
         const request = await b.textContent('#nearby-request-text');
         if (!request.startsWith(`${nameA} (`)) throw new Error(`Request reads: ${request}`);
         await b.click('#nearby-decline');
-        await a.waitForFunction((n) => window.__epheraE2E.nearby.note === `${n} said no.`, nameB2, { timeout: 10_000 });
+        await a.waitForFunction((n) => window.__atonashiE2E.nearby.note === `${n} said no.`, nameB2, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): asked again, the other says yes, and they are connected ---`);
         await a.click('#nearby-list button[data-id]');
         await asked(b);
         await b.click('#nearby-accept');
         for (const page of [a, b]) {
-          await page.waitForFunction(() => window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 });
+          await page.waitForFunction(() => window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 });
         }
         const codes = [];
         for (const page of [a, b]) {
-          const handle = await page.waitForFunction(() => window.__epheraE2E.securityCode || false, null, { timeout: 10_000 });
+          const handle = await page.waitForFunction(() => window.__atonashiE2E.securityCode || false, null, { timeout: 10_000 });
           codes.push(await handle.jsonValue());
         }
         const passphrases = await Promise.all([a, b].map((page) => page.inputValue('#passphrase')));
@@ -7372,7 +7606,7 @@ async function run() {
         await a.fill('#message-input', 'Hello, nearby');
         await a.waitForFunction(() => !document.getElementById('send-message').disabled, null, { timeout: 10_000 });
         await a.click('#send-message');
-        await b.waitForFunction(() => (window.__epheraE2E.receivedMessages || []).includes('Hello, nearby'), null, { timeout: 15_000 });
+        await b.waitForFunction(() => (window.__atonashiE2E.receivedMessages || []).includes('Hello, nearby'), null, { timeout: 15_000 });
       } finally {
         try { await ctxA.close(); } catch {}
         try { await ctxB.close(); } catch {}
@@ -7412,7 +7646,7 @@ async function run() {
       const pair = await connectPair({ label, guestExtra: '&autoReady=1', hostHash: `&linkKey=${key}`, guestHash: `&linkKey=${key}`, initScript: recordSocketSends });
       try {
         for (const [name, page] of [['host', pair.host], ['guest', pair.guest]]) {
-          await page.waitForFunction(() => window.__epheraE2E.linkKeyMatched === 1, null, { timeout: 20_000 });
+          await page.waitForFunction(() => window.__atonashiE2E.linkKeyMatched === 1, null, { timeout: 20_000 });
           const s = await page.evaluate(() => ({
             url: location.href.includes('linkKey'),
             checked: document.getElementById('security-checked').hidden ? '' : document.getElementById('security-checked').textContent,
@@ -7425,9 +7659,9 @@ async function run() {
         if (new URLSearchParams(invite.hash.slice(1)).get('linkKey') !== key || invite.search.includes('linkKey')) {
           throw new Error(`The host's invite does not carry its secret after the #: ${invite.href}`);
         }
-        await pair.host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await pair.host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         await selectAndSend(pair.host, [{ name: 'by-link.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(200 * 1024) }]);
-        await pair.host.waitForFunction(() => (window.__epheraE2E.deliveredCount || 0) === 1, null, { timeout: 20_000 });
+        await pair.host.waitForFunction(() => (window.__atonashiE2E.deliveredCount || 0) === 1, null, { timeout: 20_000 });
       } finally {
         await closePair(pair);
       }
@@ -7438,10 +7672,10 @@ async function run() {
         await Promise.all([bad.host, bad.guest].map((p) => waitNotice(p, 'The invite link did not match', 25_000)));
         for (const page of [bad.host, bad.guest]) {
           const s = await page.evaluate(() => ({
-            failed: window.__epheraE2E.linkKeyFailed || 0,
-            matched: window.__epheraE2E.linkKeyMatched || 0,
-            verified: window.__epheraE2E.passphraseVerified === true,
-            delivered: window.__epheraE2E.deliveredCount || 0,
+            failed: window.__atonashiE2E.linkKeyFailed || 0,
+            matched: window.__atonashiE2E.linkKeyMatched || 0,
+            verified: window.__atonashiE2E.passphraseVerified === true,
+            delivered: window.__atonashiE2E.deliveredCount || 0,
           }));
           if (s.failed !== 1 || s.matched !== 0 || s.verified || s.delivered !== 0) throw new Error(`After a changed link: ${JSON.stringify(s)}`);
         }
@@ -7453,10 +7687,10 @@ async function run() {
       const OLD = 'capabilities-v1,ready-v1,meaning-v1,receipt-v1,receipt-v2,secure-passphrase-v1,flow-v1,link-binding-v1,resume-v1,text-v1,offer-v1,alive-v1,code-v1,pq-v1,fingerprint-v1';
       const old = await connectPair({ label: `${label}-old`, hostExtra: `&protoFeatures=${OLD}`, guestHash: `&linkKey=${key}`, verify: false });
       try {
-        await old.guest.waitForFunction(() => window.__epheraE2E.transportOpen === true, null, { timeout: 20_000 });
+        await old.guest.waitForFunction(() => window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 });
         await old.guest.fill('#message-input', 'Only after the link is checked');
         // The passphrase is checked on its own, and once confirmed it does not stand in for the link.
-        await old.guest.waitForFunction(() => window.__epheraE2E.passphraseVerified === true, null, { timeout: 20_000 });
+        await old.guest.waitForFunction(() => window.__atonashiE2E.passphraseVerified === true, null, { timeout: 20_000 });
         await old.guest.waitForFunction(
           () => document.getElementById('message-hint').textContent === 'The other device cannot check this invite link: make a new invite there and open it again',
           null,
@@ -7475,20 +7709,20 @@ async function run() {
       // carries the whole 256-bit digest, not just the eight characters on screen.
       const pair = await connectPair({ label });
       const state = (page) => page.evaluate(() => ({
-        text: window.__epheraE2E.checkState || '',
-        by: window.__epheraE2E.checkedBy || [],
-        mismatches: window.__epheraE2E.checkMismatches || 0,
-        notice: window.__epheraE2E.notice || '',
+        text: window.__atonashiE2E.checkState || '',
+        by: window.__atonashiE2E.checkedBy || [],
+        mismatches: window.__atonashiE2E.checkMismatches || 0,
+        notice: window.__atonashiE2E.notice || '',
         checked: document.getElementById('security-checked').hidden ? '' : document.getElementById('security-checked').textContent,
       }));
       const showOn = async (page) => {
         await page.evaluate(() => document.getElementById('check-show').click());
-        const handle = await page.waitForFunction(() => window.__epheraE2E.checkQrPayload || false, null, { timeout: 10_000 });
+        const handle = await page.waitForFunction(() => window.__atonashiE2E.checkQrPayload || false, null, { timeout: 10_000 });
         return handle.jsonValue();
       };
       try {
         for (const page of [pair.host, pair.guest]) {
-          await page.waitForFunction(() => !!window.__epheraE2E.securityCode && !document.getElementById('security-scan').hidden, null, { timeout: 10_000 });
+          await page.waitForFunction(() => !!window.__atonashiE2E.securityCode && !document.getElementById('security-scan').hidden, null, { timeout: 10_000 });
         }
         const fromHost = await showOn(pair.host);
         if (!/^ephera-check:[A-Za-z0-9_-]{43}$/.test(fromHost) || await pair.host.evaluate(() => document.getElementById('check-qr').hidden)) {
@@ -7496,23 +7730,23 @@ async function run() {
         }
 
         console.log(`--- E2E (${label}): a QR code that is not a check code, then a code that differs ---`);
-        if (await pair.guest.evaluate(() => window.__epheraE2E.applyCheckRaw('https://example.com/'))) throw new Error('A web address was taken for a check code');
+        if (await pair.guest.evaluate(() => window.__atonashiE2E.applyCheckRaw('https://example.com/'))) throw new Error('A web address was taken for a check code');
         let s = await state(pair.guest);
-        if (!s.text.startsWith('That is not an Ephera security code') || s.mismatches !== 0) throw new Error(`Not a check code: ${JSON.stringify(s)}`);
+        if (!s.text.startsWith('That is not an Atonashi security code') || s.mismatches !== 0) throw new Error(`Not a check code: ${JSON.stringify(s)}`);
         const differs = `${fromHost.slice(0, -1)}${fromHost.endsWith('A') ? 'B' : 'A'}`;
-        await pair.guest.evaluate((raw) => window.__epheraE2E.applyCheckRaw(raw), differs);
+        await pair.guest.evaluate((raw) => window.__atonashiE2E.applyCheckRaw(raw), differs);
         s = await state(pair.guest);
         if (s.mismatches !== 1 || s.notice !== 'The security codes are different' || s.by[0] !== '' || s.checked) throw new Error(`A different code: ${JSON.stringify(s)}`);
 
         console.log(`--- E2E (${label}): the same code, scanned each way ---`);
-        await pair.guest.evaluate((raw) => window.__epheraE2E.applyCheckRaw(raw), fromHost);
+        await pair.guest.evaluate((raw) => window.__atonashiE2E.applyCheckRaw(raw), fromHost);
         s = await state(pair.guest);
         if (s.text !== 'Same code on both devices: nobody is in between.' || s.by[0] !== 'scan' || s.checked !== 'Nobody is in between: the codes matched when scanned.') {
           throw new Error(`The same code: ${JSON.stringify(s)}`);
         }
         const fromGuest = await showOn(pair.guest);
         if (fromGuest !== fromHost) throw new Error(`The two devices show different digests: ${fromHost} and ${fromGuest}`);
-        await pair.host.evaluate((raw) => window.__epheraE2E.applyCheckRaw(raw), fromGuest);
+        await pair.host.evaluate((raw) => window.__atonashiE2E.applyCheckRaw(raw), fromGuest);
         s = await state(pair.host);
         if (s.by[0] !== 'scan' || s.checked !== 'Nobody is in between: the codes matched when scanned.') throw new Error(`The host after scanning: ${JSON.stringify(s)}`);
       } finally {
@@ -7529,11 +7763,11 @@ async function run() {
       const { host, guest } = pair;
       const NOTE = 'Burn after reading: 4417 0012 3456 7890';
       const once = (page) => page.evaluate(() => ({
-        waiting: window.__epheraE2E.seenOnceWaiting || 0,
-        opened: window.__epheraE2E.seenOnceOpened || 0,
-        closed: window.__epheraE2E.seenOnceClosed || 0,
-        downloads: (window.__epheraE2E.downloadsOffered || 0) + (window.__epheraE2E.downloadsHeld || 0),
-        messages: window.__epheraE2E.receivedMessages || [],
+        waiting: window.__atonashiE2E.seenOnceWaiting || 0,
+        opened: window.__atonashiE2E.seenOnceOpened || 0,
+        closed: window.__atonashiE2E.seenOnceClosed || 0,
+        downloads: (window.__atonashiE2E.downloadsOffered || 0) + (window.__atonashiE2E.downloadsHeld || 0),
+        messages: window.__atonashiE2E.receivedMessages || [],
         open: !document.getElementById('seen-once-view').hidden,
         rows: Array.from(document.querySelectorAll('#transfers .transfer-in')).filter((r) => !r.hidden).map((r) => ({
           title: r.querySelector('.transfer-title').textContent,
@@ -7558,7 +7792,7 @@ async function run() {
         await host.check('#seen-once');
         await host.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
         await host.click('#send-file');
-        await guest.waitForFunction(() => window.__epheraE2E.seenOnceWaiting === 1, null, { timeout: 15_000 });
+        await guest.waitForFunction(() => window.__atonashiE2E.seenOnceWaiting === 1, null, { timeout: 15_000 });
         await waitRowText(host, 'out', 'The other device has it to see once.', 15_000);
         let s = await once(guest);
         const row = s.rows.find((r) => r.title === 'A photo to see once');
@@ -7593,7 +7827,7 @@ async function run() {
         await host.check('#message-once');
         await host.waitForFunction(() => !document.getElementById('send-message').disabled, null, { timeout: 10_000 });
         await host.click('#send-message');
-        await guest.waitForFunction(() => window.__epheraE2E.seenOnceWaiting === 1, null, { timeout: 15_000 });
+        await guest.waitForFunction(() => window.__atonashiE2E.seenOnceWaiting === 1, null, { timeout: 15_000 });
         await waitRowText(host, 'out', 'The other device has it to read once.', 15_000);
         s = await once(guest);
         if (s.text.includes(NOTE) || s.messages.includes(NOTE) || !s.rows.some((r) => r.title === 'A message to read once' && r.actions.join() === 'Read')) {
@@ -7678,11 +7912,11 @@ async function run() {
       const { host, guest } = pair;
       const TEXT = 'Room 12. The code is 4417.\nनमस्ते, and nothing else.';
       const once = (page) => page.evaluate(() => ({
-        waiting: window.__epheraE2E.seenOnceWaiting || 0,
-        closed: window.__epheraE2E.seenOnceClosed || 0,
-        downloads: (window.__epheraE2E.downloadsOffered || 0) + (window.__epheraE2E.downloadsHeld || 0),
+        waiting: window.__atonashiE2E.seenOnceWaiting || 0,
+        closed: window.__atonashiE2E.seenOnceClosed || 0,
+        downloads: (window.__atonashiE2E.downloadsOffered || 0) + (window.__atonashiE2E.downloadsHeld || 0),
         open: !document.getElementById('seen-once-view').hidden,
-        media: window.__epheraE2E.seenOnceMedia || null,
+        media: window.__atonashiE2E.seenOnceMedia || null,
         rows: Array.from(document.querySelectorAll('#transfers .transfer-in')).filter((r) => !r.hidden).map((r) => ({
           title: r.querySelector('.transfer-title').textContent,
           outcome: r.querySelector('.transfer-outcome').textContent,
@@ -7705,16 +7939,17 @@ async function run() {
         if (webm.length < 500 || webm.readUInt32BE(0) !== 0x1a45dfa3) throw new Error(`The test video was not made: ${webm.length} bytes`);
 
         console.log(`--- E2E (${label}): a video, played once ---`);
-        await sendShown([{ name: 'clip.webm', mimeType: 'video/webm', buffer: webm }]);
-        await guest.waitForFunction(() => window.__epheraE2E.seenOnceWaiting === 1, null, { timeout: 15_000 });
+        // A name that no security code has among its four words (client/spoken-code.js): "clip" is one.
+        await sendShown([{ name: 'birthday.webm', mimeType: 'video/webm', buffer: webm }]);
+        await guest.waitForFunction(() => window.__atonashiE2E.seenOnceWaiting === 1, null, { timeout: 15_000 });
         await waitRowText(host, 'out', 'The other device has it to see once. It keeps no copy, and the video is gone once seen.', 15_000);
         let s = await once(guest);
-        if (!s.rows.some((r) => r.title === 'A video to see once' && r.actions.join() === 'Play') || s.downloads !== 0 || s.text.includes('clip')) {
+        if (!s.rows.some((r) => r.title === 'A video to see once' && r.actions.join() === 'Play') || s.downloads !== 0 || s.text.includes('birthday')) {
           throw new Error(`The video waiting: ${JSON.stringify({ ...s, text: undefined })}`);
         }
         await press(guest, 'Play');
         await guest.waitForFunction(() => {
-          const m = window.__epheraE2E.seenOnceMedia;
+          const m = window.__atonashiE2E.seenOnceMedia;
           return !document.getElementById('seen-once-view').hidden && !document.getElementById('seen-once-media').hidden && m && m.width === 160;
         }, null, { timeout: 10_000 });
         const url = await guest.evaluate(() => document.getElementById('seen-once-media').src);
@@ -7736,14 +7971,14 @@ async function run() {
 
         console.log(`--- E2E (${label}): a recording, heard once ---`);
         await sendShown([{ name: 'voice.wav', mimeType: 'audio/wav', buffer: makeWav() }]);
-        await guest.waitForFunction(() => window.__epheraE2E.seenOnceWaiting === 1, null, { timeout: 15_000 });
+        await guest.waitForFunction(() => window.__atonashiE2E.seenOnceWaiting === 1, null, { timeout: 15_000 });
         await waitRowText(host, 'out', 'The other device has it to hear once.', 15_000);
         s = await once(guest);
         if (!s.rows.some((r) => r.title === 'A recording to hear once' && r.actions.join() === 'Play')) throw new Error(`The recording waiting: ${JSON.stringify(s.rows)}`);
-        await guest.evaluate(() => { window.__epheraE2E.seenOnceMedia = null; });
+        await guest.evaluate(() => { window.__atonashiE2E.seenOnceMedia = null; });
         await press(guest, 'Play');
         await guest.waitForFunction(() => {
-          const m = window.__epheraE2E.seenOnceMedia;
+          const m = window.__atonashiE2E.seenOnceMedia;
           return m && m.width === 0 && m.duration > 0.4 && document.getElementById('seen-once-media').classList.contains('is-sound');
         }, null, { timeout: 10_000 });
         await guest.click('#seen-once-close');
@@ -7756,7 +7991,7 @@ async function run() {
           { name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from(TEXT) },
           { name: 'beach.png', mimeType: 'image/png', buffer: PNG_1PX },
         ]);
-        await guest.waitForFunction(() => window.__epheraE2E.seenOnceWaiting === 2, null, { timeout: 15_000 });
+        await guest.waitForFunction(() => window.__atonashiE2E.seenOnceWaiting === 2, null, { timeout: 15_000 });
         s = await once(guest);
         if (s.text.includes('4417') || !s.rows.some((r) => r.title === 'A text to read once' && r.actions.join() === 'Read')
           || !s.rows.some((r) => r.title === 'A photo to see once' && r.actions.join() === 'See')) {
@@ -7782,15 +8017,15 @@ async function run() {
         await closePair(pair);
       }
 
-      console.log(`--- E2E (${label}): an older Ephera is sent photos to see once, nothing else ---`);
+      console.log(`--- E2E (${label}): an older Atonashi is sent photos to see once, nothing else ---`);
       const old = await connectPair({ label: `${label}-old`, guestExtra: `&protoFeatures=${BEFORE_STAGE_45}` });
       try {
         await old.host.setInputFiles('#file-input', [{ name: 'voice.wav', mimeType: 'audio/wav', buffer: makeWav() }]);
         await old.host.waitForFunction(() => !document.getElementById('seen-once-row').hidden, null, { timeout: 10_000 });
         await old.host.check('#seen-once');
         await old.host.waitForFunction(() => document.getElementById('send-gate-reason').textContent
-          === 'The other device runs an older Ephera: reload it there to show videos, recordings or texts once', null, { timeout: 10_000 });
-        if (!(await old.host.evaluate(() => document.getElementById('send-file').disabled))) throw new Error('Send was open for a recording to an older Ephera');
+          === 'The other device runs an older Atonashi: reload it there to show videos, recordings or texts once', null, { timeout: 10_000 });
+        if (!(await old.host.evaluate(() => document.getElementById('send-file').disabled))) throw new Error('Send was open for a recording to an older Atonashi');
         await old.host.setInputFiles('#file-input', [{ name: 'beach.png', mimeType: 'image/png', buffer: PNG_1PX }]);
         await old.host.check('#seen-once');
         await old.host.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
@@ -7855,7 +8090,7 @@ async function run() {
         await host.waitForFunction(() => document.getElementById('status').textContent === 'Choose a video: the recording of your screen', null, { timeout: 5_000 });
         const webm = await makeWebm(host);
         await host.setInputFiles('#recording-input', [{ name: 'screen.webm', mimeType: 'video/webm', buffer: webm }]);
-        await guest.waitForFunction(() => window.__epheraE2E.seenOnceWaiting === 1, null, { timeout: 15_000 });
+        await guest.waitForFunction(() => window.__atonashiE2E.seenOnceWaiting === 1, null, { timeout: 15_000 });
         await waitRowText(host, 'out', 'The other device has it to see once. It keeps no copy, and the video is gone once seen.', 15_000);
         const after = await host.evaluate(() => ({
           chosen: document.getElementById('send-selection-summary').textContent,
@@ -7867,7 +8102,7 @@ async function run() {
             title: r.querySelector('.transfer-title').textContent,
             actions: Array.from(r.querySelectorAll('.transfer-action')).map((b) => b.textContent),
           })),
-          downloads: (window.__epheraE2E.downloadsOffered || 0) + (window.__epheraE2E.downloadsHeld || 0),
+          downloads: (window.__atonashiE2E.downloadsOffered || 0) + (window.__atonashiE2E.downloadsHeld || 0),
         }));
         if (!after.chosen.includes('chosen.txt') || after.box || after.button
           || !waiting.rows.some((r) => r.title === 'A video to see once' && r.actions.join() === 'Play') || waiting.downloads) {
@@ -7906,13 +8141,13 @@ async function run() {
         await guest.click('#seen-once-close');
         const going = await guest.evaluate(() => {
           const view = document.getElementById('seen-once-view');
-          return { shown: !view.hidden, dissolving: view.getAnimations().length > 0, closed: window.__epheraE2E.seenOnceClosed || 0 };
+          return { shown: !view.hidden, dissolving: view.getAnimations().length > 0, closed: window.__atonashiE2E.seenOnceClosed || 0 };
         });
         if (!going.shown || !going.dissolving || going.closed) throw new Error(`${label}: closing: ${JSON.stringify(going)}`);
         await guest.waitForFunction(() => document.getElementById('seen-once-view').hidden, null, { timeout: 5_000 });
         const gone = await guest.evaluate(() => ({
           src: document.getElementById('seen-once-media').getAttribute('src'),
-          closed: window.__epheraE2E.seenOnceClosed || 0,
+          closed: window.__atonashiE2E.seenOnceClosed || 0,
           left: document.getElementById('seen-once-view').getAnimations().length,
           button: document.getElementById('seen-once-close').disabled,
         }));
@@ -8010,7 +8245,7 @@ async function run() {
       // The picture arrives, and keeps moving.
       const watchPicture = async (viewer) => {
         await viewer.waitForFunction(() => {
-          const p = window.__epheraE2E.screenPicture;
+          const p = window.__atonashiE2E.screenPicture;
           return p && p.width === 640 && p.height === 360 && !document.getElementById('screen-view').hidden;
         }, null, { timeout: 20_000 });
         const frames = () => viewer.evaluate(() => document.getElementById('screen-video').getVideoPlaybackQuality().totalVideoFrames);
@@ -8020,7 +8255,7 @@ async function run() {
         if (later - first < 5) throw new Error(`The picture does not move: ${first} then ${later} frames`);
       };
       const showing = (page) => page.evaluate(() => ({
-        on: window.__epheraE2E.screenShowing === true,
+        on: window.__atonashiE2E.screenShowing === true,
         button: document.getElementById('show-screen').textContent,
         ended: !window.__e2eScreenTrack || window.__e2eScreenTrack.readyState === 'ended',
       }));
@@ -8033,9 +8268,9 @@ async function run() {
       };
       try {
         console.log(`--- E2E (${label}): asked first, nothing sent before Watch ---`);
-        const madeBefore = await host.evaluate(() => window.__epheraE2E.transportsMade || 0);
+        const madeBefore = await host.evaluate(() => window.__atonashiE2E.transportsMade || 0);
         await startShowing(host);
-        await guest.waitForFunction(() => (window.__epheraE2E.screenInvited || 0) === 1, null, { timeout: 10_000 });
+        await guest.waitForFunction(() => (window.__atonashiE2E.screenInvited || 0) === 1, null, { timeout: 10_000 });
         let row = await lastRow(guest, 'in');
         if (row.title !== 'A screen to watch' || row.actions.join() !== 'Watch,No thanks' || !(await guest.evaluate(() => document.getElementById('screen-view').hidden))) {
           throw new Error(`The invitation: ${JSON.stringify(row)}`);
@@ -8051,7 +8286,7 @@ async function run() {
           throw new Error(`The asking side: ${JSON.stringify(row)}`);
         }
         await host.waitForTimeout(500);
-        const sentBefore = await host.evaluate(() => window.__epheraE2E.screenBytesSent());
+        const sentBefore = await host.evaluate(() => window.__atonashiE2E.screenBytesSent());
         if (sentBefore !== 0) throw new Error(`${sentBefore} bytes of picture went before Watch`);
         // Stage 48: what a request of its own that was taken back leaves on the showing side, a
         // line the other device knows nothing of. The picture must not go on that one.
@@ -8061,29 +8296,29 @@ async function run() {
         await press(guest, 'Watch');
         await watchPicture(guest);
         await waitLast(host, 'out', (r) => r.outcome === 'They see your screen now, live. Nothing of it is recorded.', 'The showing side while watched');
-        if ((await host.evaluate(() => window.__epheraE2E.transportsMade || 0)) !== madeBefore) throw new Error('A new connection was made for the screen');
-        if ((await host.evaluate(() => window.__epheraE2E.screenBytesSent())) < 1000) throw new Error('The picture did not go over the connection');
+        if ((await host.evaluate(() => window.__atonashiE2E.transportsMade || 0)) !== madeBefore) throw new Error('A new connection was made for the screen');
+        if ((await host.evaluate(() => window.__atonashiE2E.screenBytesSent())) < 1000) throw new Error('The picture did not go over the connection');
 
         console.log(`--- E2E (${label}): Stop watching, and the screen is no longer taken ---`);
         await guest.keyboard.press('Escape');
         await guest.waitForFunction(() => document.getElementById('screen-view').hidden && !document.getElementById('screen-video').srcObject, null, { timeout: 5_000 });
         await waitLast(guest, 'in', (r) => r.outcome === 'You stopped watching. Nothing of it was kept.' && r.actions.length === 0, 'The watching side after stopping');
         await waitLast(host, 'out', (r) => r.outcome === 'They stopped watching.', 'The showing side after they stopped');
-        await host.waitForFunction(() => window.__epheraE2E.screenShowing === false, null, { timeout: 5_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.screenShowing === false, null, { timeout: 5_000 });
         let st = await showing(host);
         if (!st.ended || st.button !== 'Show my screen') throw new Error(`Still taking the screen: ${JSON.stringify(st)}`);
 
         console.log(`--- E2E (${label}): No thanks ---`);
         await startShowing(host);
-        await guest.waitForFunction(() => (window.__epheraE2E.screenInvited || 0) === 2, null, { timeout: 10_000 });
+        await guest.waitForFunction(() => (window.__atonashiE2E.screenInvited || 0) === 2, null, { timeout: 10_000 });
         await press(guest, 'No thanks');
         await waitLast(host, 'out', (r) => r.outcome === 'They chose not to watch. Nothing was sent.', 'The showing side after No thanks');
-        await host.waitForFunction(() => window.__epheraE2E.screenShowing === false, null, { timeout: 5_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.screenShowing === false, null, { timeout: 5_000 });
 
         console.log(`--- E2E (${label}): the showing side stops ---`);
         await startShowing(host);
-        await guest.waitForFunction(() => (window.__epheraE2E.screenInvited || 0) === 3, null, { timeout: 10_000 });
-        await guest.evaluate(() => { window.__epheraE2E.screenPicture = null; });
+        await guest.waitForFunction(() => (window.__atonashiE2E.screenInvited || 0) === 3, null, { timeout: 10_000 });
+        await guest.evaluate(() => { window.__atonashiE2E.screenPicture = null; });
         await press(guest, 'Watch');
         await watchPicture(guest);
         await host.click('#show-screen');
@@ -8094,19 +8329,19 @@ async function run() {
 
         console.log(`--- E2E (${label}): the other way round, on the same connection ---`);
         await startShowing(guest);
-        await host.waitForFunction(() => (window.__epheraE2E.screenInvited || 0) === 1, null, { timeout: 10_000 });
+        await host.waitForFunction(() => (window.__atonashiE2E.screenInvited || 0) === 1, null, { timeout: 10_000 });
         await press(host, 'Watch');
         await watchPicture(host);
         await host.click('#screen-stop-watching');
         await host.waitForFunction(() => document.getElementById('screen-view').hidden, null, { timeout: 5_000 });
-        await guest.waitForFunction(() => window.__epheraE2E.screenShowing === false, null, { timeout: 5_000 });
+        await guest.waitForFunction(() => window.__atonashiE2E.screenShowing === false, null, { timeout: 5_000 });
 
         // Stage 49: a screen with its sound, in both ears, which the watching side can turn off.
         console.log(`--- E2E (${label}): with its sound ---`);
         await host.evaluate(() => { window.__e2eScreenSound = true; });
-        const silent = await guest.evaluate(() => window.__epheraE2E.screenInvited);
+        const silent = await guest.evaluate(() => window.__atonashiE2E.screenInvited);
         await startShowing(host);
-        await guest.waitForFunction((n) => window.__epheraE2E.screenInvited === n, silent + 1, { timeout: 10_000 });
+        await guest.waitForFunction((n) => window.__atonashiE2E.screenInvited === n, silent + 1, { timeout: 10_000 });
         row = await lastRow(guest, 'in');
         if (row.outcome !== 'The other device wants to show you its screen, live, with its sound. Nothing is sent until you press Watch, and nothing of it is kept.') {
           throw new Error(`The invitation to a screen with sound: ${JSON.stringify(row)}`);
@@ -8123,7 +8358,7 @@ async function run() {
         await guest.click('#screen-sound');
         await hears(`${label}: turned on again`, guest, [440]);
         await guest.click('#screen-stop-watching');
-        await host.waitForFunction(() => window.__epheraE2E.screenShowing === false && window.__e2eScreenSoundTrack.readyState === 'ended', null, { timeout: 5_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.screenShowing === false && window.__e2eScreenSoundTrack.readyState === 'ended', null, { timeout: 5_000 });
         if (await guest.evaluate(() => !!document.getElementById('screen-audio').srcObject)) throw new Error('The sound of a screen is still there after it');
         await host.evaluate(() => { window.__e2eScreenSound = false; });
 
@@ -8153,18 +8388,18 @@ async function run() {
             if (bytes[9] === 0x40) window.__e2eLastWord = () => send.call(this, bytes.slice());
             return send.call(this, data);
           };
-          window.__epheraE2E.redraws = 0;
+          window.__atonashiE2E.redraws = 0;
           Object.defineProperty(document.getElementById('screen-video'), 'readyState', { configurable: true, get: () => 0 });
-          return window.__epheraE2E.screenInvited;
+          return window.__atonashiE2E.screenInvited;
         });
         await startShowing(host);
-        await guest.waitForFunction((n) => window.__epheraE2E.screenInvited === n, invitedBefore + 1, { timeout: 10_000 });
+        await guest.waitForFunction((n) => window.__atonashiE2E.screenInvited === n, invitedBefore + 1, { timeout: 10_000 });
         await press(guest, 'Watch');
-        await guest.waitForFunction(() => window.__epheraE2E.redraws === 2, null, { timeout: 15_000 });
+        await guest.waitForFunction(() => window.__atonashiE2E.redraws === 2, null, { timeout: 15_000 });
         await guest.evaluate(() => { delete document.getElementById('screen-video').readyState; });
         await watchPicture(guest);
         await guest.waitForTimeout(1300);
-        const asked = await guest.evaluate(() => window.__epheraE2E.redraws);
+        const asked = await guest.evaluate(() => window.__atonashiE2E.redraws);
         const whole = (await wholeFrames()) - wholeBefore;
         if (asked !== 2 || whole < 2) throw new Error(`Asked ${asked} times, and ${whole} whole frames were sent`);
         // Asked 300 times at once, by a device that means harm: the encoder starts anew a few
@@ -8177,45 +8412,45 @@ async function run() {
         if (restarts > 5) throw new Error(`Asked 300 times at once, the encoder started anew ${restarts} times`);
         await watchPicture(guest);
         await guest.click('#screen-stop-watching');
-        await host.waitForFunction(() => window.__epheraE2E.screenShowing === false, null, { timeout: 5_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.screenShowing === false, null, { timeout: 5_000 });
 
         // Stage 46: stopped while the showing side was still taking in the request for the
         // picture. Both devices must still describe their connection alike, or the next
         // request would be refused: so the next screen shows, either way round.
         for (const quitter of ['watching', 'showing']) {
           console.log(`--- E2E (${label}): the ${quitter} side stops at the moment Watch is taken in, and the next one shows ---`);
-          let invited = await guest.evaluate(() => window.__epheraE2E.screenInvited || 0);
+          let invited = await guest.evaluate(() => window.__atonashiE2E.screenInvited || 0);
           await host.evaluate(() => { window.__e2eSlowRemoteMs = 500; window.__e2eSlowing = 0; });
           await startShowing(host);
-          await guest.waitForFunction((n) => (window.__epheraE2E.screenInvited || 0) === n, invited + 1, { timeout: 10_000 });
+          await guest.waitForFunction((n) => (window.__atonashiE2E.screenInvited || 0) === n, invited + 1, { timeout: 10_000 });
           await press(guest, 'Watch');
           await host.waitForFunction(() => window.__e2eSlowing === 1, null, { timeout: 10_000 });
           if (quitter === 'watching') await guest.click('#screen-stop-watching');
           else await host.click('#show-screen');
-          await host.waitForFunction(() => window.__epheraE2E.screenShowing === false, null, { timeout: 10_000 });
+          await host.waitForFunction(() => window.__atonashiE2E.screenShowing === false, null, { timeout: 10_000 });
           await guest.waitForFunction(() => document.getElementById('screen-view').hidden, null, { timeout: 10_000 });
           await host.evaluate(() => { window.__e2eSlowRemoteMs = 0; });
-          invited = await guest.evaluate(() => window.__epheraE2E.screenInvited || 0);
-          await guest.evaluate(() => { window.__epheraE2E.screenPicture = null; });
+          invited = await guest.evaluate(() => window.__atonashiE2E.screenInvited || 0);
+          await guest.evaluate(() => { window.__atonashiE2E.screenPicture = null; });
           await startShowing(host);
-          await guest.waitForFunction((n) => (window.__epheraE2E.screenInvited || 0) === n, invited + 1, { timeout: 10_000 });
+          await guest.waitForFunction((n) => (window.__atonashiE2E.screenInvited || 0) === n, invited + 1, { timeout: 10_000 });
           await press(guest, 'Watch');
           await watchPicture(guest);
           await guest.click('#screen-stop-watching');
-          await host.waitForFunction(() => window.__epheraE2E.screenShowing === false, null, { timeout: 5_000 });
-          await host.evaluate(() => { window.__epheraE2E.screenPicture = null; });
-          const hostInvited = await host.evaluate(() => window.__epheraE2E.screenInvited || 0);
+          await host.waitForFunction(() => window.__atonashiE2E.screenShowing === false, null, { timeout: 5_000 });
+          await host.evaluate(() => { window.__atonashiE2E.screenPicture = null; });
+          const hostInvited = await host.evaluate(() => window.__atonashiE2E.screenInvited || 0);
           await startShowing(guest);
-          await host.waitForFunction((n) => (window.__epheraE2E.screenInvited || 0) === n, hostInvited + 1, { timeout: 10_000 });
+          await host.waitForFunction((n) => (window.__atonashiE2E.screenInvited || 0) === n, hostInvited + 1, { timeout: 10_000 });
           await press(host, 'Watch');
           await watchPicture(host);
           await host.click('#screen-stop-watching');
-          await guest.waitForFunction(() => window.__epheraE2E.screenShowing === false, null, { timeout: 5_000 });
+          await guest.waitForFunction(() => window.__atonashiE2E.screenShowing === false, null, { timeout: 5_000 });
         }
 
         console.log(`--- E2E (${label}): files still go, and the room still works ---`);
         await guest.evaluate(() => document.getElementById('ready-download').click());
-        await host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         const body = crypto.randomBytes(200_000);
         await selectAndSend(host, [{ name: 'after-screen.bin', mimeType: 'application/octet-stream', buffer: body }]);
         await expectFingerprintsMatch(label, [['host', host], ['guest', guest]], body);
@@ -8223,12 +8458,12 @@ async function run() {
         await closePair(pair);
       }
 
-      console.log(`--- E2E (${label}): an older Ephera is never asked ---`);
+      console.log(`--- E2E (${label}): an older Atonashi is never asked ---`);
       const old = await connectPair({ label: `${label}-old`, guestExtra: `&protoFeatures=${BEFORE_STAGE_45}`, initScript: FAKE_SCREEN });
       try {
         await old.host.waitForFunction(() => {
           const b = document.getElementById('show-screen');
-          return !b.hidden && b.disabled && b.title === 'The other device runs an older Ephera: reload it there to watch a screen';
+          return !b.hidden && b.disabled && b.title === 'The other device runs an older Atonashi: reload it there to watch a screen';
         }, null, { timeout: 10_000 });
       } finally {
         await closePair(old);
@@ -8240,11 +8475,19 @@ async function run() {
     const BEFORE_STAGE_46 = `${BEFORE_STAGE_45},view-media-v1,screen-v1`;
 
     // A microphone and a camera for calls, as the browser's own cannot be answered in a test:
-    // a tone, and a moving picture. Every track made is kept, to see that it was stopped.
+    // a tone, and a moving picture. Every track made is kept, to see that it was stopped, and
+    // stopping it ends what makes it, as a device is let go: a browser plays only so many sounds
+    // at once, and a microphone beyond them would stand silent.
     const FAKE_CALL = () => {
       window.__e2eCallTracks = [];
-      const keep = (stream) => {
-        window.__e2eCallTracks.push(...stream.getTracks());
+      const keep = (stream, letGo) => {
+        const [track] = stream.getTracks();
+        const stop = track.stop.bind(track);
+        track.stop = () => {
+          stop();
+          letGo();
+        };
+        window.__e2eCallTracks.push(track);
         return stream;
       };
       window.__e2eMic = async () => {
@@ -8259,7 +8502,7 @@ async function run() {
         quieter.gain.value = 0.25;
         tone.connect(quieter).connect(out);
         tone.start();
-        return keep(out.stream);
+        return keep(out.stream, () => audio.close().catch(() => {}));
       };
       window.__e2eCamera = async (facing) => {
         const canvas = document.createElement('canvas');
@@ -8275,9 +8518,9 @@ async function run() {
           ctx.fillRect(0, 0, 320, 240);
         };
         draw();
-        setInterval(draw, 50);
+        const timer = setInterval(draw, 50);
         window.__e2eFacing = facing;
-        return keep(canvas.captureStream(20));
+        return keep(canvas.captureStream(20), () => clearInterval(timer));
       };
       // A phone's two cameras, so that switching between them is offered.
       if (navigator.mediaDevices) {
@@ -8296,8 +8539,8 @@ async function run() {
         const el = (id) => document.getElementById(id);
         const shown = (id) => !el(id).hidden;
         return {
-          call: window.__epheraE2E.call || '',
-          rung: window.__epheraE2E.callsRung || 0,
+          call: window.__atonashiE2E.call || '',
+          rung: window.__atonashiE2E.callsRung || 0,
           open: shown('call-view'),
           ringing: el('call-view').classList.contains('is-ringing'),
           title: el('call-title').textContent,
@@ -8332,11 +8575,11 @@ async function run() {
         const b = document.getElementById('talk-live');
         return !b.hidden && !b.disabled && b.textContent === 'Talk live';
       }, null, { timeout: 10_000 });
-      const role = (page, r) => page.waitForFunction((want) => window.__epheraE2E.call === want, r, { timeout: 15_000 });
+      const role = (page, r) => page.waitForFunction((want) => window.__atonashiE2E.call === want, r, { timeout: 15_000 });
       // Over: nothing left on, nothing playing, and Talk live back.
       const over = async (pages) => {
         for (const page of pages) {
-          await page.waitForFunction(() => window.__epheraE2E.call === 'ended' && document.getElementById('call-view').hidden, null, { timeout: 10_000 });
+          await page.waitForFunction(() => window.__atonashiE2E.call === 'ended' && document.getElementById('call-view').hidden, null, { timeout: 10_000 });
           const s = await state(page);
           if (s.live.length || s.playing.length) throw new Error(`${label}: left on after the call: ${JSON.stringify(s)}`);
         }
@@ -8394,7 +8637,7 @@ async function run() {
       const waitStats = async (page, check, what) => {
         const started = Date.now();
         for (;;) {
-          const stats = await page.evaluate(() => window.__epheraE2E.callStats());
+          const stats = await page.evaluate(() => window.__atonashiE2E.callStats());
           if (check(stats)) return stats;
           if (Date.now() - started > 15_000) throw new Error(`${label}: ${what}: ${JSON.stringify(stats)}`);
           await page.waitForTimeout(200);
@@ -8403,7 +8646,7 @@ async function run() {
       // The voice goes both ways: each side sends some and receives some more than before.
       const talking = async (what) => {
         for (const page of both) {
-          const was = await page.evaluate(() => window.__epheraE2E.callStats());
+          const was = await page.evaluate(() => window.__atonashiE2E.callStats());
           await waitStats(page, (s) => s.audioIn > was.audioIn + 3000 && s.audioOut > was.audioOut + 3000, what);
         }
       };
@@ -8436,7 +8679,7 @@ async function run() {
           };
         });
         if (!card.holds || card.why || card.left !== 0 || card.right !== 0 || card.gap !== 20) throw new Error(`${label}: the Live card: ${JSON.stringify(card)}`);
-        const madeBefore = await host.evaluate(() => window.__epheraE2E.transportsMade || 0);
+        const madeBefore = await host.evaluate(() => window.__atonashiE2E.transportsMade || 0);
         const title = await host.evaluate(() => document.getElementById('talk-live').title);
         if (title !== 'Talk with the other device, live: nothing is sent until they answer') throw new Error(`${label}: Talk live says ${title}`);
         await host.click('#talk-live');
@@ -8453,9 +8696,9 @@ async function run() {
         }
         await waitRow(guest, (r) => r.status === 'Waiting for you', 'The called side’s row');
         await host.waitForTimeout(400);
-        const before = await host.evaluate(() => window.__epheraE2E.callStats());
+        const before = await host.evaluate(() => window.__atonashiE2E.callStats());
         if (before.audioOut || before.videoOut) throw new Error(`${label}: sent before Answer: ${JSON.stringify(before)}`);
-        const slots = await Promise.all(both.map((page) => page.evaluate(() => window.__epheraE2E.transceivers())));
+        const slots = await Promise.all(both.map((page) => page.evaluate(() => window.__atonashiE2E.transceivers())));
 
         console.log(`--- E2E (${label}): Answer, and the voice goes both ways ---`);
         await guest.click('#call-answer');
@@ -8463,8 +8706,8 @@ async function run() {
         await talking('The voice both ways');
         await Promise.all(both.map((page) => speaksEvenly(`${label}: the voice`, page)));
         // A restart of the connection describes the call again.
-        await host.evaluate(() => window.__epheraE2E.restartIce());
-        await host.waitForFunction(() => window.__epheraE2E.restartInFlight === false, null, { timeout: 10_000 });
+        await host.evaluate(() => window.__atonashiE2E.restartIce());
+        await host.waitForFunction(() => window.__atonashiE2E.restartInFlight === false, null, { timeout: 10_000 });
         await talking('The voice after a restart');
         await Promise.all(both.map((page) => speaksEvenly(`${label}: the voice after a restart`, page)));
         for (const page of both) {
@@ -8473,12 +8716,12 @@ async function run() {
             || s.buttons.join() !== 'Mute,Camera on,Hang up' || s.remote || s.self) {
             throw new Error(`${label}: live: ${JSON.stringify(s)}`);
           }
-          const stats = await page.evaluate(() => window.__epheraE2E.callStats());
+          const stats = await page.evaluate(() => window.__atonashiE2E.callStats());
           if (stats.videoOut) throw new Error(`${label}: a picture went with the camera off: ${JSON.stringify(stats)}`);
         }
         // A call has no size to show.
         await waitRow(host, (r) => r.status === 'Talking' && r.outcome === 'Live, and never recorded.' && r.size === '', 'The calling side’s row');
-        if ((await host.evaluate(() => window.__epheraE2E.transportsMade || 0)) !== madeBefore) throw new Error(`${label}: a new connection was made for the call`);
+        if ((await host.evaluate(() => window.__atonashiE2E.transportsMade || 0)) !== madeBefore) throw new Error(`${label}: a new connection was made for the call`);
 
         console.log(`--- E2E (${label}): muted, and the other side is told ---`);
         await guest.click('#call-mute');
@@ -8514,12 +8757,12 @@ async function run() {
         console.log(`--- E2E (${label}): a screen shown during the call ---`);
         await host.waitForFunction(() => { const b = document.getElementById('show-screen'); return !b.hidden && !b.disabled; }, null, { timeout: 10_000 });
         await host.click('#show-screen');
-        await guest.waitForFunction(() => (window.__epheraE2E.screenInvited || 0) === 1, null, { timeout: 10_000 });
+        await guest.waitForFunction(() => (window.__atonashiE2E.screenInvited || 0) === 1, null, { timeout: 10_000 });
         await guest.evaluate(() => Array.from(document.querySelectorAll('#transfers .transfer-action')).filter((b) => b.textContent === 'Watch').pop().click());
-        await guest.waitForFunction(() => { const p = window.__epheraE2E.screenPicture; return !!p && p.width === 640 && p.height === 360; }, null, { timeout: 20_000 });
+        await guest.waitForFunction(() => { const p = window.__atonashiE2E.screenPicture; return !!p && p.width === 640 && p.height === 360; }, null, { timeout: 20_000 });
         await talking('The voice while a screen is shown');
         await guest.click('#screen-stop-watching');
-        await host.waitForFunction(() => window.__epheraE2E.screenShowing === false, null, { timeout: 5_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.screenShowing === false, null, { timeout: 5_000 });
         if ((await state(guest)).call !== 'live') throw new Error(`${label}: the screen ended the call`);
 
         console.log(`--- E2E (${label}): hung up, and nothing is left on ---`);
@@ -8527,7 +8770,7 @@ async function run() {
         await waitRow(host, (r) => /^You ended the call after \d+:\d\d\. Nothing of it was kept\.$/.test(r.outcome), 'The side that hung up');
         await waitRow(guest, (r) => /^The other device ended the call after \d+:\d\d\. Nothing of it was kept\.$/.test(r.outcome), 'The other side');
         await over();
-        const kept = await Promise.all(both.map((page) => page.evaluate(() => window.__epheraE2E.transceivers())));
+        const kept = await Promise.all(both.map((page) => page.evaluate(() => window.__atonashiE2E.transceivers())));
 
         console.log(`--- E2E (${label}): called the other way and declined ---`);
         await ready(guest);
@@ -8579,7 +8822,7 @@ async function run() {
         await host.click('#call-answer');
         await Promise.all(both.map((page) => role(page, 'live')));
         await talking('The voice on a second call');
-        const again = await Promise.all(both.map((page) => page.evaluate(() => window.__epheraE2E.transceivers())));
+        const again = await Promise.all(both.map((page) => page.evaluate(() => window.__atonashiE2E.transceivers())));
         if (JSON.stringify(again) !== JSON.stringify(kept) || kept[0][0] !== slots[0][0] + 3) {
           throw new Error(`${label}: transceivers before, after one call and during another: ${JSON.stringify({ slots, kept, again })}`);
         }
@@ -8590,11 +8833,11 @@ async function run() {
         console.log(`--- E2E (${label}): both press Talk live at once, and there is one call ---`);
         await Promise.all(both.map((page) => page.evaluate(() => { window.__e2eMicDelayMs = 400; })));
         await Promise.all(both.map(ready));
-        const rung = await Promise.all(both.map((page) => page.evaluate(() => window.__epheraE2E.callsRung || 0)));
+        const rung = await Promise.all(both.map((page) => page.evaluate(() => window.__atonashiE2E.callsRung || 0)));
         await Promise.all(both.map((page) => page.evaluate(() => document.getElementById('talk-live').click())));
         await Promise.all(both.map((page) => role(page, 'live')));
         await talking('The voice when both called');
-        const rungAfter = await Promise.all(both.map((page) => page.evaluate(() => window.__epheraE2E.callsRung || 0)));
+        const rungAfter = await Promise.all(both.map((page) => page.evaluate(() => window.__atonashiE2E.callsRung || 0)));
         const mics = await Promise.all(both.map((page) => page.evaluate(() => window.__e2eCallTracks.filter((t) => t.readyState === 'live').length)));
         if (JSON.stringify(rung) !== JSON.stringify(rungAfter) || mics.join() !== '1,1') throw new Error(`${label}: both at once: ${JSON.stringify({ rung, rungAfter, mics })}`);
         await Promise.all(both.map((page) => page.evaluate(() => { window.__e2eMicDelayMs = 0; })));
@@ -8623,20 +8866,20 @@ async function run() {
           await talking(`The voice after the ${quitter} side hung up early`);
           await host.click('#call-end');
           await over();
-          const invited = await guest.evaluate(() => window.__epheraE2E.screenInvited || 0);
-          await guest.evaluate(() => { window.__epheraE2E.screenPicture = null; });
+          const invited = await guest.evaluate(() => window.__atonashiE2E.screenInvited || 0);
+          await guest.evaluate(() => { window.__atonashiE2E.screenPicture = null; });
           await host.waitForFunction(() => { const b = document.getElementById('show-screen'); return !b.hidden && !b.disabled; }, null, { timeout: 10_000 });
           await host.click('#show-screen');
-          await guest.waitForFunction((n) => (window.__epheraE2E.screenInvited || 0) === n, invited + 1, { timeout: 10_000 });
+          await guest.waitForFunction((n) => (window.__atonashiE2E.screenInvited || 0) === n, invited + 1, { timeout: 10_000 });
           await guest.evaluate(() => Array.from(document.querySelectorAll('#transfers .transfer-action')).filter((b) => b.textContent === 'Watch').pop().click());
-          await guest.waitForFunction(() => { const p = window.__epheraE2E.screenPicture; return !!p && p.width === 640; }, null, { timeout: 20_000 });
+          await guest.waitForFunction(() => { const p = window.__atonashiE2E.screenPicture; return !!p && p.width === 640; }, null, { timeout: 20_000 });
           await guest.click('#screen-stop-watching');
-          await host.waitForFunction(() => window.__epheraE2E.screenShowing === false, null, { timeout: 5_000 });
+          await host.waitForFunction(() => window.__atonashiE2E.screenShowing === false, null, { timeout: 5_000 });
         }
 
         console.log(`--- E2E (${label}): files still go, and a dropped connection ends a call ---`);
         await guest.evaluate(() => document.getElementById('ready-download').click());
-        await host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         const body = crypto.randomBytes(200_000);
         await selectAndSend(host, [{ name: 'after-call.bin', mimeType: 'application/octet-stream', buffer: body }]);
         await expectFingerprintsMatch(label, [['host', host], ['guest', guest]], body);
@@ -8645,7 +8888,7 @@ async function run() {
         await role(guest, 'ringing');
         await guest.click('#call-answer');
         await Promise.all(both.map((page) => role(page, 'live')));
-        await guest.evaluate(() => window.__epheraE2E.dropLink());
+        await guest.evaluate(() => window.__atonashiE2E.dropLink());
         for (const page of both) await waitRow(page, (r) => r.outcome === 'The connection to this device ended. Nothing of it was kept.', 'A call on a connection that dropped');
         await over();
         // On the connection that replaced it, a call goes as before.
@@ -8661,12 +8904,12 @@ async function run() {
         await closePair(pair);
       }
 
-      console.log(`--- E2E (${label}): an older Ephera is never called ---`);
+      console.log(`--- E2E (${label}): an older Atonashi is never called ---`);
       const old = await connectPair({ label: `${label}-old`, guestExtra: `&protoFeatures=${BEFORE_STAGE_46}`, initScript: FAKE_CALL });
       try {
         await old.host.waitForFunction(() => {
           const b = document.getElementById('talk-live');
-          return !b.hidden && b.disabled && b.title === 'The other device runs an older Ephera: reload it there to talk live';
+          return !b.hidden && b.disabled && b.title === 'The other device runs an older Atonashi: reload it there to talk live';
         }, null, { timeout: 10_000 });
       } finally {
         await closePair(old);
@@ -8676,6 +8919,8 @@ async function run() {
 
     // Stage 49: the features a device advertised before this stage.
     const BEFORE_STAGE_49 = `${BEFORE_STAGE_46},call-v1`;
+    // Stage 51: and before this one.
+    const BEFORE_STAGE_51 = `${BEFORE_STAGE_49},live-relay-v1,group-call-v1`;
 
     // A tone and a camera's colour of each page's own.
     async function ownMedia(pages) {
@@ -8690,7 +8935,7 @@ async function run() {
 
     const says = (page, text) => page.waitForFunction((t) => document.getElementById('call-state').textContent === t, text, { timeout: 10_000 });
 
-    // Stage 49: a call and a screen through Ephera's own relay, which carries sealed messages and
+    // Stage 49: a call and a screen through Atonashi's own relay, which carries sealed messages and
     // nothing else: the page packs the sound and the pictures, sends them and plays them. A person
     // sees what they see over a direct connection (runCallScenario), so this checks what is other
     // code there: that nothing goes before Answer, or while a microphone is off; the voices, the
@@ -8710,7 +8955,7 @@ async function run() {
           verify: false,
         });
         const both = [pair.host, pair.guest];
-        await waitOnEpheraRelay(both);
+        await waitOnAtonashiRelay(both);
         await ownMedia(both);
         return { ...pair, both };
       };
@@ -8735,7 +8980,7 @@ async function run() {
         await host.click('#talk-live');
         await role(guest, 'ringing');
         await host.waitForTimeout(400);
-        const before = await host.evaluate(() => window.__epheraE2E.callStats());
+        const before = await host.evaluate(() => window.__atonashiE2E.callStats());
         if (before.audioOut || before.videoOut) throw new Error(`${label}: sent before Answer: ${JSON.stringify(before)}`);
         await guest.click('#call-answer');
         await Promise.all(both.map((page) => role(page, 'live')));
@@ -8749,7 +8994,7 @@ async function run() {
         const quiet = [];
         for (const wait of [500, 1500]) {
           await guest.waitForTimeout(wait);
-          quiet.push((await guest.evaluate(() => window.__epheraE2E.callStats())).audioOut);
+          quiet.push((await guest.evaluate(() => window.__atonashiE2E.callStats())).audioOut);
         }
         if (quiet[0] !== quiet[1]) throw new Error(`${label}: a microphone that is off sent ${quiet[1] - quiet[0]} bytes in 1.5 s`);
         await guest.click('#call-mute');
@@ -8768,12 +9013,12 @@ async function run() {
         console.log(`--- E2E (${label}): a screen with its sound, a file and the voices, all at once ---`);
         await host.evaluate(() => { window.__e2eScreenSound = true; });
         await host.click('#show-screen');
-        await guest.waitForFunction(() => (window.__epheraE2E.screenInvited || 0) === 1, null, { timeout: 10_000 });
+        await guest.waitForFunction(() => (window.__atonashiE2E.screenInvited || 0) === 1, null, { timeout: 10_000 });
         await host.waitForTimeout(400);
-        const early = await host.evaluate(() => window.__epheraE2E.screenBytesSent());
+        const early = await host.evaluate(() => window.__atonashiE2E.screenBytesSent());
         if (early) throw new Error(`${label}: ${early} bytes of the screen went before Watch`);
         await guest.evaluate(() => Array.from(document.querySelectorAll('#transfers .transfer-action')).filter((b) => b.textContent === 'Watch').pop().click());
-        await guest.waitForFunction(() => { const p = window.__epheraE2E.screenPicture; return !!p && p.width === 640 && p.height === 360; }, null, { timeout: 20_000 });
+        await guest.waitForFunction(() => { const p = window.__atonashiE2E.screenPicture; return !!p && p.width === 640 && p.height === 360; }, null, { timeout: 20_000 });
         const screenMoves = async (what) => {
           const looks = await guest.evaluate(async () => {
             const canvas = document.createElement('canvas');
@@ -8791,17 +9036,17 @@ async function run() {
         };
         await screenMoves('the screen');
         await guest.evaluate(() => document.getElementById('ready-download').click());
-        await host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         const body = crypto.randomBytes(4 * MIB);
         await selectAndSend(host, [{ name: 'beside-a-call.bin', mimeType: 'application/octet-stream', buffer: body }]);
         await Promise.all([
-          expectFingerprintsMatch(label, [['host', host], ['guest', guest]], body),
+          expectFingerprintsMatch(label, [['host', host], ['guest', guest]], body, 150_000),
           hearEachOther(both, 'the voice beside a screen and a file'),
           screenMoves('the screen beside a file'),
         ]);
         for (const channel of [0, 1]) await hears(`${label}: the screen’s sound, ear ${channel}`, guest, [[440, 880][channel]], { without: [[880, 440][channel]], channel });
         await guest.click('#screen-stop-watching');
-        await host.waitForFunction(() => window.__epheraE2E.screenShowing === false, null, { timeout: 5_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.screenShowing === false, null, { timeout: 5_000 });
         await hearEachOther(both, 'the voice after the screen');
         await host.click('#call-end');
         await waitRow(guest, (r) => /^The other device ended the call after \d+:\d\d\. Nothing of it was kept\.$/.test(r.outcome), 'The other side, once hung up');
@@ -8811,10 +9056,10 @@ async function run() {
         await answered(guest, host);
         await hearEachOther(both, 'the voice the other way');
         const code = await sameSecurityCode(label, both);
-        await guest.evaluate(() => window.__epheraE2E.dropLink());
+        await guest.evaluate(() => window.__atonashiE2E.dropLink());
         for (const page of both) await waitRow(page, (r) => r.outcome === 'The connection to this device ended. Nothing of it was kept.', 'A call on a connection that dropped');
         await over(both);
-        await waitOnEpheraRelay(both, code);
+        await waitOnAtonashiRelay(both, code);
         await answered(host, guest);
         await hearEachOther(both, 'the voice on the new connection');
         await guest.click('#call-end');
@@ -8843,7 +9088,7 @@ async function run() {
       try {
         await old.host.waitForFunction(() => ['talk-live', 'show-screen'].every((id) => {
           const button = document.getElementById(id);
-          return !button.hidden && button.disabled && button.title === 'Through Ephera’s relay this needs an up-to-date browser and Ephera on both devices';
+          return !button.hidden && button.disabled && button.title === 'Through Atonashi’s relay this needs an up-to-date browser and Atonashi on both devices';
         }), null, { timeout: 10_000 });
       } finally {
         await closePair(old);
@@ -8855,7 +9100,7 @@ async function run() {
     // all, rings those it ticked and joins them. Each is told how many others hear it: before it
     // answers, and whenever that changes. Each hears and sees all the others and never itself. One
     // leaves, is taken out or drops while the others go on; one that calls meanwhile is brought in;
-    // and an older Ephera is left out. One of the devices comes through Ephera's relay.
+    // and an older Atonashi is left out. One of the devices comes through Atonashi's relay.
     async function runGroupCallScenario() {
       const label = 'group-call';
       const WITH = 'With 1 more device, which will hear you too. Nothing is sent until you answer, and nothing of it is kept.';
@@ -8901,7 +9146,7 @@ async function run() {
         await joining(4, `&protoFeatures=${BEFORE_STAGE_49}`);
         const all = [host, first, second];
         await ownMedia(all);
-        const OLD = 'Runs an older Ephera: reload it there to talk / Bring in (off)';
+        const OLD = 'Runs an older Atonashi: reload it there to talk / Bring in (off)';
         const tones = new Map([[host, 500], [first, 700], [second, 1100]]);
         const names = new Map([[host, 'the host'], [first, 'the first'], [second, 'the second']]);
         // Each of these hears the others of them, and nobody else.
@@ -8985,7 +9230,7 @@ async function run() {
         await role(first, 'ringing');
         await first.click('#call-answer');
         await says(second, MORE);
-        await second.evaluate(() => window.__epheraE2E.dropLink());
+        await second.evaluate(() => window.__atonashiE2E.dropLink());
         await waitRow(second, (r) => r.outcome === 'The connection to this device ended. Nothing of it was kept.', 'The device that dropped');
         await says(first, LIVE);
         await talking([host, first], 'after one dropped');
@@ -9002,7 +9247,7 @@ async function run() {
         await Promise.all([host, first].map((page) => page.evaluate(() => document.getElementById('talk-live').click())));
         await role(first, 'ringing');
         await says(first, WITH);
-        const sent = () => first.evaluate(async () => (await window.__epheraE2E.callStats()).audioOut);
+        const sent = () => first.evaluate(async () => (await window.__atonashiE2E.callStats()).audioOut);
         const soFar = await sent();
         await first.waitForTimeout(500);
         if (await sent() !== soFar) throw new Error(`${label}: ${await sent() - soFar} bytes went before Answer`);
@@ -9027,7 +9272,7 @@ async function run() {
       }
     };
 
-    // Stage 46: a browser with WebRTC turned off connects through Ephera's relay without being
+    // Stage 46: a browser with WebRTC turned off connects through Atonashi's relay without being
     // asked, sealed end to end like any other connection: with an ordinary browser, either way
     // round, and with one like itself. It talks live and shows its screen through it like any
     // other (Stage 49). Only connecting without internet, which needs WebRTC, is not offered to it.
@@ -9037,16 +9282,16 @@ async function run() {
         const pair = await connectPair({ label, initScript: FAKE_CALL, hostInit, guestInit, verify: false });
         const { host, guest } = pair;
         try {
-          await waitOnEpheraRelay([host, guest]);
+          await waitOnAtonashiRelay([host, guest]);
           await sameSecurityCode(label, [host, guest]);
           // Files go both ways.
           await guest.evaluate(() => document.getElementById('ready-download').click());
-          await host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+          await host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
           const there = crypto.randomBytes(300_000);
           await selectAndSend(host, [{ name: `${label}-there.bin`, mimeType: 'application/octet-stream', buffer: there }]);
           await expectFingerprintsMatch(label, [['host', host], ['guest', guest]], there);
           await host.evaluate(() => document.getElementById('ready-download').click());
-          await guest.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+          await guest.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
           const back = crypto.randomBytes(300_000);
           await selectAndSend(guest, [{ name: `${label}-back.bin`, mimeType: 'application/octet-stream', buffer: back }]);
           await expectFingerprintsMatch(`${label}-back`, [['guest', guest], ['host', host]], back);
@@ -9097,7 +9342,7 @@ async function run() {
         } finally {
           await closePair(pair);
         }
-        console.log(`--- E2E (${label}) PASS: through Ephera's relay unasked, one code, files both ways and a call ---`);
+        console.log(`--- E2E (${label}) PASS: through Atonashi's relay unasked, one code, files both ways and a call ---`);
       }
 
       // On its own, before any room: the page says how it connects, and offers no pairing
@@ -9107,12 +9352,12 @@ async function run() {
       const page = await ctx.newPage();
       try {
         await page.goto(`${appBaseUrl}/index.html?e2e=1&dashboard=1`, { waitUntil: 'domcontentloaded' });
-        await page.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.preflightSummary === 'Ready through Ephera’s relay (WebRTC is off here)', null, { timeout: 15_000 })
-          .catch(async () => { throw new Error(`no-webrtc: on its own, the page says ${await page.evaluate(() => window.__epheraE2E && window.__epheraE2E.preflightSummary)}`); });
+        await page.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.preflightSummary === 'Ready through Atonashi’s relay (WebRTC is off here)', null, { timeout: 15_000 })
+          .catch(async () => { throw new Error(`no-webrtc: on its own, the page says ${await page.evaluate(() => window.__atonashiE2E && window.__atonashiE2E.preflightSummary)}`); });
         const pre = await page.evaluate(() => ({
           offline: document.getElementById('offline-card') ? document.getElementById('offline-card').hidden : true,
-          webrtc: window.__epheraE2E.preflightWebRTC,
-          ready: window.__epheraE2E.preflightOverall,
+          webrtc: window.__atonashiE2E.preflightWebRTC,
+          ready: window.__atonashiE2E.preflightOverall,
         }));
         if (!pre.offline || pre.webrtc !== false || pre.ready !== true) throw new Error(`no-webrtc: on its own: ${JSON.stringify(pre)}`);
       } finally {
@@ -9199,7 +9444,7 @@ async function run() {
         await reader.fill('#note-open-words', words.split(' ').slice(0, 6).join(' '));
         if ((await state(reader)).openGo !== 'off') throw new Error(`${label}: six words could be tried`);
         await reader.fill('#note-open-words', `${words.split(' ').slice(0, 2).join(' ')} zzzz `);
-        if ((await state(reader)).says !== 'Word 3 is not one Ephera uses: check it.') throw new Error(`${label}: a word not on the list: ${JSON.stringify(await state(reader))}`);
+        if ((await state(reader)).says !== 'Word 3 is not one Atonashi uses: check it.') throw new Error(`${label}: a word not on the list: ${JSON.stringify(await state(reader))}`);
         await reader.fill('#note-open-words', words.toUpperCase());
         await reader.press('#note-open-words', 'Enter');
         await reader.waitForFunction(() => document.getElementById('note-state').textContent === 'Opened.', null, { timeout: 15_000 });
@@ -9262,7 +9507,7 @@ async function run() {
       });
       try {
         await page.goto(`${appBaseUrl}/index.html?e2e=1&dashboard=1`, { waitUntil: 'domcontentloaded' });
-        const told = 'Not shown through Tor: everyone on Tor shares a few addresses with strangers, so Ephera cannot tell which devices are near you. Use an invite link or a code instead.';
+        const told = 'Not shown through Tor: everyone on Tor shares a few addresses with strangers, so Atonashi cannot tell which devices are near you. Use an invite link or a code instead.';
         await page.waitForFunction((t) => document.getElementById('nearby-status').textContent === t, told, { timeout: 15_000 });
         await page.uncheck('#nearby-visible');
         await page.check('#nearby-visible');
@@ -9293,13 +9538,13 @@ async function run() {
       const DOT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
       try {
         await receiver.evaluate(() => document.getElementById('ready-download').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         await sender.setInputFiles('#file-input', [{ name: 'dot.png', mimeType: 'image/png', buffer: DOT }]);
         await sender.waitForFunction(() => !document.getElementById('edit-photos').hidden, null, { timeout: 10_000 });
         await sender.click('#edit-photos');
         await sender.waitForFunction(() => !document.getElementById('notice').hidden
           && document.getElementById('notice-title').textContent === 'Photos cannot be edited in this browser', null, { timeout: 5_000 });
-        if (await sender.evaluate(() => window.__epheraE2E.editor === 'shown')) throw new Error(`${label}: the editor opened on a blank picture`);
+        if (await sender.evaluate(() => window.__atonashiE2E.editor === 'shown')) throw new Error(`${label}: the editor opened on a blank picture`);
         const download = receiver.waitForEvent('download', { timeout: 20_000 });
         await sender.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
         await sender.evaluate(() => document.getElementById('send-file').click());
@@ -9311,15 +9556,15 @@ async function run() {
 
         await installFakeMedia(sender);
         await sender.click('#open-capture');
-        await sender.waitForFunction(() => window.__epheraE2E.capture === 'live', null, { timeout: 15_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.capture === 'live', null, { timeout: 15_000 });
         await sender.click('#capture-shoot');
         const told = 'This browser gives web pages a blank picture for what they draw, so no photo can be taken here. A video or a voice note can.';
         await sender.waitForFunction((t) => document.getElementById('capture-status').textContent === t, told, { timeout: 5_000 });
         await sender.waitForTimeout(500);
-        const capture = await sender.evaluate(() => window.__epheraE2E.capture);
+        const capture = await sender.evaluate(() => window.__atonashiE2E.capture);
         if (capture !== 'live') throw new Error(`${label}: the camera went on to '${capture}'`);
         await sender.keyboard.press('Escape');
-        await sender.waitForFunction(() => window.__epheraE2E.capture === 'closed', null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.capture === 'closed', null, { timeout: 10_000 });
       } finally {
         try { await hostCtx.close(); } catch {}
         try { await guestCtx.close(); } catch {}
@@ -9335,7 +9580,7 @@ async function run() {
       const ctx = await newContext({ acceptDownloads: true });
       const page = await ctx.newPage();
       const state = () => page.evaluate(() => ({
-        seal: window.__epheraE2E.seal || '',
+        seal: window.__atonashiE2E.seal || '',
         open: document.getElementById('seal-view').open,
         text: document.getElementById('seal-state').textContent,
         words: document.getElementById('seal-words').textContent,
@@ -9373,10 +9618,10 @@ async function run() {
         if (s.words.split(' ').length !== 7 || s.words === first.join(' ')) throw new Error(`New words: ${s.words}`);
         const words = s.words;
         const sealed = await downloaded(() => page.click('#seal-go'));
-        await page.waitForFunction(() => window.__epheraE2E.seal === 'sealed', null, { timeout: 15_000 });
+        await page.waitForFunction(() => window.__atonashiE2E.seal === 'sealed', null, { timeout: 15_000 });
         s = await state();
-        if (sealed.name !== 'sealed.ephera' || sealed.bytes.subarray(0, 16).toString() !== 'EPHERA SEALED 1\n'
-          || !s.text.startsWith(`Sealed: sealed.ephera, `) || s.save !== 'Save again' || s.go || s.words !== words) {
+        if (sealed.name !== 'sealed.atonashi' || sealed.bytes.subarray(0, 16).toString() !== 'EPHERA SEALED 1\n'
+          || !s.text.startsWith(`Sealed: sealed.atonashi, `) || s.save !== 'Save again' || s.go || s.words !== words) {
           throw new Error(`Sealed: ${JSON.stringify({ name: sealed.name, head: sealed.bytes.subarray(0, 16).toString(), ...s })}`);
         }
         if (sealed.bytes.includes(note) || sealed.bytes.includes(Buffer.from('note.txt'))) throw new Error('The sealed file shows what it holds');
@@ -9392,19 +9637,21 @@ async function run() {
 
         console.log(`--- E2E (${label}): opened with the words, and only with them ---`);
         await page.check('input[name="seal-mode"][value="open"]');
-        await page.setInputFiles('#seal-open-input', [{ name: 'sealed.ephera', mimeType: 'application/octet-stream', buffer: sealed.bytes }]);
+        const endings = await page.getAttribute('#seal-open-input', 'accept');
+        if (endings !== '.atonashi,.ephera') throw new Error(`Files that can be chosen to open: ${endings}`);
+        await page.setInputFiles('#seal-open-input', [{ name: 'sealed.atonashi', mimeType: 'application/octet-stream', buffer: sealed.bytes }]);
         const wrong = words.split(' ').reverse().join(' ');
         await typeWords(wrong === words ? 'acid acorn acre acts afar aged agent' : wrong);
         await page.click('#seal-open-go');
-        await page.waitForFunction(() => window.__epheraE2E.seal === 'open-failed', null, { timeout: 15_000 });
+        await page.waitForFunction(() => window.__atonashiE2E.seal === 'open-failed', null, { timeout: 15_000 });
         s = await state();
         if (!s.text.startsWith('These words do not open this file.')) throw new Error(`Wrong words: ${s.text}`);
         await typeWords('acid acorn zzzz ');
         s = await state();
-        if (s.text !== 'Word 3 is not one Ephera uses: check it.' || s.openGo) throw new Error(`A word not on the list: ${JSON.stringify(s)}`);
+        if (s.text !== 'Word 3 is not one Atonashi uses: check it.' || s.openGo) throw new Error(`A word not on the list: ${JSON.stringify(s)}`);
         await typeWords(words.toUpperCase().split(' ').join(', '));
         await page.click('#seal-open-go');
-        await page.waitForFunction(() => window.__epheraE2E.seal === 'opened', null, { timeout: 15_000 });
+        await page.waitForFunction(() => window.__atonashiE2E.seal === 'opened', null, { timeout: 15_000 });
         s = await state();
         if (!/^Opened: “files\.zip”, .+\.$/.test(s.text) || s.save !== 'Save') throw new Error(`Opened: ${JSON.stringify(s)}`);
         const zip = await downloaded(() => page.click('#seal-save'));
@@ -9413,18 +9660,18 @@ async function run() {
         }
 
         console.log(`--- E2E (${label}): a file that is not sealed, and one changed on the way ---`);
-        await page.setInputFiles('#seal-open-input', [{ name: 'photo.ephera', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(5000) }]);
+        await page.setInputFiles('#seal-open-input', [{ name: 'photo.atonashi', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(5000) }]);
         // The page reads the file's first bytes before it says what the file is.
         await page.waitForFunction(() => document.getElementById('seal-state').textContent !== '', null, { timeout: 5_000 });
         s = await state();
-        if (s.text !== 'This is not a sealed file from Ephera.' || s.openGo) throw new Error(`Not sealed: ${JSON.stringify(s)}`);
+        if (s.text !== 'This is not a sealed file from Atonashi.' || s.openGo) throw new Error(`Not sealed: ${JSON.stringify(s)}`);
         // A small file is one piece, checked as soon as it is opened.
         const small = Buffer.from(sealed.bytes);
         small[small.length - 40] ^= 1;
-        await page.setInputFiles('#seal-open-input', [{ name: 'sealed.ephera', mimeType: 'application/octet-stream', buffer: small }]);
+        await page.setInputFiles('#seal-open-input', [{ name: 'sealed.atonashi', mimeType: 'application/octet-stream', buffer: small }]);
         await typeWords(words);
         await page.click('#seal-open-go');
-        await page.waitForFunction(() => window.__epheraE2E.seal === 'open-failed', null, { timeout: 15_000 });
+        await page.waitForFunction(() => window.__atonashiE2E.seal === 'open-failed', null, { timeout: 15_000 });
         s = await state();
         if (s.text !== 'This file is damaged, or was changed on the way. Ask for it again.' || s.save) throw new Error(`A small file changed on the way: ${JSON.stringify(s)}`);
         // A larger one is checked piece by piece as it is saved, and nothing is handed over.
@@ -9435,14 +9682,14 @@ async function run() {
         const changed = Buffer.from(big.bytes);
         changed[changed.length - 40] ^= 1;
         await page.check('input[name="seal-mode"][value="open"]');
-        await page.setInputFiles('#seal-open-input', [{ name: 'sealed.ephera', mimeType: 'application/octet-stream', buffer: changed }]);
+        await page.setInputFiles('#seal-open-input', [{ name: 'sealed.atonashi', mimeType: 'application/octet-stream', buffer: changed }]);
         await typeWords(bigWords);
         await page.click('#seal-open-go');
-        await page.waitForFunction(() => window.__epheraE2E.seal === 'opened', null, { timeout: 15_000 });
+        await page.waitForFunction(() => window.__atonashiE2E.seal === 'opened', null, { timeout: 15_000 });
         let refusedDownload = false;
         page.once('download', () => { refusedDownload = true; });
         await page.click('#seal-save');
-        await page.waitForFunction(() => window.__epheraE2E.seal === 'open-failed', null, { timeout: 15_000 });
+        await page.waitForFunction(() => window.__atonashiE2E.seal === 'open-failed', null, { timeout: 15_000 });
         await page.waitForTimeout(300);
         s = await state();
         if (refusedDownload || s.text !== 'This file is damaged, or was changed on the way. Ask for it again.') throw new Error(`Changed on the way: ${JSON.stringify({ refusedDownload, ...s })}`);
@@ -9470,22 +9717,23 @@ async function run() {
         await page.setInputFiles('#seal-input', [{ name: 'invoice.pdf.exe', mimeType: 'application/octet-stream', buffer: program }]);
         const programWords = (await state()).words;
         await page.click('#seal-go');
-        await page.waitForFunction(() => window.__epheraE2E.seal === 'sealed', null, { timeout: 15_000 });
+        await page.waitForFunction(() => window.__atonashiE2E.seal === 'sealed', null, { timeout: 15_000 });
         const picked = await page.evaluate(() => window.__picked.map((f) => ({ ...f, bytes: f.parts.flat(), parts: f.parts.length })));
         s = await state();
-        if (picked.length !== 1 || picked[0].name !== 'sealed.ephera' || !picked[0].closed || !picked[0].types || s.save !== '') {
+        if (picked.length !== 1 || picked[0].name !== 'sealed.atonashi' || !picked[0].closed || !picked[0].types || s.save !== '') {
           throw new Error(`Picked: ${JSON.stringify({ ...picked[0], bytes: picked[0] && picked[0].bytes.length, ...s })}`);
         }
         const pickedSealed = Buffer.from(picked[0].bytes);
         await page.check('input[name="seal-mode"][value="open"]');
+        // Files sealed before the app had its name of today end in the old one.
         await page.setInputFiles('#seal-open-input', [{ name: 'sealed.ephera', mimeType: 'application/octet-stream', buffer: pickedSealed }]);
         await typeWords(programWords);
         await page.click('#seal-open-go');
-        await page.waitForFunction(() => window.__epheraE2E.seal === 'opened', null, { timeout: 15_000 });
+        await page.waitForFunction(() => window.__atonashiE2E.seal === 'opened', null, { timeout: 15_000 });
         s = await state();
         if (!s.text.includes('Careful: It looks like a PDF but is a Windows program.') || s.save !== 'Save anyway') throw new Error(`The disguised file: ${JSON.stringify(s)}`);
         await page.click('#seal-save');
-        await page.waitForFunction(() => window.__epheraE2E.seal === 'saved', null, { timeout: 15_000 });
+        await page.waitForFunction(() => window.__atonashiE2E.seal === 'saved', null, { timeout: 15_000 });
         const out = await page.evaluate(() => { const f = window.__picked[1]; return { name: f.name, closed: f.closed, bytes: f.parts.flat() }; });
         if (out.name !== 'invoice.pdf.exe' || !out.closed || !Buffer.from(out.bytes).equals(program)) throw new Error(`Opened to a picked file: ${out.name}, ${out.bytes.length} bytes`);
         await page.keyboard.press('Escape');
@@ -9502,7 +9750,7 @@ async function run() {
         await p.click('#seal-start');
         await p.setInputFiles('#seal-input', [{ name: 'big.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(2 * 1024 * 1024) }]);
         await p.click('#seal-go');
-        await p.waitForFunction(() => window.__epheraE2E.seal === 'seal-failed', null, { timeout: 15_000 });
+        await p.waitForFunction(() => window.__atonashiE2E.seal === 'seal-failed', null, { timeout: 15_000 });
         const text = await p.textContent('#seal-state');
         if (!/^Too large for this browser to hold: at most .+ at once\. Chrome or Edge on a computer can save any size\.$/.test(text)) throw new Error(`Too large: ${text}`);
       } finally {
@@ -9555,7 +9803,7 @@ async function run() {
         await guest.waitForSelector('#way-there[data-up]', { state: 'visible', timeout: 5_000 });
         await names('A message arrived');
         const at = await inView('map-of-the-way.png');
-        const answered = await guest.evaluate(() => (window.__epheraE2E.offersAccepted || 0) + (window.__epheraE2E.offersDeclined || 0));
+        const answered = await guest.evaluate(() => (window.__atonashiE2E.offersAccepted || 0) + (window.__atonashiE2E.offersDeclined || 0));
         if (!at.seen || !at.focused || answered !== 0) throw new Error(`After the button: ${JSON.stringify({ at, answered })}`);
         await button.click();
         await names('');
@@ -9567,7 +9815,7 @@ async function run() {
         await guest.evaluate(() => {
           Array.from(document.querySelectorAll('#transfers .transfer-action')).find((b) => b.textContent === 'Decline').click();
         });
-        await host.waitForFunction(() => (window.__epheraE2E.offersDeclinedByPeer || 0) > 0 || /declined/i.test(document.getElementById('transfers').textContent), null, { timeout: 10_000 });
+        await host.waitForFunction(() => (window.__atonashiE2E.offersDeclinedByPeer || 0) > 0 || /declined/i.test(document.getElementById('transfers').textContent), null, { timeout: 10_000 });
         await names('');
 
         console.log(`--- E2E (${label}): something to see once, and nothing left behind in the next room ---`);
@@ -9589,25 +9837,25 @@ async function run() {
       const pair = await connectPair({ label, guestExtra: '&autoReady=1&recvDelayMs=60' });
       const { host, guest } = pair;
       const idleState = (page) => page.evaluate(() => ({
-        warning: window.__epheraE2E.idleWarning === true,
+        warning: window.__atonashiE2E.idleWarning === true,
         shown: !document.getElementById('idle-warning').hidden,
-        forgotten: window.__epheraE2E.forgotten || 0,
+        forgotten: window.__atonashiE2E.forgotten || 0,
       }));
       try {
-        await host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         await host.fill('#message-input', 'Before the page is left alone');
         await host.click('#send-message');
-        await host.waitForFunction(() => (window.__epheraE2E.deliveredTextCount || 0) === 1, null, { timeout: 15_000 });
+        await host.waitForFunction(() => (window.__atonashiE2E.deliveredTextCount || 0) === 1, null, { timeout: 15_000 });
 
         console.log(`--- E2E (${label}): not while a file is on its way ---`);
         // One second unused warns and four clear: the file takes longer than that.
         await host.evaluate(() => { window.__e2eIdle = { idleMs: 1000, warnMs: 3000 }; });
         await host.setInputFiles('#file-input', [{ name: 'forget-me.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(6 * 1024 * 1024) }]);
         await host.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
-        const deliveredBefore = await host.evaluate(() => window.__epheraE2E.deliveredCount || 0);
+        const deliveredBefore = await host.evaluate(() => window.__atonashiE2E.deliveredCount || 0);
         await host.click('#send-file');
         const started = Date.now();
-        while ((await host.evaluate(() => window.__epheraE2E.deliveredCount || 0)) <= deliveredBefore) {
+        while ((await host.evaluate(() => window.__atonashiE2E.deliveredCount || 0)) <= deliveredBefore) {
           const s = await idleState(host);
           if (s.warning || s.forgotten) throw new Error(`Warned or cleared while sending: ${JSON.stringify(s)}`);
           if (Date.now() - started > 60_000) throw new Error('The file did not arrive');
@@ -9618,19 +9866,19 @@ async function run() {
         if (before < 2 || (await readTransferLedgerSnapshot(host)).count < 1) throw new Error('Nothing on the page to clear');
 
         console.log(`--- E2E (${label}): the warning, and Keep it open ---`);
-        await host.waitForFunction(() => window.__epheraE2E.idleWarning === true && !document.getElementById('idle-warning').hidden, null, { timeout: 5_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.idleWarning === true && !document.getElementById('idle-warning').hidden, null, { timeout: 5_000 });
         const warning = await host.textContent('#idle-warning-text');
-        if (!/^Nobody has used this page for a while\. To leave nothing behind, Ephera clears it in \d+ seconds?\.$/.test(warning)) throw new Error(`Warning: ${warning}`);
+        if (!/^Nobody has used this page for a while\. To leave nothing behind, Atonashi clears it in \d+ seconds?\.$/.test(warning)) throw new Error(`Warning: ${warning}`);
         await host.click('#idle-keep');
         let s = await idleState(host);
         if (s.warning || s.shown || s.forgotten) throw new Error(`After Keep it open: ${JSON.stringify(s)}`);
 
         console.log(`--- E2E (${label}): left alone, it clears ---`);
-        await host.waitForFunction(() => (window.__epheraE2E.forgotten || 0) === 1, null, { timeout: 10_000 });
+        await host.waitForFunction(() => (window.__atonashiE2E.forgotten || 0) === 1, null, { timeout: 10_000 });
         const after = await host.evaluate(() => ({
           rows: document.querySelectorAll('#transfers > *').length,
-          notice: window.__epheraE2E.notice,
-          signaling: window.__epheraE2E.signalingConnected,
+          notice: window.__atonashiE2E.notice,
+          signaling: window.__atonashiE2E.signalingConnected,
           activity: document.getElementById('activity-timeline').textContent,
         }));
         const ledger = await readTransferLedgerSnapshot(host);
@@ -9638,7 +9886,7 @@ async function run() {
           || after.activity.includes('forget-me') || ledger.count !== 0) {
           throw new Error(`After clearing: ${JSON.stringify({ ...after, ledger })}`);
         }
-        await guest.waitForFunction(() => window.__epheraE2E.transportOpen === false, null, { timeout: 15_000 });
+        await guest.waitForFunction(() => window.__atonashiE2E.transportOpen === false, null, { timeout: 15_000 });
         // With nothing left, there is nothing to warn about.
         await host.evaluate(() => { window.__e2eIdle = { idleMs: 200, warnMs: 200 }; });
         await host.waitForTimeout(2_500);
@@ -9659,7 +9907,7 @@ async function run() {
       const TURNED = 'holiday\u202Egnp.exe';
       try {
         await guest.evaluate(() => document.getElementById('ready-download').click());
-        await host.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         await selectAndSend(host, [
           { name: 'invoice.pdf.exe', mimeType: 'application/octet-stream', buffer: windowsProgram() },
           { name: 'report.pdf', mimeType: 'application/pdf', buffer: windowsProgram(6000) },
@@ -9670,11 +9918,11 @@ async function run() {
         const rows = await waitOfferRows(guest, 'in', (r) => r.length === 1, 'The offer', 15_000);
         if (!rows[0].outcome.includes('Careful: 2 of these files are not what their names say.')) throw new Error(`The offer: ${JSON.stringify(rows)}`);
         await clickOfferAction(guest, 0, 'Accept');
-        await guest.waitForFunction(() => (window.__epheraE2E.disguised || []).length === 3 && (window.__epheraE2E.downloadsOffered || 0) === 1, null, { timeout: 20_000 });
+        await guest.waitForFunction(() => (window.__atonashiE2E.disguised || []).length === 3 && (window.__atonashiE2E.downloadsOffered || 0) === 1, null, { timeout: 20_000 });
         const s = await guest.evaluate(() => ({
-          held: window.__epheraE2E.downloadsHeld || 0,
-          offered: window.__epheraE2E.downloadsOffered || 0,
-          disguised: window.__epheraE2E.disguised,
+          held: window.__atonashiE2E.downloadsHeld || 0,
+          offered: window.__atonashiE2E.downloadsOffered || 0,
+          disguised: window.__atonashiE2E.disguised,
           rows: Array.from(document.querySelectorAll('#transfers .transfer-in')).filter((r) => !r.hidden && !r.querySelector('.offer')).map((r) => ({
             title: r.querySelector('.transfer-title').textContent,
             outcome: r.querySelector('.transfer-outcome').textContent,
@@ -9810,15 +10058,15 @@ async function run() {
         await sender.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
         await sender.evaluate(() => document.getElementById('send-file').click());
       };
-      const capture = (state) => sender.waitForFunction((s) => window.__epheraE2E.capture === s, state, { timeout: 15_000 });
+      const capture = (state) => sender.waitForFunction((s) => window.__atonashiE2E.capture === s, state, { timeout: 15_000 });
       try {
         await receiver.evaluate(() => document.getElementById('ready-download').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): the security code reads as the same four words on both devices ---`);
         const words = [];
         for (const page of [sender, receiver]) {
-          const handle = await page.waitForFunction(() => window.__epheraE2E.securityWords || false, null, { timeout: 10_000 });
+          const handle = await page.waitForFunction(() => window.__atonashiE2E.securityWords || false, null, { timeout: 10_000 });
           const shown = await page.evaluate(() => !document.getElementById('security-words').hidden && document.getElementById('security-words-value').textContent);
           words.push([await handle.jsonValue(), shown]);
         }
@@ -9877,17 +10125,17 @@ async function run() {
         ]);
         await sender.waitForFunction(() => !document.getElementById('edit-photos').hidden, null, { timeout: 10_000 });
         await sender.click('#edit-photos');
-        await sender.waitForFunction(() => window.__epheraE2E.editor === 'shown', null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.editor === 'shown', null, { timeout: 10_000 });
         await dragOn(sender, '#editor-canvas', [0.1, 0.1], [0.5, 0.5]);
-        await sender.waitForFunction(() => window.__epheraE2E.editorDrawn === 1, null, { timeout: 5_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.editorDrawn === 1, null, { timeout: 5_000 });
         await sender.click('#editor-view .segmented label:nth-child(2)');
         await dragOn(sender, '#editor-canvas', [0.05, 0.05], [0.95, 0.95]);
-        await sender.waitForFunction(() => window.__epheraE2E.editorDrawn === 2, null, { timeout: 5_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.editorDrawn === 2, null, { timeout: 5_000 });
         await sender.click('#editor-next');
-        await sender.waitForFunction(() => window.__epheraE2E.editor === 'shown', null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.editor === 'shown', null, { timeout: 10_000 });
         await sender.check('#editor-smaller');
         await sender.click('#editor-done');
-        await sender.waitForFunction(() => window.__epheraE2E.editor === 'closed', null, { timeout: 20_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.editor === 'closed', null, { timeout: 20_000 });
         await sendNow();
         const edited = (await received(2)).sort((x, y) => x.name.localeCompare(y.name));
         // Cropped to (20, 15)-(380, 285): the box (40, 30)-(200, 150) sits at (20, 15)-(180, 135).
@@ -9918,14 +10166,14 @@ async function run() {
         const loose = crypto.randomBytes(200_000);
         const hex = crypto.createHash('sha256').update(loose).digest('hex');
         await receiver.setInputFiles('#fingerprint-file', { name: 'from-a-usb-stick.bin', mimeType: 'application/octet-stream', buffer: loose });
-        await receiver.waitForFunction((h) => window.__epheraE2E.checkedFingerprint === h, hex, { timeout: 15_000 });
+        await receiver.waitForFunction((h) => window.__atonashiE2E.checkedFingerprint === h, hex, { timeout: 15_000 });
         await receiver.click('#advanced-panel > summary');
         await receiver.click('#fingerprint-panel > summary');
         const changed = `${hex.slice(0, 63)}${hex.endsWith('0') ? '1' : '0'}`;
         const verdicts = [];
         for (const typed of [hex.slice(0, 16).toUpperCase().match(/.{4}/g).join(' '), hex, changed, 'not a fingerprint']) {
           await receiver.fill('#fingerprint-compare', typed);
-          verdicts.push(await receiver.evaluate(() => window.__epheraE2E.fingerprintVerdict));
+          verdicts.push(await receiver.evaluate(() => window.__atonashiE2E.fingerprintVerdict));
         }
         if (verdicts.join() !== 'ok,ok,warn,invalid') throw new Error(`Fingerprint verdicts: ${verdicts}`);
 
@@ -10075,7 +10323,7 @@ async function run() {
         await selectAndSend(host, [{ name: 'priority.bin', mimeType: 'application/octet-stream', buffer: body }]);
         const file = await arrived;
         if (!fs.readFileSync(await file.path()).equals(body)) throw new Error('The file sent at priority 7 did not arrive whole');
-        const weight = await host.evaluate(() => window.__epheraE2E.lastSendWeight);
+        const weight = await host.evaluate(() => window.__atonashiE2E.lastSendWeight);
         if (weight !== 7) throw new Error(`Sent at priority ${weight}, not 7`);
 
         console.log(`--- E2E (${label}): the activity list searched, filtered, copied, saved and cleared ---`);
@@ -10101,7 +10349,7 @@ async function run() {
         if (!shown.rows.length || shown.rows.some(([kind]) => kind !== 'conn')) throw new Error(`Connection activity only: ${JSON.stringify(shown)}`);
         const text = await saved('#download-activity-txt');
         const textLines = text.text.trimEnd().split('\n');
-        if (!/^ephera-activity-\d{8}-\d{6}\.txt$/.test(text.name) || textLines.some((l) => !/^\[[^\]]+\] \[conn\] \S/.test(l))) {
+        if (!/^atonashi-activity-\d{8}-\d{6}\.txt$/.test(text.name) || textLines.some((l) => !/^\[[^\]]+\] \[conn\] \S/.test(l))) {
           throw new Error(`Saved as text: ${JSON.stringify(text)}`);
         }
         await waitText(host, 'status', exactly(`Downloaded ${lineCount(textLines.length, ' as TXT')}`));
@@ -10110,7 +10358,7 @@ async function run() {
         const json = await saved('#download-activity-json');
         const exported = JSON.parse(json.text);
         const kinds = exported.filters.kinds;
-        if (!/^ephera-activity-\d{8}-\d{6}\.json$/.test(json.name) || exported.visibleCount !== exported.entries.length || exported.visibleCount < 2
+        if (!/^atonashi-activity-\d{8}-\d{6}\.json$/.test(json.name) || exported.visibleCount !== exported.entries.length || exported.visibleCount < 2
           || kinds.status !== false || !kinds.conn || !kinds.transfer || exported.entries.some((e) => e.kind === 'status' || !e.message)) {
           throw new Error(`Saved as JSON: ${json.text}`);
         }
@@ -10124,9 +10372,9 @@ async function run() {
 
         console.log(`--- E2E (${label}): network settings, and what the line under them says ---`);
         // Without a TURN server, the line names what is left when there is no direct route:
-        // Ephera's relay where the server runs one (Stage 43), and otherwise nothing.
-        const epheraRelay = await host.evaluate(async () => (await (await fetch('/runtime-config', { cache: 'no-store' })).json()).relay === true);
-        const noTurn = epheraRelay ? 'Ephera’s relay when there is no direct route' : 'STUN only, no TURN relay';
+        // Atonashi's relay where the server runs one (Stage 43), and otherwise nothing.
+        const atonashiRelay = await host.evaluate(async () => (await (await fetch('/runtime-config', { cache: 'no-store' })).json()).relay === true);
+        const noTurn = atonashiRelay ? 'Atonashi’s relay when there is no direct route' : 'STUN only, no TURN relay';
         const iceBefore = await read(host, 'ice-state');
         if (!new RegExp(`^ICE servers: \\d+ · (?:server default|built-in default) · (?:TURN relay available|${noTurn})$`).test(iceBefore)) {
           throw new Error(`Network line: ${iceBefore}`);
@@ -10139,7 +10387,7 @@ async function run() {
           throw new Error(`Invite link with the network setup: ${JSON.stringify(parts)}`);
         }
         await host.check('#ice-relay-only');
-        await waitText(host, 'ice-state', exactly(epheraRelay ? 'No TURN server: connections go through Ephera’s relay' : 'Relay-only policy requires a configured TURN server'));
+        await waitText(host, 'ice-state', exactly(atonashiRelay ? 'No TURN server: connections go through Atonashi’s relay' : 'Relay-only policy requires a configured TURN server'));
         await waitText(host, 'status', /^ICE policy updated \(reconnect to apply\)$/);
         if ((await joinLinkParts()).hash.icePolicy !== 'relay') throw new Error('The invite link does not ask for the relay only');
         await setIce('[{"urls":"turn:turn.example.test:3478","username":"u","credential":"p"}]');
@@ -10224,7 +10472,7 @@ async function run() {
         await waitLines(host, 'peer-state', new RegExp(`^${peerLine.source}`), 1);
 
         console.log(`--- E2E (${label}): a file's fingerprint, copied whole, and the browser check ---`);
-        const sample = Buffer.from('Ephera fingerprint sample\n');
+        const sample = Buffer.from('Atonashi fingerprint sample\n');
         await host.setInputFiles('#fingerprint-file', { name: 'sample.txt', mimeType: 'text/plain', buffer: sample });
         await host.waitForFunction(() => !document.getElementById('fingerprint-copy').hidden, null, { timeout: 10_000 });
         await host.click('#fingerprint-copy');
@@ -10261,7 +10509,7 @@ async function run() {
         await host.click('#language-switch');
         await host.waitForFunction(() => document.documentElement.lang === 'hi' && !document.documentElement.classList.contains('translating'), null, { timeout: 10_000 });
         const hindi = await textsOf(host);
-        const left = hindi.map((t, i) => [readouts[i], t, t.split(owner[1]).join('').replace(/\b(?:crypto|p2p|ICE|TURN|STUN|ML-KEM-768|X25519|Ephera|v\d+)\b/g, '')])
+        const left = hindi.map((t, i) => [readouts[i], t, t.split(owner[1]).join('').replace(/\b(?:crypto|p2p|ICE|TURN|STUN|ML-KEM-768|X25519|Atonashi|v\d+)\b/g, '')])
           .filter(([, t, rest]) => !/[\u0900-\u097F]/.test(t) || /[A-Za-z]{2,}/.test(rest));
         if (left.length) throw new Error(`Readouts left in English: ${JSON.stringify(left)}`);
         await host.click('#language-switch');
@@ -10320,7 +10568,7 @@ async function run() {
         await page.click('#send-message');
       };
       const received = (page, text) => page.waitForFunction(
-        (t) => (window.__epheraE2E.receivedMessages || []).includes(t),
+        (t) => (window.__atonashiE2E.receivedMessages || []).includes(t),
         text,
         { timeout: 15_000 },
       );
@@ -10396,7 +10644,7 @@ async function run() {
         return Promise.all(got.map(async (d) => ({ name: d.suggestedFilename(), bytes: fs.readFileSync(await d.path()) })));
       };
       const lineLabel = (page, side) => page.evaluate((s) => document.getElementById(`overall-${s}-label`).textContent, side);
-      const takenIn = () => receiver.evaluate(() => window.__epheraE2E.recvTotalBytes || 0);
+      const takenIn = () => receiver.evaluate(() => window.__atonashiE2E.recvTotalBytes || 0);
       // Nothing comes in for a while: what was on its way when the pause began has landed.
       const standsStill = async (why) => {
         await receiver.waitForTimeout(800);
@@ -10410,33 +10658,46 @@ async function run() {
       };
       try {
         await receiver.evaluate(() => document.getElementById('ready-download').click());
-        await sender.waitForFunction(() => window.__epheraE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
 
         console.log(`--- E2E (${label}): a speed limit on the receiving device holds the sender to it ---`);
         await receiver.selectOption('#speed-limit', '524288');
-        await receiver.waitForFunction(() => window.__epheraE2E.speedLimit === 524288, null, { timeout: 5_000 });
+        await receiver.waitForFunction(() => window.__atonashiE2E.speedLimit === 524288, null, { timeout: 5_000 });
         const limitedIn = crypto.randomBytes(2 * 1024 * 1024);
+        const inFrom = await takenIn();
         const inStarted = Date.now();
         await selectAndSend(sender, [{ name: 'limited-in.bin', mimeType: 'application/octet-stream', buffer: limitedIn }]);
+        // Half way the sender says how much of it has arrived, and how fast it really goes.
+        await receiver.waitForFunction((n) => window.__atonashiE2E.recvTotalBytes > n, inFrom + limitedIn.length / 2, { timeout: 15_000 });
+        const halfway = await sender.evaluate(() => {
+          const row = document.querySelector('#transfers .transfer-out');
+          return { status: row.querySelector('.transfer-status').textContent, speed: row.querySelector('.transfer-speed').textContent };
+        });
+        const has = (100 * (await takenIn() - inFrom)) / limitedIn.length;
+        const says = Number((/^Sending · (\d+)%$/.exec(halfway.status) || [])[1]);
+        const kbps = Number((/^([\d.]+) KB\/s$/.exec(halfway.speed) || [])[1]);
+        if (!(says >= 30 && says <= has) || !(kbps > 200 && kbps < 800)) {
+          throw new Error(`Under the receiving limit the sender says "${halfway.status}" at "${halfway.speed}" when ${has.toFixed(1)} % has arrived`);
+        }
         const [limitedGot] = await received(1);
         sameBytes(limitedGot, limitedIn, 'Under the receiving limit');
         // Two megabytes at half a megabyte a second, the first piece free.
         const inTook = Date.now() - inStarted;
         if (inTook < 3800) throw new Error(`2 MiB under a 512 KiB/s receiving limit took ${inTook} ms`);
         await receiver.selectOption('#speed-limit', '0');
-        await receiver.waitForFunction(() => window.__epheraE2E.speedLimit === 0, null, { timeout: 5_000 });
+        await receiver.waitForFunction(() => window.__atonashiE2E.speedLimit === 0, null, { timeout: 5_000 });
 
         console.log(`--- E2E (${label}): a speed limit, and a pause on the sending device that holds everything ---`);
         await sender.selectOption('#speed-limit', '524288');
-        await sender.waitForFunction(() => window.__epheraE2E.speedLimit === 524288, null, { timeout: 5_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.speedLimit === 524288, null, { timeout: 5_000 });
         const big = crypto.randomBytes(3 * 1024 * 1024);
         const started = Date.now();
         await selectAndSend(sender, [{ name: 'big.bin', mimeType: 'application/octet-stream', buffer: big }]);
-        await receiver.waitForFunction(() => (window.__epheraE2E.recvTotalBytes || 0) > 300_000, null, { timeout: 15_000 });
+        await receiver.waitForFunction(() => (window.__atonashiE2E.recvTotalBytes || 0) > 300_000, null, { timeout: 15_000 });
         await sender.waitForSelector('#pause-transfers:not([hidden])', { timeout: 5_000 });
         const pausedAt = Date.now();
         await sender.click('#pause-transfers');
-        await sender.waitForFunction(() => window.__epheraE2E.transfersPaused === true && document.getElementById('pause-transfers').textContent === 'Continue', null, { timeout: 5_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.transfersPaused === true && document.getElementById('pause-transfers').textContent === 'Continue', null, { timeout: 5_000 });
         await receiver.waitForFunction(() => /^Paused by .+/.test(document.getElementById('overall-in-label').textContent), null, { timeout: 5_000 });
         if (await lineLabel(sender, 'out') !== 'Paused') throw new Error(`Sender's line: ${await lineLabel(sender, 'out')}`);
         await standsStill('Paused by the sender');
@@ -10444,7 +10705,7 @@ async function run() {
         if (!/^Paused by .+ · \d+%$/.test(rowSays)) throw new Error(`Receiver's row: ${rowSays}`);
         const continuedAt = Date.now();
         await sender.click('#pause-transfers');
-        await sender.waitForFunction(() => window.__epheraE2E.transfersPaused === false, null, { timeout: 5_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.transfersPaused === false, null, { timeout: 5_000 });
         const [first] = await received(1);
         sameBytes(first, big, 'After a pause');
         // Three megabytes at half a megabyte a second, the pause left out.
@@ -10455,7 +10716,7 @@ async function run() {
         const second = crypto.randomBytes(2 * 1024 * 1024);
         await selectAndSend(sender, [{ name: 'second.bin', mimeType: 'application/octet-stream', buffer: second }]);
         const startIn = await takenIn();
-        await receiver.waitForFunction((n) => (window.__epheraE2E.recvTotalBytes || 0) > n + 200_000, startIn, { timeout: 15_000 });
+        await receiver.waitForFunction((n) => (window.__atonashiE2E.recvTotalBytes || 0) > n + 200_000, startIn, { timeout: 15_000 });
         await receiver.waitForSelector('#pause-transfers:not([hidden])', { timeout: 5_000 });
         await receiver.click('#pause-transfers');
         await sender.waitForFunction(() => /^Paused by .+/.test(document.getElementById('overall-out-label').textContent), null, { timeout: 5_000 });
@@ -10470,21 +10731,25 @@ async function run() {
         await sender.selectOption('#speed-limit', '0');
         // The receipt is waited for 1.5 s here, not two minutes; the pause lasts longer.
         await sender.evaluate(() => { window.__e2eReceiptTimeoutMs = 1500; });
-        await receiver.selectOption('#speed-limit', '524288');
-        const small = crypto.randomBytes(1024 * 1024);
-        const deliveredBefore = await sender.evaluate(() => window.__epheraE2E.deliveredCount || 0);
+        // So slow that the last two chunks of four take the receiver two seconds.
+        await receiver.evaluate(() => { document.getElementById('speed-limit').add(new Option('64 KB/s', '65536')); });
+        await receiver.selectOption('#speed-limit', '65536');
+        const small = crypto.randomBytes(250 * 1024);
+        const deliveredBefore = await sender.evaluate(() => window.__atonashiE2E.deliveredCount || 0);
         const smallFrom = await takenIn();
         await selectAndSend(sender, [{ name: 'small.bin', mimeType: 'application/octet-stream', buffer: small }]);
-        await receiver.waitForFunction((n) => (window.__epheraE2E.recvTotalBytes || 0) > n + 100_000, smallFrom, { timeout: 15_000 });
+        // All of it has left the sender, which now only waits: for the last of it to be taken in,
+        // and for the receipt.
+        await sender.waitForFunction(() => document.getElementById('activity-timeline').textContent.includes('Outbound sent: small.bin'), null, { timeout: 15_000 });
         await receiver.click('#pause-transfers');
-        // All of it has left the sender, which now only waits for the receipt.
-        await sender.waitForFunction(() => document.getElementById('activity-timeline').textContent.includes('Outbound sent: small.bin'), null, { timeout: 10_000 });
+        const smallTaken = await takenIn() - smallFrom;
+        if (smallTaken >= small.length) throw new Error('The receiver had taken in all of the file before it was paused; nothing was tested');
         await receiver.waitForTimeout(3500);
         await receiver.selectOption('#speed-limit', '0');
         await receiver.click('#pause-transfers');
         const [smallGot] = await received(1);
         sameBytes(smallGot, small, 'After a long pause near the end');
-        await sender.waitForFunction((n) => (window.__epheraE2E.deliveredCount || 0) > n, deliveredBefore, { timeout: 10_000 });
+        await sender.waitForFunction((n) => (window.__atonashiE2E.deliveredCount || 0) > n, deliveredBefore, { timeout: 10_000 });
         if (await sender.evaluate(() => document.getElementById('transfers').textContent.includes('did not confirm'))) {
           throw new Error('A receipt held back by a pause ran out of time');
         }
@@ -10524,7 +10789,7 @@ async function run() {
           if (!inside.has(f.name) || !inside.get(f.name).equals(f.buffer)) throw new Error(`${f.name} is missing from the zip or not the same`);
         }
         const zipped = await receiver.evaluate(() => ({
-          last: window.__epheraE2E.lastZip,
+          last: window.__atonashiE2E.lastZip,
           rows: Array.from(document.querySelectorAll('.transfer-in .transfer-outcome')).filter((o) => o.textContent === 'Saved in files.zip.').length,
         }));
         if (!zipped.last || zipped.last.files !== 3 || zipped.rows !== 3) throw new Error(`Zip state: ${JSON.stringify(zipped)}`);
@@ -10551,7 +10816,7 @@ async function run() {
       try {
         console.log(`--- E2E (${label}): an offer that is never answered ends at a deadline ---`);
         await host.goto(`${appBaseUrl}/index.html?e2e=1&role=create&connectDeadlineMs=4000&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
-        await host.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created', null, { timeout: 10_000 });
+        await host.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
         await joiner.goto(`${appBaseUrl}/index.html?e2e=1&role=join&connectDeadlineMs=4000&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
 
         const noticeSays = (text) => {
@@ -10565,13 +10830,13 @@ async function run() {
 
         // The host keeps its room and its invite; the device that joined is back at the start.
         const hostState = await host.evaluate(() => ({
-          signalingConnected: window.__epheraE2E.signalingConnected,
+          signalingConnected: window.__atonashiE2E.signalingConnected,
           link: document.getElementById('join-link').value || '',
         }));
         if (!hostState.signalingConnected || !hostState.link.includes(encodeURIComponent(roomId))) {
           throw new Error(`The host lost its room at the deadline: ${JSON.stringify(hostState)}`);
         }
-        await joiner.waitForFunction(() => window.__epheraE2E.signalingConnected === false && !document.getElementById('join-room').disabled, null, { timeout: 5_000 });
+        await joiner.waitForFunction(() => window.__atonashiE2E.signalingConnected === false && !document.getElementById('join-room').disabled, null, { timeout: 5_000 });
       } finally {
         try { await hostCtx.close(); } catch {}
         try { await joinerCtx.close(); } catch {}
@@ -10598,13 +10863,13 @@ async function run() {
       try {
         console.log(`--- E2E (${label}): the server refuses the reconnect and asks for a pause ---`);
         await host.goto(`${strictBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}#roomJoinKey=${encodeURIComponent(roomJoinKey)}&passphrase=e2e-passphrase`, { waitUntil: 'domcontentloaded' });
-        await host.waitForFunction(() => window.__epheraE2E && window.__epheraE2E.signaling === 'room-created', null, { timeout: 10_000 });
-        await host.evaluate(() => window.__epheraE2E.closeSignaling());
+        await host.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
+        await host.evaluate(() => window.__atonashiE2E.closeSignaling());
 
         // Join is refused (the room went with the socket), re-creating it is the third
         // operation and is rate limited. That refusal used to leave the attempt open
         // for good; now it ends, waits out the pause and tries again.
-        await host.waitForFunction(() => window.__epheraE2E.signalingConnected === true && window.__epheraE2E.signalingReconnects >= 1, null, { timeout: 20_000 });
+        await host.waitForFunction(() => window.__atonashiE2E.signalingConnected === true && window.__atonashiE2E.signalingReconnects >= 1, null, { timeout: 20_000 });
         const refused = await host.evaluate(() => Array.from(document.querySelectorAll('#activity-timeline .activity-item'))
           .some((row) => row.textContent.includes('Signaling reconnect refused: Too many room operations')));
         if (!refused) throw new Error('The reconnect was never refused, so this run did not exercise the case');
@@ -10745,7 +11010,7 @@ async function run() {
       await runCleanEveryFileScenario();
       await runHideAddressWithoutRelayScenario();
       await runRelayFallbackScenario();
-      await runHideAddressOnEpheraRelayScenario();
+      await runHideAddressOnAtonashiRelayScenario();
       await runNoWebRtcScenario();
       await runAlertsScenario();
       await runInviteLinkCheckScenario();
@@ -10796,7 +11061,7 @@ async function run() {
         sameOrigin: true,
         baseUrlOverride: appBaseUrl,
         expectSendDisabled: true,
-        expectDisabledReason: 'run different versions of ephera',
+        expectDisabledReason: 'run different versions of atonashi',
         skipPeerReadyWait: true,
         senderExtraQuery: 'protoVersion=3&protoMin=3',
         receiverExtraQuery: 'protoVersion=1&protoMin=1',
@@ -10936,7 +11201,7 @@ async function run() {
       await runAdvancedPanelScenario();
       await runHindiScenario();
       await runRelayFallbackScenario();
-      await runHideAddressOnEpheraRelayScenario();
+      await runHideAddressOnAtonashiRelayScenario();
       await runNoWebRtcScenario();
 
       if (PERF) {
@@ -10993,7 +11258,7 @@ async function run() {
       passphrase: null,
       expectAutoPassphrase: true,
       expectSendDisabled: true,
-      expectDisabledReason: 'run different versions of ephera',
+      expectDisabledReason: 'run different versions of atonashi',
       skipPeerReadyWait: true,
       senderExtraQuery: 'protoVersion=3&protoMin=3',
       receiverExtraQuery: 'protoVersion=1&protoMin=1',
@@ -11159,7 +11424,7 @@ async function run() {
     await runCleanEveryFileScenario();
     await runHideAddressWithoutRelayScenario();
     await runRelayFallbackScenario();
-    await runHideAddressOnEpheraRelayScenario();
+    await runHideAddressOnAtonashiRelayScenario();
     await runNoWebRtcScenario();
     await runRelayLimitScenario();
     await runAlertsScenario();

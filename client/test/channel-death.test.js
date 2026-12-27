@@ -1,11 +1,11 @@
 /**
- * EPHERA — Channel Death Test (Stage 3.3)
+ * ATONASHI — Channel Death Test (Stage 3.3)
  * 
  * GOAL:
  * Prove that transport closure aborts ALL active sessions immediately.
  */
 
-import { EpheraReceiver } from '../receiver.js';
+import { AtonashiReceiver } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
 
 class MockTransport {
@@ -22,7 +22,7 @@ async function runChannelDeathTest() {
     console.log('--- STARTING CHANNEL DEATH TEST ---');
 
     const transport = new MockTransport();
-    const receiver = new EpheraReceiver(transport);
+    const receiver = new AtonashiReceiver(transport);
     const sessionManager = new SessionManager();
 
     receiver.onSessionEvent = (event) => sessionManager.handleEvent(event);

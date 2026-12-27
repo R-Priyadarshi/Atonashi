@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build the Cloudflare copy of Ephera into cloudflare/pages/dist/, which Cloudflare Pages serves:
+ * Build the Cloudflare copy of Atonashi into cloudflare/pages/dist/, which Cloudflare Pages serves:
  * exactly the files the app server serves (server/static.js listStaticFiles), byte for byte;
  * a `_headers` file that gives them the app server's headers (server/security-headers.js) and
  * content types; and the three files Pages reads itself: `_routes.json` and `_worker.js`,
@@ -84,7 +84,7 @@ function main() {
     return;
   }
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ephera-client-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'atonashi-client-'));
   try {
     const tar = execFileSync('git', ['archive', '--format=tar', commit, 'client'], { cwd: ROOT, maxBuffer: 1 << 30 });
     execFileSync('tar', ['-x', '-C', tmp], { input: tar });

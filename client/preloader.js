@@ -1,18 +1,18 @@
-(function startEpheraPreloader() {
+(function startAtonashiPreloader() {
   'use strict';
 
   const root = document.documentElement;
-  const preloader = document.getElementById('ephera-preloader');
+  const preloader = document.getElementById('atonashi-preloader');
   const app = document.querySelector('main.app');
 
-  if (!preloader || !root.classList.contains('ephera-preloader-enabled')) {
+  if (!preloader || !root.classList.contains('atonashi-preloader-enabled')) {
     if (preloader) preloader.hidden = true;
     return;
   }
 
-  const status = document.getElementById('ephera-preloader-status');
-  const skip = document.getElementById('ephera-preloader-skip');
-  const mark = document.getElementById('ephera-preloader-enter');
+  const status = document.getElementById('atonashi-preloader-status');
+  const skip = document.getElementById('atonashi-preloader-skip');
+  const mark = document.getElementById('atonashi-preloader-enter');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // How long the intro plays when nobody skips it.
   const playDuration = reducedMotion ? 180 : 1700;
@@ -70,12 +70,12 @@
     if (isFinished) return;
     isFinished = true;
     preloader.hidden = true;
-    root.classList.remove('ephera-preloader-enabled', 'ephera-preloader-revealing');
+    root.classList.remove('atonashi-preloader-enabled', 'atonashi-preloader-revealing');
     if (app) {
       app.inert = false;
       app.removeAttribute('aria-hidden');
     }
-    window.dispatchEvent(new CustomEvent('ephera:preloader-complete'));
+    window.dispatchEvent(new CustomEvent('atonashi:preloader-complete'));
   }
 
   // The mark goes to its place in the page's bar, which shows its own once the intro is gone.
@@ -96,11 +96,11 @@
     if (isDismissing) return;
     isDismissing = true;
     if (status) status.textContent = 'Ready';
-    root.classList.add('ephera-preloader-revealing');
+    root.classList.add('atonashi-preloader-revealing');
     preloader.classList.add('is-exiting');
     sendMarkHome();
     // The page's pictures begin to move from here (premium-dashboard/src/usePlay.js).
-    window.dispatchEvent(new CustomEvent('ephera:preloader-opening'));
+    window.dispatchEvent(new CustomEvent('atonashi:preloader-opening'));
 
     if (reducedMotion) {
       window.setTimeout(finishDismissal, 120);
@@ -139,7 +139,7 @@
     // Still no working landing page after all that time. The app itself does not need it:
     // show the app, not a page whose buttons do nothing.
     if (!landingReady()) {
-      window.dispatchEvent(new CustomEvent('ephera:open-dashboard'));
+      window.dispatchEvent(new CustomEvent('atonashi:open-dashboard'));
     }
     pageReady = true;
     openWhenDue();

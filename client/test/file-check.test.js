@@ -1,5 +1,5 @@
 /**
- * EPHERA — What a file really is (Stage 38)
+ * ATONASHI — What a file really is (Stage 38)
  *
  * A received file is called out when its name or its first bytes show a program dressed up
  * as something else, and never for an honest name. Only real photos count as photos.

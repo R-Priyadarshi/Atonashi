@@ -73,11 +73,11 @@ async function checkNotServed(cf) {
 function checkMoved(cf) {
   const { hostname, port } = new URL(cf.workerBase);
   return new Promise((resolve, reject) => {
-    http.get({ hostname, port, path: '/some/path?x=1', headers: { Host: 'ephera.example.workers.dev' } }, (res) => {
+    http.get({ hostname, port, path: '/some/path?x=1', headers: { Host: 'atonashi.example.workers.dev' } }, (res) => {
       res.resume();
       try {
         assert.strictEqual(res.statusCode, 308);
-        assert.strictEqual(res.headers.location, 'https://ephera.pages.dev/some/path?x=1');
+        assert.strictEqual(res.headers.location, 'https://atonashi.pages.dev/some/path?x=1');
         resolve();
       } catch (err) {
         reject(err);
@@ -181,7 +181,7 @@ async function checkRooms(cf) {
   c.ws.close();
 }
 
-// Stage 43: Ephera's relay through the site, as on the app server (server/test/relay.test.js):
+// Stage 43: Atonashi's relay through the site, as on the app server (server/test/relay.test.js):
 // each session its own object, the tickets checked by the rooms that handed them out.
 function openRelay(cf, ticket) {
   return new Promise((resolve, reject) => {

@@ -1,5 +1,5 @@
 /**
- * Ephera secure dev runner (HTTPS + WSS).
+ * Atonashi secure dev runner (HTTPS + WSS).
  *
  * Why this exists:
  * - File System Access APIs (showDirectoryPicker) require a secure context.
@@ -11,7 +11,7 @@
  *
  * TLS:
  * - If TLS_KEY_PATH and TLS_CERT_PATH are set, uses them.
- * - Otherwise auto-generates a self-signed dev cert into `.ephera-dev-tls/` (requires `openssl`).
+ * - Otherwise auto-generates a self-signed dev cert into `.atonashi-dev-tls/` (requires `openssl`).
  *
  * No request logging. No persistence. No payload diagnostics.
  */
@@ -38,7 +38,7 @@ const SIGNALING_PORT = (() => {
 const TLS_KEY_PATH = process.env.TLS_KEY_PATH;
 const TLS_CERT_PATH = process.env.TLS_CERT_PATH;
 
-const DEV_TLS_DIR = path.join(ROOT, '.ephera-dev-tls');
+const DEV_TLS_DIR = path.join(ROOT, '.atonashi-dev-tls');
 const DEFAULT_TLS_KEY_PATH = path.join(DEV_TLS_DIR, 'key.pem');
 const DEFAULT_TLS_CERT_PATH = path.join(DEV_TLS_DIR, 'cert.pem');
 

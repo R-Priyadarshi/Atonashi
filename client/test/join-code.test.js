@@ -1,5 +1,5 @@
 /**
- * EPHERA — Join codes (Stage 33)
+ * ATONASHI — Join codes (Stage 33)
  *
  * The code read out loud: how it is made, shown and read back, and the check digit that
  * catches a mistyped digit or two swapped neighbours before anything is sent.
@@ -72,7 +72,7 @@ function testRefused() {
   eq(readJoinCode('').reason, 'empty', 'nothing typed');
   eq(readJoinCode('   ').reason, 'empty', 'only spaces');
   eq(readJoinCode(null).reason, 'empty', 'not text');
-  eq(readJoinCode('https://ephera.pages.dev/#room=a').reason, 'not-a-code', 'an invite link');
+  eq(readJoinCode('https://atonashi.pages.dev/#room=a').reason, 'not-a-code', 'an invite link');
   eq(readJoinCode('427.913.802').reason, 'not-a-code', 'other separators');
   eq(readJoinCode('42791380').reason, 'not-a-code', 'too short');
   eq(readJoinCode('1'.repeat(15)).reason, 'not-a-code', 'too long');

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * EPHERA — Does the live site run the code in this repository?
+ * ATONASHI — Does the live site run the code in this repository?
  *
- *   node scripts/verify-live.cjs https://ephera.example.com [--commits 20]
+ *   node scripts/verify-live.cjs https://atonashi.example.com [--commits 20]
  *
  * Downloads every file the app is made of from the live site, as any visitor's browser
  * would, and compares each byte for byte (SHA-256) with the same file in the newest commits
@@ -118,7 +118,7 @@ async function main() {
     return 2;
   }
   const commits = git('rev-list', `--max-count=${args.commits}`, 'HEAD').split('\n').filter(Boolean);
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'ephera-live-'));
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'atonashi-live-'));
   const live = new Map();
   let newest = null;
   try {

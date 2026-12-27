@@ -1,5 +1,5 @@
 /**
- * EPHERA — Offers (Stage 33)
+ * ATONASHI — Offers (Stage 33)
  *
  * A batch of files is offered before any of it is sent. The receiving device sees what is
  * coming, the names, the sizes and small pictures of the images, and accepts or declines.

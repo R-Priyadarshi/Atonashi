@@ -1,5 +1,5 @@
 /**
- * EPHERA — Metadata Test (Stage 7)
+ * ATONASHI — Metadata Test (Stage 7)
  *
  * GOAL:
  * Prove META is delivered once per transfer and can carry
@@ -10,9 +10,9 @@
  * would not fit.
  */
 
-import { EpheraTransport } from '../transport.js';
-import { EpheraSender } from '../sender.js';
-import { EpheraReceiver } from '../receiver.js';
+import { AtonashiTransport } from '../transport.js';
+import { AtonashiSender } from '../sender.js';
+import { AtonashiReceiver } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
 import { deriveAesGcmKey, decryptMeta } from '../crypto.js';
 
@@ -73,8 +73,8 @@ async function runScenario({ passphrase, extraMeta = null, check = null }) {
     ...(extraMeta || null),
   };
 
-  const transportA = new EpheraTransport();
-  const transportB = new EpheraTransport();
+  const transportA = new AtonashiTransport();
+  const transportB = new AtonashiTransport();
 
   transportA.onSend = (data) => transportB._handleIncoming(data);
   transportB.onSend = (data) => transportA._handleIncoming(data);
@@ -82,7 +82,7 @@ async function runScenario({ passphrase, extraMeta = null, check = null }) {
   await transportA.open();
   await transportB.open();
 
-  const receiver = new EpheraReceiver(transportB);
+  const receiver = new AtonashiReceiver(transportB);
   const sessionManager = new SessionManager();
 
   receiver.onSessionEvent = (event) => sessionManager.handleEvent(event);
@@ -116,7 +116,7 @@ async function runScenario({ passphrase, extraMeta = null, check = null }) {
     drains.push(drainStream(s.getStream()));
   };
 
-  const sender = new EpheraSender(transportA, {
+  const sender = new AtonashiSender(transportA, {
     weight: 1,
     passphrase: passphrase || null,
     meta: metaIn,

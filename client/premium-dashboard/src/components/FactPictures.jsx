@@ -11,7 +11,7 @@ const Line = () => <span className="fact-line"><i /></span>;
 
 const Tab = ({ first, then }) => (
   <div className="fact-tab">
-    <p><img src="/favicon.svg" alt="" />Ephera</p>
+    <p><img src="/favicon.svg" alt="" />Atonashi</p>
     <div>
       <Turn first={first} then={then} />
       <Line />
@@ -59,7 +59,7 @@ const PICTURES = {
   ),
   noaccount: (
     <>
-      <p className="fact-address" translate="no"><span>ephera.pages.dev</span></p>
+      <p className="fact-address" translate="no"><span>atonashi.pages.dev</span></p>
       <p className="fact-start">Start a private room</p>
     </>
   )

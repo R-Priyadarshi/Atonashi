@@ -1,5 +1,5 @@
 /**
- * EPHERA — Offers (Stage 33)
+ * ATONASHI — Offers (Stage 33)
  *
  * The offer a batch of files is announced with: what is written, what a receiving device
  * reads and refuses, and what an accepted offer lets in afterwards.

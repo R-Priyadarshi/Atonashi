@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Ephera",
-  "short_name": "Ephera",
+  "name": "Atonashi",
+  "short_name": "Atonashi",
   "description": "Send files straight from one device to another, and message, call or share a screen. No account and no upload: encrypted all the way, and nothing is kept on a server.",
   "lang": "en",
   "dir": "ltr",
@@ -17,7 +17,7 @@
     { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "screenshots": [
-    { "src": "/screenshot-wide.jpg", "sizes": "1280x768", "type": "image/jpeg", "form_factor": "wide", "label": "Ephera on a computer, ready to start a room or join one" },
-    { "src": "/screenshot-phone.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "Ephera on a phone, ready to start a room or join one" }
+    { "src": "/screenshot-wide.jpg", "sizes": "1280x768", "type": "image/jpeg", "form_factor": "wide", "label": "Atonashi on a computer, ready to start a room or join one" },
+    { "src": "/screenshot-phone.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "Atonashi on a phone, ready to start a room or join one" }
   ]
 }

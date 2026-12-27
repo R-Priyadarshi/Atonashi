@@ -23,7 +23,7 @@ export default function HeroScene({ onLaunchDashboard }) {
             <p className="hero-lead">
               Files, calls, your screen, a message: all of it goes from your browser to theirs, encrypted from end to end.
             </p>
-            <p className="hero-lead hero-vow">Ephera cannot read it, and keeps none of it.</p>
+            <p className="hero-lead hero-vow">{'Atonashi cannot read\u00a0it, and keeps none of\u00a0it.'}</p>
             <div className="hero-actions">
               <button type="button" onClick={onLaunchDashboard} className="landing-button landing-button-primary landing-button-lg">
                 Start a private room

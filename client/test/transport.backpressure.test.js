@@ -1,8 +1,8 @@
 /**
- * EPHERA — Transport Backpressure Test
+ * ATONASHI — Transport Backpressure Test
  *
  * PURPOSE:
- * Validate that `EpheraTransport.send()`:
+ * Validate that `AtonashiTransport.send()`:
  * - waits when `channel.bufferedAmount` is above the high watermark
  * - resumes when `onbufferedamountlow` fires
  * - unblocks and fails deterministically on `destroy()`
@@ -12,7 +12,7 @@
  * send serialization invariants.
  */
 
-import { EpheraTransport } from '../transport.js';
+import { AtonashiTransport } from '../transport.js';
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -21,7 +21,7 @@ function sleep(ms) {
 export async function runTransportBackpressureTest() {
   console.log('--- STARTING TRANSPORT BACKPRESSURE TEST ---');
 
-  const transport = new EpheraTransport(null, []);
+  const transport = new AtonashiTransport(null, []);
 
   const sent = [];
 

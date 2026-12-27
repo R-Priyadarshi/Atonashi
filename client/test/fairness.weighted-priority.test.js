@@ -1,5 +1,5 @@
 /**
- * EPHERA — Fairness Test: Weighted Priority (Stage 4)
+ * ATONASHI — Fairness Test: Weighted Priority (Stage 4)
  *
  * GOAL:
  * Prove that sessions with higher weights make proportionally
@@ -13,9 +13,9 @@
  * - app.js
  */
 
-import { EpheraTransport } from '../transport.js';
-import { EpheraSender } from '../sender.js';
-import { EpheraReceiver } from '../receiver.js';
+import { AtonashiTransport } from '../transport.js';
+import { AtonashiSender } from '../sender.js';
+import { AtonashiReceiver } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
 
 /* ---------- Utilities ---------- */
@@ -57,8 +57,8 @@ export async function runWeightedPriorityFairnessTest() {
     console.log('--- FAIRNESS TEST: WEIGHTED PRIORITY ---');
 
     // Real transport pair (using Stage 4 canonical test pattern)
-    const a = new EpheraTransport();
-    const b = new EpheraTransport();
+    const a = new AtonashiTransport();
+    const b = new AtonashiTransport();
 
     a.onSend = d => b._handleIncoming(d);
     b.onSend = d => a._handleIncoming(d);
@@ -67,7 +67,7 @@ export async function runWeightedPriorityFairnessTest() {
     await b.open();
 
     // Receiver stack
-    const receiver = new EpheraReceiver(b);
+    const receiver = new AtonashiReceiver(b);
     const manager = new SessionManager();
 
     receiver.onSessionEvent = e => manager.handleEvent(e);
@@ -90,8 +90,8 @@ export async function runWeightedPriorityFairnessTest() {
 
     // Senders with differing weights
     // Note: weights are assigned at session creation in Stage 4
-    const senderHigh = new EpheraSender(a, 10); // Weight: 10
-    const senderLow = new EpheraSender(a, 1);   // Weight: 1
+    const senderHigh = new AtonashiSender(a, 10); // Weight: 10
+    const senderLow = new AtonashiSender(a, 1);   // Weight: 1
 
     console.log('[Test] Starting weighted concurrent transfers (10:1)...');
 

@@ -1,5 +1,5 @@
 /**
- * EPHERA — Sealed notes (Stage 46)
+ * ATONASHI — Sealed notes (Stage 46)
  *
  * COVERS:
  * 1. Notes sealed and opened again, character for character: short, at each size's edge, in
@@ -99,7 +99,7 @@ async function testHeader(words) {
   assert(token.length <= 1411, `a link of ${token.length} characters`);
   const longest = await sealNote('c'.repeat(NOTE_MAX_BYTES), words, FAST);
   assert(longest.length === Math.ceil((18 + 1024 + 16) * 4 / 3), `the longest note's link is ${longest.length} characters`);
-  assert(noteLink('https://ephera.pages.dev', 'abc') === 'https://ephera.pages.dev/#note=abc', 'the link is not written as expected');
+  assert(noteLink('https://atonashi.pages.dev', 'abc') === 'https://atonashi.pages.dev/#note=abc', 'the link is not written as expected');
 }
 
 async function testRefusals(words) {
@@ -166,13 +166,13 @@ async function testLimits(words) {
 
 function testReadLink() {
   const token = 'AQYabc-_09';
-  assert(readNoteLink(`https://ephera.pages.dev/#note=${token}`) === token, 'a whole link');
-  assert(readNoteLink(`  https://ephera.pages.dev/#note=${token}.  `) === token, 'a link with a full stop after it');
-  assert(readNoteLink(`Here: https://ephera.pages.dev/#note=${token}) and the words come later`) === token, 'a link in a sentence');
+  assert(readNoteLink(`https://atonashi.pages.dev/#note=${token}`) === token, 'a whole link');
+  assert(readNoteLink(`  https://atonashi.pages.dev/#note=${token}.  `) === token, 'a link with a full stop after it');
+  assert(readNoteLink(`Here: https://atonashi.pages.dev/#note=${token}) and the words come later`) === token, 'a link in a sentence');
   assert(readNoteLink(`#note=${token}`) === token, 'a fragment');
   assert(readNoteLink(`note=${token}`) === token, 'the note alone');
-  assert(readNoteLink('https://ephera.pages.dev/#roomId=1234') === '', 'a link without a note');
-  assert(readNoteLink('https://ephera.pages.dev/#denote=abc') === '', 'a key that only ends in note');
+  assert(readNoteLink('https://atonashi.pages.dev/#roomId=1234') === '', 'a link without a note');
+  assert(readNoteLink('https://atonashi.pages.dev/#denote=abc') === '', 'a key that only ends in note');
   assert(readNoteLink('') === '', 'nothing');
 }
 

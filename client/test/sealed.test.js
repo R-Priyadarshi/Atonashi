@@ -1,5 +1,5 @@
 /**
- * EPHERA — Sealed files (Stage 45)
+ * ATONASHI — Sealed files (Stage 45)
  *
  * COVERS:
  * 1. Sealed and opened again, byte for byte: an empty file, a file smaller than a piece, one

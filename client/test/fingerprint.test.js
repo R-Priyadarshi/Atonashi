@@ -1,5 +1,5 @@
 /**
- * EPHERA — Fingerprint Test (Stage 37)
+ * ATONASHI — Fingerprint Test (Stage 37)
  *
  * GOAL:
  * Both devices show the same short fingerprint for a file only when they hold the same

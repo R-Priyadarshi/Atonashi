@@ -15,7 +15,7 @@ export default function LandingNav({ onLaunchDashboard, scrollToSection }) {
               mark stays: the buttons never break a word. */}
           <div className="landing-nav-brand">
             <img src="/favicon.svg" alt="" />
-            <p className="landing-card-title">Ephera</p>
+            <p className="landing-card-title">Atonashi</p>
           </div>
 
           <button type="button" onClick={() => scroll('how-to-use')} className="landing-button landing-button-quiet hidden md:inline-flex">

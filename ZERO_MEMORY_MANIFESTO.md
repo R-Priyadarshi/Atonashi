@@ -1,12 +1,12 @@
 # ZERO MEMORY MANIFESTO
 
-**Constitutional Law of the Ephera Project**
+**Constitutional Law of the Atonashi Project**
 
 ---
 
-## What Ephera Is
+## What Atonashi Is
 
-Ephera is a zero-memory, trustless, meaning-first knowledge transport system.
+Atonashi is a zero-memory, trustless, meaning-first knowledge transport system.
 
 It moves information. It never stores it. It never owns it.
 
@@ -16,7 +16,7 @@ It moves information. It never stores it. It never owns it.
 
 ### I. ZERO MEMORY
 
-Ephera will **NEVER**:
+Atonashi will **NEVER**:
 
 - Write data to disk, database, cache, or any persistent storage
 - Create logs that contain user data or file contents
@@ -31,7 +31,7 @@ Ephera will **NEVER**:
 
 ### II. TRUSTLESS BY DESIGN
 
-Ephera will **NEVER**:
+Atonashi will **NEVER**:
 
 - Require user accounts or registration
 - Request, infer, or store user identity
@@ -46,7 +46,7 @@ Ephera will **NEVER**:
 
 ### III. TRANSPORT OVER STORAGE
 
-Ephera will **NEVER**:
+Atonashi will **NEVER**:
 
 - Treat files as products to be managed
 - Build features around file organization or libraries
@@ -55,13 +55,13 @@ Ephera will **NEVER**:
   their address
 - Prioritize convenience over the transport-only principle
 
-**Ephera exists only while information is in motion. When motion stops, Ephera disappears.**
+**Atonashi exists only while information is in motion. When motion stops, Atonashi disappears.**
 
 ---
 
 ### IV. MEANING BEFORE BYTES
 
-Ephera will **NEVER**:
+Atonashi will **NEVER**:
 
 - Persist embeddings, summaries, or AI-generated metadata
 - Store semantic analysis beyond the active session
@@ -75,7 +75,7 @@ Ephera will **NEVER**:
 
 ### V. EPHEMERAL BY DEFAULT
 
-Ephera will **NEVER**:
+Atonashi will **NEVER**:
 
 - Create permanent rooms or channels
 - Issue links that do not expire
@@ -94,7 +94,7 @@ Ephera will **NEVER**:
 - **Prefer WebRTC peer-to-peer** for all data transfer
 - **Servers exist only for signaling, connection coordination, and the relay**
 - **No server may read, keep, or inspect file bytes.** Where two devices cannot reach each other
-  directly, one hides its address, or a browser has no WebRTC (Stage 46), Ephera's relay
+  directly, one hides its address, or a browser has no WebRTC (Stage 46), Atonashi's relay
   (Stage 43) passes their connection on: each
   message is sealed end to end before it leaves a device, held only while it is passed on, and
   cannot be read, changed, dropped or replayed without the connection ending
@@ -105,12 +105,12 @@ Ephera will **NEVER**:
 - **What a file says about the person goes only if they choose.** A photo's or video's
   location is removed before sending unless they untick it (Stage 35)
 - **A sealed file is the person's own.** It is made and opened on the device (Stage 45): no
-  server sees the file or its words, and Ephera keeps neither, as with any file the person saves
+  server sees the file or its words, and Atonashi keeps neither, as with any file the person saves
 - **A sealed note never reaches a server.** It is made and opened on the device and travels in
   the link's fragment (Stage 46), which browsers never send; the page takes it out of the
   address bar once read, and holds it only while it is on the screen
 - **A call is never recorded.** Talk live (Stage 46) goes between the devices in it as WebRTC
-  media, or, where they cannot reach each other directly, through Ephera's relay, sealed on the
+  media, or, where they cannot reach each other directly, through Atonashi's relay, sealed on the
   device like all that passes there (Stage 49). Nothing of it is kept on any of the devices or
   anywhere else, and the size of what passes says nothing of what is said
 
@@ -136,7 +136,7 @@ Ephera will **NEVER**:
 
 ## Product Constraints
 
-Ephera will **NEVER**:
+Atonashi will **NEVER**:
 
 - Add features that require persistence to function
 - Implement convenience features that dilute zero-memory guarantees
@@ -178,13 +178,13 @@ No amendment may weaken any guarantee in this document.
 
 ## Closing Declaration
 
-Ephera is not a file sharing service with privacy features.
+Atonashi is not a file sharing service with privacy features.
 
-Ephera is an ephemeral transport layer that refuses to remember.
+Atonashi is an ephemeral transport layer that refuses to remember.
 
 The absence of memory is not a limitation. It is the product.
 
-**When Ephera forgets, it is working as designed.**
+**When Atonashi forgets, it is working as designed.**
 
 ---
 

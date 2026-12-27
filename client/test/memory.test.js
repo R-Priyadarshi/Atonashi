@@ -1,5 +1,5 @@
 /**
- * EPHERA — Memory Safety Test (Stage 3.3)
+ * ATONASHI — Memory Safety Test (Stage 3.3)
  * 
  * GOAL:
  * Prove that no TransferSession or stream references are leaked after teardown.
@@ -9,7 +9,7 @@
  * This test uses WeakRef and sequential execution counts.
  */
 
-import { EpheraReceiver } from '../receiver.js';
+import { AtonashiReceiver } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
 
 class MockTransport {
@@ -21,7 +21,7 @@ async function runMemoryTest() {
     console.log('--- STARTING MEMORY SAFETY TEST ---');
 
     const transport = new MockTransport();
-    const receiver = new EpheraReceiver(transport);
+    const receiver = new AtonashiReceiver(transport);
     const sessionManager = new SessionManager();
 
     receiver.onSessionEvent = (event) => sessionManager.handleEvent(event);

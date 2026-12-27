@@ -1,15 +1,16 @@
-# Ephera
+# Atonashi
 
-Ephera sends files **directly from one browser to another**, and lets the two devices write, talk and
-share a screen. Nothing is uploaded and nothing is stored.
+Atonashi sends files **directly from one browser to another**, and lets the two devices write, talk and
+share a screen. Nothing is uploaded and nothing is stored. In Japanese, *ato* means “trace” and
+*nashi* means “without”.
 
 ## Live Website
 
-**Production URL:** https://ephera.pages.dev
+**Production URL:** https://atonashi.pages.dev
 
-The old address, https://ephera.onrender.com, sends every visitor on to it. What the site
-sees and keeps, and the terms of using it: https://ephera.pages.dev/privacy and
-https://ephera.pages.dev/terms.
+Until December 2026 the app was called Ephera. Its old addresses, https://ephera.pages.dev and
+https://ephera.onrender.com, send every visitor on to the new one. What the site sees and keeps,
+and the terms of using it: https://atonashi.pages.dev/privacy and https://atonashi.pages.dev/terms.
 
 - Files travel over a WebRTC DataChannel between the two devices
 - The server introduces the two browsers (signaling). Where they cannot reach each other directly, its relay passes on what they send, sealed on the devices so that it cannot read it, and keeps nothing
@@ -17,8 +18,8 @@ https://ephera.pages.dev/terms.
 - Optional passphrase adds AES-256-GCM encryption on top of WebRTC's own, verified on both devices before anything is sent
 - Quantum-safe: every key also takes a secret the two devices agree with ML-KEM-768 and X25519, so a recording made today stays sealed even against a future quantum computer, with or without a passphrase
 - Proof a file is untouched: both devices show the same fingerprint (SHA-256) for every file, and each row says when they match; any file can also be checked under Advanced, with no room and nothing sent
-- Hide my address: one tick sends everything through Ephera's relay, so the other device never sees this device's address
-- Works in Tor Browser, and in any browser with WebRTC turned off: Ephera's relay carries the whole connection, sealed end to end, and nearby devices stay off for visits through Tor, whose addresses many people share
+- Hide my address: one tick sends everything through Atonashi's relay, so the other device never sees this device's address
+- Works in Tor Browser, and in any browser with WebRTC turned off: Atonashi's relay carries the whole connection, sealed end to end, and nearby devices stay off for visits through Tor, whose addresses many people share
 - Works in every current browser: files are saved straight into a folder where the browser allows it, and delivered as a normal download everywhere else
 - Files go without their hidden details, unless you untick it: where a photo or video was taken, and the camera, names, times and edit history in photos, videos, PDFs and Word, Excel and PowerPoint files
 - Made here, hidden first: **Camera or voice** makes a photo, a video or a voice note in the page that is never saved to the gallery; **Black out or crop** covers a face, a name or a number with solid black on the device before the photo leaves; **Hide file names** sends photo-1.jpg, file-1.pdf and so on
@@ -33,10 +34,10 @@ https://ephera.pages.dev/terms.
 
 ### Check that the site runs this code
 
-Every hour the public [`live-check`](https://github.com/R-Priyadarshi/Ephera/actions/workflows/live-check.yml) job downloads each file of the app from the live site and compares it, byte for byte, with this repository: its log names the commit the site serves and lists the SHA-256 of every file. Anyone can run the same check from a clone:
+Every hour the public [`live-check`](https://github.com/R-Priyadarshi/Atonashi/actions/workflows/live-check.yml) job downloads each file of the app from the live site and compares it, byte for byte, with this repository: its log names the commit the site serves and lists the SHA-256 of every file. Anyone can run the same check from a clone:
 
 ```bash
-node scripts/verify-live.cjs https://ephera.pages.dev
+node scripts/verify-live.cjs https://atonashi.pages.dev
 ```
 
 It sees what any visitor is served. What the server runs cannot be seen from outside, which is why files, messages, calls and screens reach it only sealed, when its relay carries them, and the passphrase does not depend on it.
@@ -52,17 +53,17 @@ See `ZERO_MEMORY_MANIFESTO.md` for the non-negotiable constraints, and `docs/ARC
 
 **Several devices at once.** Once a device is connected, **Add a device** (above **Send**) shows the invite and a new code for one more, up to eight. Files and messages go to the devices ticked in the list, each one accepts or declines its own batch and can send back, and **Remove** takes a device out of the room. Guests connect only to the device that made the room, never to each other; each connection has its own security code.
 
-**Privacy by default.** Before anything is sent, the line under the buttons says what the chosen files give away besides their content. **Remove location from photos and videos** blanks where they were taken in JPEG, HEIC, HEIF, AVIF, PNG, WebP, TIFF and raw files, MP4, MOV and 3GP; **Remove other hidden details** takes out the camera or device, the names, the times and the edit history from those, from PDFs, and from Word, Excel, PowerPoint and OpenDocument files, and the pictures inside them. Both are ticked each time the page opens. A signed or password-protected file is sent as it is, and the line says so. Every file row shows its fingerprint, the same on both devices, with **Copy** for the whole SHA-256; and **Hide my address from the other device**, on the first screen, connects through the relay only. While Ephera is in the background, a chime and a count in the tab's title, such as "(2) Ephera", say that something arrived; on a computer, pop-ups can be turned on, and they never show a name or a message.
+**Privacy by default.** Before anything is sent, the line under the buttons says what the chosen files give away besides their content. **Remove location from photos and videos** blanks where they were taken in JPEG, HEIC, HEIF, AVIF, PNG, WebP, TIFF and raw files, MP4, MOV and 3GP; **Remove other hidden details** takes out the camera or device, the names, the times and the edit history from those, from PDFs, and from Word, Excel, PowerPoint and OpenDocument files, and the pictures inside them. Both are ticked each time the page opens. A signed or password-protected file is sent as it is, and the line says so. Every file row shows its fingerprint, the same on both devices, with **Copy** for the whole SHA-256; and **Hide my address from the other device**, on the first screen, connects through the relay only. While Atonashi is in the background, a chime and a count in the tab's title, such as "(2) Atonashi", say that something arrived; on a computer, pop-ups can be turned on, and they never show a name or a message.
 
 **Nobody in between, nothing left behind.** Every invite link carries a secret of its own after the #, which never reaches a server: the device that opens it checks the connection with it before anything is sent, so not even a hacked server can sit in between. Two devices side by side can also check by camera, with **Show as QR code** on one and **Scan theirs** on the other. Photos, videos, recordings and texts ticked **Show only**, and messages ticked **Read once**, are seen once on the other device, which gets no copy. A page nobody uses for ten minutes warns, then leaves the session and clears itself. A received file that is not what its name says, such as a program called invoice.pdf, is called what it is, and in download mode waits for **Save anyway**.
 
-On the same Wi-Fi, devices with Ephera open find each other under **Nearby devices**: tap one, the other accepts, and they are connected without a link; both screens show the same security code. Text and links go as messages, a pasted screenshot is sent as a file, pictures show thumbnails, and the line at the top gives the speed and the time left.
+On the same Wi-Fi, devices with Atonashi open find each other under **Nearby devices**: tap one, the other accepts, and they are connected without a link; both screens show the same security code. Text and links go as messages, a pasted screenshot is sent as a file, pictures show thumbnails, and the line at the top gives the speed and the time left.
 
-**Without internet.** When there is no internet, or Ephera's server cannot be reached, the page says so and puts **Connect without internet** first. Device A presses **Show my code**; device B presses **Scan a code** and points its camera at it, then shows a code of its own, which A scans with **Scan their code** (a photo of a code works too, with **QR from a picture**). The two connect across the Wi-Fi or hotspot they share, encrypted with a passphrase that A's code carries, and both screens show the same security code. If the connection drops, swapping codes again continues the transfer from where it stopped. Both pages must have been opened while online, since nothing is stored on the device.
+**Without internet.** When there is no internet, or Atonashi's server cannot be reached, the page says so and puts **Connect without internet** first. Device A presses **Show my code**; device B presses **Scan a code** and points its camera at it, then shows a code of its own, which A scans with **Scan their code** (a photo of a code works too, with **QR from a picture**). The two connect across the Wi-Fi or hotspot they share, encrypted with a passphrase that A's code carries, and both screens show the same security code. If the connection drops, swapping codes again continues the transfer from where it stopped. Both pages must have been opened while online, since nothing is stored on the device.
 
-**Sealed files and notes, a screen, and a call.** For someone who is not there now, **Seal files** on the first screen locks files with seven words made for them, into one `.ephera` file to send any way you like; **Seal a note** locks a few lines of text the same way into a link, after the # that browsers never send to a server. **Open a sealed file**, or the link itself, opens them in Ephera on any device, with the words. Both happen on the device, with no server. Once connected, the **Live** card holds messages, the screen and the call; before that it waits, greyed out. A computer can **Show my screen**, in Chrome and Edge with its sound: the other device is asked first and sees nothing until it presses **Watch**. A phone, whose browser cannot show its screen live, can **Send a screen recording** made with its own recorder, to be seen once. Connected devices can **Talk live**, by voice and with video, two or several at once: each one rings, and nothing is sent to it until it answers. Neither is recorded, and both go through Ephera's relay, sealed like everything else, where no direct route exists. Every packet of a voice is of one size, so not even that hints at the words.
+**Sealed files and notes, a screen, and a call.** For someone who is not there now, **Seal files** on the first screen locks files with seven words made for them, into one `.atonashi` file to send any way you like; **Seal a note** locks a few lines of text the same way into a link, after the # that browsers never send to a server. **Open a sealed file**, or the link itself, opens them in Atonashi on any device, with the words. Both happen on the device, with no server. Once connected, the **Live** card holds messages, the screen and the call; before that it waits, greyed out. A computer can **Show my screen**, in Chrome and Edge with its sound: the other device is asked first and sees nothing until it presses **Watch**. A phone, whose browser cannot show its screen live, can **Send a screen recording** made with its own recorder, to be seen once. Connected devices can **Talk live**, by voice and with video, two or several at once: each one rings, and nothing is sent to it until it answers. Neither is recorded, and both go through Atonashi's relay, sealed like everything else, where no direct route exists. Every packet of a voice is of one size, so not even that hints at the words.
 
-Ephera can also be installed as an app (Chrome or Edge on a computer, Chrome on Android, Safari's Add to Home Screen or Add to Dock): it opens in a window of its own, on the dashboard, and is otherwise the website. Nothing is stored on the device. `npm run build:app-images` redraws its icons and the screenshots that `client/manifest.webmanifest` names.
+Atonashi can also be installed as an app (Chrome or Edge on a computer, Chrome on Android, Safari's Add to Home Screen or Add to Dock): it opens in a window of its own, on the dashboard, and is otherwise the website. Nothing is stored on the device. `npm run build:app-images` redraws its icons and the screenshots that `client/manifest.webmanifest` names.
 
 The heading at the top of the dashboard always says what to do next, and the line under **Send** says what is still missing whenever it is locked. Everything an expert may want (manual room values, key rotation, STUN/TURN, statistics, logs) is under **Advanced settings and diagnostics**.
 
@@ -94,11 +95,11 @@ Notes:
   - `?turn=turn:turn.example.com:3478&turnUser=USER&turnPass=PASS`
 - Or paste `iceServers` JSON under **Advanced → Network (STUN and TURN)** (in-memory only).
 - **Save to a folder** needs the File System Access API over HTTPS (Chrome and Edge on a computer). Where it is missing, the choice is not shown and **Download when finished** takes its place. Download mode holds the file in the tab's memory until it is complete, within a hard budget shown on the button.
-- Once connected, files and folders dropped anywhere on the page, or pasted, are added to the send list. Before that, a dropped file is refused rather than opened by the browser in Ephera's place.
-- A receiver that is slower than the sender slows the transfer down (flow control); it no longer breaks it.
+- Once connected, files and folders dropped anywhere on the page, or pasted, are added to the send list. Before that, a dropped file is refused rather than opened by the browser in Atonashi's place.
+- How much is on its way at once follows what the connection carries and the receiver takes in (flow control), and a sending row counts what the other device has confirmed.
 - File metadata (name/type/size) is sent over the P2P channel, encrypted when a passphrase is set.
 - Creating a room generates a passphrase. Share it out-of-band, or tick **Put the passphrase in the link** to make the link sufficient on its own.
-- The **Invite link** always places `roomJoinKey` (and the passphrase, if included) in the URL fragment (`#...`), not in query params, so it is not sent in HTTP request lines or server access logs. Ephera strips it from the address bar after reading it.
+- The **Invite link** always places `roomJoinKey` (and the passphrase, if included) in the URL fragment (`#...`), not in query params, so it is not sent in HTTP request lines or server access logs. Atonashi strips it from the address bar after reading it.
 - ICE/TURN config is excluded from invite links unless you tick **Include this network setup in the invite link**.
 - The room owner can change the join key and close the room under **Advanced → Room controls**; non-owners are refused.
 - Invite links include `autojoin=1`, so the second device joins immediately; receiving still requires an explicit choice.
@@ -123,7 +124,7 @@ Environment variables:
 - `TLS_KEY_PATH` + `TLS_CERT_PATH` (optional: serve HTTPS + WSS directly)
 - `ICE_SERVERS_JSON` (optional JSON array of `RTCIceServer` defaults served to clients at `/runtime-config`)
 - `ICE_TRANSPORT_POLICY` (optional: `relay` or `all`; default `all`)
-- `RELAY` (Ephera's relay at `/relay`, Stage 43: `on`, the default, or `off`)
+- `RELAY` (Atonashi's relay at `/relay`, Stage 43: `on`, the default, or `off`)
 - `RELAY_MESSAGES_PER_DAY` (optional: how many messages the relay may pass in a UTC day; default no limit)
 - `TURN_URLS_JSON` (optional JSON array of `turn:` / `turns:` URLs for dynamic TURN auth)
 - `TURN_AUTH_SECRET` (optional shared TURN REST secret; must be set with `TURN_URLS_JSON`, min length `16`, must not be `change-me-secret`)
@@ -146,7 +147,7 @@ Environment variables:
 - `ENFORCE_SAME_ORIGIN` (app-server WS origin policy: default `1`; set `0` only behind trusted edge controls)
 - `SHUTDOWN_GRACE_MS` (optional app-server forced-drain timeout for stuck HTTP sockets on shutdown, range `0..600000`, default `3000`)
 
-If you don’t provide TLS in Ephera itself, deploy behind a TLS-terminating reverse proxy so browsers see `https://...` (required for folder-based saving).
+If you don’t provide TLS in Atonashi itself, deploy behind a TLS-terminating reverse proxy so browsers see `https://...` (required for folder-based saving).
 
 Health/runtime endpoints:
 - `GET /healthz` (liveness)
@@ -167,8 +168,8 @@ Quick public staging option (no custom domain required):
 Docker (HTTP, recommended behind TLS reverse proxy):
 
 ```bash
-docker build -t ephera .
-docker run --rm -p 3000:3000 ephera
+docker build -t atonashi .
+docker run --rm -p 3000:3000 atonashi
 ```
 
 Docker Compose profile with bundled `coturn` (relay-only defaults via `/runtime-config`):
@@ -188,7 +189,7 @@ Run the HTTPS + WSS dev runner:
 npm run dev:secure
 ```
 
-This will auto-generate a self-signed cert (via `openssl`) into `.ephera-dev-tls/` if you don’t provide one.
+This will auto-generate a self-signed cert (via `openssl`) into `.atonashi-dev-tls/` if you don’t provide one.
 
 Then open `https://<host>:3000` on both devices and accept the certificate warning (self-signed).
 
@@ -383,6 +384,6 @@ Manual memory verification in Chrome DevTools is still recommended before releas
 
 ## License
 
-Ephera is **not open source**. Copyright © 2025–2026 R Priyadarshi, all rights reserved.
+Atonashi is **not open source**. Copyright © 2025–2026 R Priyadarshi, all rights reserved.
 
 The code may be read. Copying it, reusing any part of it, or running it as another site or service needs written permission; see `LICENSE`. The few components written by others that ship in this repository keep their own licenses, listed in `THIRD_PARTY_NOTICES.md`.

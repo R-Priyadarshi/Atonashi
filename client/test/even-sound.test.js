@@ -1,5 +1,5 @@
 /**
- * EPHERA — Sound that tells nothing on the way (Stage 49)
+ * ATONASHI — Sound that tells nothing on the way (Stage 49)
  *
  * GOAL:
  * - what two devices tell each other about a connection asks for packets of sound of one size,

@@ -1,6 +1,6 @@
 name: keep-awake
 
-# Since Stage 35 Ephera runs on Cloudflare, and the service on Render only sends visitors of the
+# Since Stage 35 Atonashi runs on Cloudflare, and the service on Render only sends visitors of the
 # old address on to it. Render's free plan stops that service after 15 minutes without a visitor,
 # and the next one then waits about half a minute. This opens its health check every 10 minutes
 # from 06:00 to 02:00 India time (UTC+5:30), so old links forward at once during the day.

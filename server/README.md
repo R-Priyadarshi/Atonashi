@@ -1,4 +1,4 @@
-# Ephera Signaling Server
+# Atonashi Signaling Server
 
 ## Purpose
 
@@ -42,7 +42,7 @@ It relays connection metadata between peers so they can establish direct peer-to
 | Action | Description |
 |--------|-------------|
 | `create-room` | Creates an ephemeral room in memory, mints `peerId`, returns `roomJoinKey` and owner role. An optional `hostKey` keeps the room for its owner across a reconnect |
-| `join-room` | Adds a peer only when `roomJoinKey` matches; returns ephemeral `peerId` + owner state. With the room's `hostKey`, the owner that dropped out is the owner again; a guest may name its session with `sid`, which only the owner hears |
+| `join-room` | Adds a peer only when `roomJoinKey` matches; returns ephemeral `peerId` + owner state. With the room's `hostKey`, the owner that dropped out is the owner again; a guest may name its session with `sid`, which only the owner hears. A device whose last connection still looks open here takes that one's place, known by the `hostKey` or by the `sid` it entered with |
 | `signal` | Relays opaque signaling data between the owner and a guest, never between guests: the owner names the guest with `to`, a guest's goes to the owner, and each arrives with `from` |
 | `leave-room` | Removes peer and destroys room if empty |
 | `rotate-room-join-key` | Owner-only: rotates room admission key in RAM and notifies current peers |
@@ -65,7 +65,8 @@ two dev runners):
   unknown extensions are not reachable.
 - Only `GET` and `HEAD` are accepted.
 - The request handler is wrapped as well: an unexpected exception becomes a `500`, never a process
-  exit. Every room lives in RAM, so a crash would end every waiting session at once.
+  exit. Every room lives in RAM, so a crash would end every waiting session at once. For the same
+  reason a WebSocket message that makes the server fail closes the connection it came from (`1011`).
 
 ---
 
@@ -108,11 +109,13 @@ two dev runners):
   - Owner departure transfers ownership to a remaining peer deterministically (if any), unless the
     room was created with a `hostKey`: then it waits for its owner, a seat is kept for it, and its
     return with the key makes it the owner again and tells it which guests are there
+  - A device back from another network, before the ping has found its old connection dead, is let
+    in at once: the old one is closed, and the room has the same devices and owner as before
   - A guest's arrival and departure are told to the owner only; guests never hear of each other
 - Client join-link secret hygiene:
   - Join links carry `roomJoinKey` (and optional passphrase) in URL fragment (`#...`), not query params
   - URL fragments are not sent to HTTP/WebSocket servers, reducing accidental secret exposure in access logs
-- Ephera's relay (Stage 43), at `/relay`; `RELAY=off` turns it off:
+- Atonashi's relay (Stage 43), at `/relay`; `RELAY=off` turns it off:
   - The device that made a room asks for a session with one of its devices (`relay`); each of
     the two gets a ticket, good once, for 60 seconds
   - Joins the two sockets that show one session's tickets and passes binary messages between
@@ -210,7 +213,7 @@ cp deploy/turn.env.example deploy/.env
 docker compose --env-file deploy/.env -f deploy/docker-compose.turn.yml up --build
 ```
 
-The compose profile uses coturn REST auth (`TURN_AUTH_SECRET`) and Ephera dynamic runtime TURN credentials.
+The compose profile uses coturn REST auth (`TURN_AUTH_SECRET`) and Atonashi dynamic runtime TURN credentials.
 
 ## Tests
 

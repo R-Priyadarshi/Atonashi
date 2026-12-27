@@ -1,9 +1,12 @@
 const assert = require('assert');
 const crypto = require('crypto');
+const { EventEmitter } = require('events');
 const net = require('net');
 const WebSocket = require('ws');
 
+const { createRelayDesk } = require('../relay-desk');
 const { createSignalingServer, getClientIp, parseTrustedProxyHops } = require('../signaling');
+const { attachSignaling } = require('../signaling-core');
 const { createRoomStore } = require('../rooms');
 
 function sleep(ms) {
@@ -1926,9 +1929,6 @@ async function testHostKeepsItsRoom() {
     assert.strictEqual(present.get(c.reply.peerId), undefined);
     b.send({ type: 'signal', payload: { back: true } });
     assert.strictEqual((await a2.box.take('signal')).from, b.reply.peerId);
-    // Its key does not make a second owner while it is there.
-    assert.strictEqual((await enter(url, join({ hostKey: HOST_KEY }), 'second host')).reply.message, 'Join unavailable');
-
     const bad = await enter(url, { type: 'create-room', roomId: 'bad-host-key', hostKey: 'short' }, 'bad key');
     assert.strictEqual(bad.reply.message, 'Invalid hostKey');
     await closeAll([a2.ws, b.ws, c.ws, bad.ws]);
@@ -1967,6 +1967,142 @@ async function testSessionMarkerReachesTheOwner() {
   });
 }
 
+// Stage 51: a device whose network changed is back before the server knows that its old
+// connection is dead. The new one takes that one's place at once, for that device alone.
+async function testDeviceTakesItsOwnPlace() {
+  await withServer({ joinDenyDelayMs: 0 }, async ({ url }) => {
+    const marker = () => crypto.randomBytes(16).toString('hex');
+    const sid = marker();
+    const open = [];
+    const inRoom = async (msg, label) => {
+      const device = await enter(url, msg, label);
+      open.push(device.ws);
+      assert.strictEqual(device.reply.type === 'error' ? device.reply.message : 'in', 'in', label);
+      return device;
+    };
+    const letGo = (device) => withTimeout(waitForClose(device.ws), 1000, `the old connection of ${device.label} is still open`);
+    // The host, alone in its room: it stays the owner, and the room's number goes on working.
+    const a = await inRoom({ type: 'create-room', roomId: 'moved-room', hostKey: HOST_KEY }, 'host');
+    const join = (extra) => ({ type: 'join-room', roomId: 'moved-room', roomJoinKey: a.reply.roomJoinKey, ...extra });
+    a.send({ type: 'room-code' });
+    const { nameplate } = await a.box.take('room-code');
+    const a2 = await inRoom(join({ hostKey: HOST_KEY }), 'host on another network');
+    await letGo(a);
+    assert.deepStrictEqual([a2.reply.role, a2.reply.peerCount], ['owner', 1]);
+    const b = await inRoom({ type: 'join-code', nameplate, sid }, 'guest');
+    assert.strictEqual((await a2.box.take('peer-joined')).peerId, b.reply.peerId);
+
+    // A guest, with the room's key and its own marker; not with one of them, or none.
+    for (const extra of [{}, { sid: marker() }, { sid: '' }, { sid, roomJoinKey: 'wrong-key-0123456789abcd' }, { hostKey: 'wrong-key-0123456789abcd' }]) {
+      assert.strictEqual((await enter(url, join(extra), 'stranger')).reply.message, 'Join unavailable');
+    }
+    const b2 = await inRoom(join({ sid }), 'guest on another network');
+    await letGo(b);
+    assert.deepStrictEqual([b2.reply.role, b2.reply.peerCount], ['peer', 2]);
+    assert.strictEqual((await a2.box.take('peer-left')).peerId, b.reply.peerId);
+    const back = await a2.box.take('peer-joined');
+    assert.deepStrictEqual([back.peerId, back.sid], [b2.reply.peerId, sid]);
+    a2.send({ type: 'signal', payload: { n: 1 } });
+    assert.strictEqual((await b2.box.take('signal')).from, a2.reply.peerId);
+    assert.strictEqual((await enter(url, join({ sid: marker() }), 'one too many')).reply.message, 'Join unavailable');
+
+    // The host with a guest in its room: the guest hears of an arrival and not of a departure,
+    // and never owns the room.
+    const a3 = await inRoom(join({ hostKey: HOST_KEY }), 'host on a third network');
+    await letGo(a2);
+    assert.strictEqual(a3.reply.role, 'owner');
+    assert.strictEqual((await b2.box.take('peer-joined')).peerId, a3.reply.peerId);
+    assert.strictEqual((await b2.box.take('room-owner-changed')).roomOwnerPeerId, a3.reply.peerId);
+    await nothingArrives(b2.box, 'peer-left');
+    const there = await a3.box.take('peer-joined');
+    assert.deepStrictEqual([there.peerId, there.sid], [b2.reply.peerId, sid]);
+    await nothingArrives(a3.box, 'peer-left');
+
+    // A guest that owns the room, since its host dropped out, goes on owning it; the host, back
+    // as a guest, takes its own place as well and nobody else's.
+    a3.ws.close();
+    assert.strictEqual((await b2.box.take('room-owner-changed')).roomOwnerPeerId, b2.reply.peerId);
+    const b3 = await inRoom(join({ sid }), 'owner on another network');
+    await letGo(b2);
+    assert.strictEqual(b3.reply.role, 'owner');
+    const a4 = await inRoom(join({ hostKey: HOST_KEY }), 'host back');
+    const a5 = await inRoom(join({ hostKey: HOST_KEY }), 'host on a fourth network');
+    await letGo(a4);
+    assert.deepStrictEqual([a5.reply.role, a5.reply.roomOwnerPeerId, a5.reply.peerCount], ['peer', b3.reply.peerId, 2]);
+    b3.send({ type: 'signal', payload: { n: 2 } });
+    assert.strictEqual((await a5.box.take('signal')).from, b3.reply.peerId);
+    await closeAll(open);
+  });
+}
+
+// A connection without a network: real ones could not carry the next test's messages in a second.
+class DirectSocket extends EventEmitter {
+  constructor(server) {
+    super();
+    this.readyState = 1;
+    this.closeCode = null;
+    server.emit('connection', this, { headers: {}, socket: { remoteAddress: '192.0.2.1' } });
+  }
+
+  send(text) {
+    this.reply = JSON.parse(text);
+  }
+
+  close(code) {
+    this.closeCode = code;
+  }
+
+  say(msg) {
+    this.emit('message', JSON.stringify(msg));
+    return this.reply;
+  }
+}
+
+// Every message, with each of its fields holding what does not belong there. A host key of the
+// right length but in letters of two bytes each once stopped the whole process.
+async function testNoMessageStopsTheServer() {
+  const server = Object.assign(new EventEmitter(), { clients: new Set(), close: (done) => done() });
+  const signaling = attachSignaling(server, {
+    joinDenyDelayMs: 0,
+    pingIntervalMs: 0,
+    maxMessagesPerIpPerWindow: 1e9,
+    maxRoomOpsPerIpPerWindow: 1e9,
+    maxOwnerOpsPerIpPerWindow: 1e9,
+    relayDesk: createRelayDesk(),
+  });
+  const types = [
+    'create-room', 'join-room', 'room-code', 'join-code', 'room-seats', 'remove-peer', 'rotate-room-join-key',
+    'close-room', 'signal', 'relay', 'leave-room', 'pong', 'nearby-join', 'nearby-leave', 'nearby-request',
+    'nearby-answer', 'nearby-room', 'nearby-cancel',
+  ];
+  const wrong = [undefined, null, true, -1, 1.5, '', 'é'.repeat(HOST_KEY.length), 'x'.repeat(5000), [], {}, { length: HOST_KEY.length }];
+  const roomJoinKey = makeRoomJoinKey('any-message');
+  const sid = 'ab'.repeat(16);
+  let tried = 0;
+  for (const type of types) {
+    for (const from of ['host', 'guest', 'guest without its host', 'stranger']) {
+      for (const field of ['roomId', 'roomJoinKey', 'hostKey', 'sid', 'nameplate', 'to', 'peerId', 'seats', 'payload', 'device', 'accept']) {
+        for (const value of wrong) {
+          const roomId = `any-message-${tried += 1}`;
+          const host = new DirectSocket(server);
+          const guest = new DirectSocket(server);
+          const stranger = new DirectSocket(server);
+          const { peerId } = host.say({ type: 'create-room', roomId, roomJoinKey, hostKey: HOST_KEY });
+          assert.strictEqual(guest.say({ type: 'join-room', roomId, roomJoinKey, sid }).type, 'room-joined');
+          if (from === 'guest without its host') host.emit('close');
+          const sender = { host, stranger }[from] || guest;
+          const right = { roomId, roomJoinKey, hostKey: HOST_KEY, sid, nameplate: '123', to: peerId, peerId, seats: 3, payload: {}, device: 'phone', accept: true };
+          sender.say({ ...right, type, [field]: value });
+          assert.strictEqual(sender.closeCode, null, `${type} from the ${from} with ${field}: ${JSON.stringify(value)}`);
+          for (const socket of [host, guest, stranger]) socket.emit('close');
+        }
+      }
+    }
+  }
+  assert.strictEqual(signaling.rooms.countRooms(), 0);
+  await signaling.close();
+}
+
 async function runSignalingTestSuite() {
   // Keep output terse; failures will throw.
   await testRelaySignal();
@@ -2002,6 +2138,7 @@ async function runSignalingTestSuite() {
   await testOwnerOnlyCloseRoom();
   await testMaxRoomsRejectsCreateWhenServerBusy();
   await testRefusedSocketCannotCrashServer();
+  await testNoMessageStopsTheServer();
   await testRefusedSocketsDoNotUseUpCapacity();
   await testKickedSocketIsDroppedAndFreesItsSeat();
   await testAddressBudgetSparesLightSockets();
@@ -2019,6 +2156,7 @@ async function runSignalingTestSuite() {
   await testHostKeepsItsRoom();
   await testRoomOfTwoPassesToTheGuest();
   await testSessionMarkerReachesTheOwner();
+  await testDeviceTakesItsOwnPlace();
 }
 
 module.exports = {

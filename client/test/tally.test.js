@@ -1,5 +1,5 @@
 /**
- * EPHERA — Run tally (overall progress of a batch)
+ * ATONASHI — Run tally (overall progress of a batch)
  *
  * The counters behind the one line that says how far a whole batch of files has got:
  * what a file's metadata may say about its run, how files that finish, fail and pause
