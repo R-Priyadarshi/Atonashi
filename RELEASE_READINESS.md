@@ -197,7 +197,14 @@ file on a fresh connection stood still for seconds, as it does on Stage 50: on s
 had not arrived when the test gave up. What a connection has on its way now follows what it carries,
 no packet waits by itself for its confirmation, and a sending row counts what has arrived. The files
 and the Worker are deployed. The Worker names the site in its own address and in `/healthz`, and lets
-a device back in from another network at once. Its gates are under "Gates".
+a device back in from another network at once. Its gates are under "Gates". It went live on 2026-12-27
+(`45c5af3`): the live check passed (all 78 files and the headers the same), and so did the smoke test,
+and an invite link with each of the three older addresses led to its room in Chromium, Firefox and
+WebKit. In `CI` every job passed but the quick checks, which stopped at a unit test: it added 3,000 to
+a clock reading, took the reading away again and expected 3,000 to the last decimal. With a fraction in
+the reading that is a hair less about one time in six, once the process has run for a second, as it has
+by then on GitHub's machines. The app only compares readings, and the test counts from a whole number
+now.
 
 What changed since the last checkpoint (details in `CHANGELOG.md`, 2026-11-27 and 2026-11-28):
 

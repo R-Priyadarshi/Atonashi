@@ -142,7 +142,7 @@ async function testTransport() {
     eq(t._liveness.quietMs, RELAY_QUIET_MS, 'a relayed link may be quiet for long');
     t.expectWord();
     t.channel.bytesReceived = 6;
-    const now = performance.now();
+    const now = Math.ceil(performance.now()); // with a fraction, now + 3000 - now can be just under 3000
     t._liveness.sample(new Map([['relay', 6]]), now);
     eq(t._liveness.quietMs, LIVENESS_QUIET_MS, 'not any more, nor because something else came');
     if (answers) t.channel.answered();
