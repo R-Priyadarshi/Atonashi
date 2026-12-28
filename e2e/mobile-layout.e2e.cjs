@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { chromium } = require('playwright-core');
-const { letWorkletsRun } = require('./browsers.cjs');
+const { letWorkletsRun, scrollAtOnce } = require('./browsers.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const VIEWPORTS = [320, 360, 390, 430, 768];
@@ -17,6 +17,12 @@ const VIEWPORTS = [320, 360, 390, 430, 768];
 const LANDING_WIDE_VIEWPORTS = [900, 1024, 1180, 1280, 1440];
 // Two columns of cards, from their narrowest on.
 const DASHBOARD_WIDE_VIEWPORTS = [861, 1024, 1440];
+// Stage 52: what the shared page has to fit, and a call beside it or beside another's screen:
+// phones upright and held sideways, tablets both ways round, and computers.
+const SHARED_VIEWPORTS = [
+  [320, 568], [360, 740], [390, 844], [430, 932], [568, 320], [667, 331], [844, 390], [932, 430],
+  [768, 1024], [820, 1180], [1024, 768], [1180, 820], [1024, 640], [1280, 800], [1440, 900], [1920, 1080],
+];
 const SCREENSHOTS = /^(1|true)$/i.test(process.env.E2E_MOBILE_SCREENSHOTS || '');
 
 function getFreePort() {
@@ -106,12 +112,13 @@ async function readLayout(page, mode) {
     const checkSiblingOverlaps = (selector) => {
       const parent = document.querySelector(selector);
       if (!parent || !visible(parent)) return;
-      // A modal dialog (Stage 40), or a view that covers the page as one (Stage 45), sits over
-      // the page by design, not beside its siblings; so does a call, docked at the window's foot
-      // with room kept for it at the page's end (Stage 46). What is inside each is checked like
-      // the rest. The button to what has arrived out of sight (Stage 50) is over the page until it
-      // has been used, and its place is checked where an offer is.
-      const children = [...parent.children].filter((child) => visible(child) && !child.matches(':modal, [aria-modal="true"], #call-view, #way-there'));
+      // A modal dialog (Stage 40), or a view that covers the page as one (Stage 45, Stage 52),
+      // sits over the page by design, not beside its siblings; so does a call, docked at the
+      // window's foot with room kept for it at the page's end (Stage 46). What is inside each is
+      // checked like the rest. The button to what has arrived out of sight (Stage 50) is over
+      // the page until it has been used, and its place is checked where an offer is. A question
+      // lies over the head of the shared page until it is answered (Stage 52).
+      const children = [...parent.children].filter((child) => visible(child) && !child.matches(':modal, [aria-modal="true"], #board-view, #board-question, #call-view, #way-there'));
       for (let first = 0; first < children.length; first += 1) {
         for (let second = first + 1; second < children.length; second += 1) {
           const a = children[first].getBoundingClientRect();
@@ -143,6 +150,12 @@ async function readLayout(page, mode) {
         '.sheet[open] .sheet-foot',
         '#call-view',
         '.call-actions',
+        '.board-frame',
+        '.board-extra',
+        '.board-ways',
+        '.board-tools',
+        '#board-question',
+        '.screen-view-bar',
       ]) {
         checkSiblingOverlaps(selector);
       }
@@ -318,7 +331,7 @@ const PHONE = '#hero .scene-device[data-kind="phone"]';
 // What the landing page is made of: three steps on the first screens, the long guide folded
 // away until it is asked for, and an example that moves only while it can be seen.
 async function assertLandingContent(page, label, { example = false } = {}) {
-  await assertVisible(page, ['#hero .scene', COMPUTER, PHONE, '.live-picture[data-of="message"]', '.live-picture[data-of="call"]', '.live-picture[data-of="screen"]', '.how-intro', '.how-know-grid', '.privacy-groups', '.privacy-limits'], label);
+  await assertVisible(page, ['#hero .scene', COMPUTER, PHONE, '.live-picture[data-of="message"]', '.live-picture[data-of="call"]', '.live-picture[data-of="screen"]', '.live-picture[data-of="board"]', '.how-intro', '.how-know-grid', '.privacy-groups', '.privacy-limits'], label);
   assert.strictEqual(await page.locator('.privacy-group').count(), 3, `${label}: three groups of promises`);
   assert.deepStrictEqual(
     await page.locator('.privacy-group .fact-lines').evaluateAll((lists) => lists.map((list) => list.children.length % 2)),
@@ -353,22 +366,24 @@ async function assertLandingContent(page, label, { example = false } = {}) {
     on: devices.map((device) => [...document.querySelectorAll(`${device} .scene-act`)].map((act) => act.hasAttribute('data-on'))),
     pressed: [...document.querySelectorAll('#hero .scene-picks button')].map((button) => button.getAttribute('aria-pressed') === 'true'),
     size: devices.map((device) => document.querySelector(device).offsetHeight),
+    cut: [...document.querySelectorAll('#hero .scene-act[data-on] :is(.page[data-shared], .scene-tools)')].filter((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1).map((el) => el.className),
     name: document.querySelector('#hero .scene').getAttribute('aria-label'),
   }), [COMPUTER, PHONE]);
   const names = new Set();
   let size = null;
-  for (const pick of [1, 2, 3, 0]) {
+  for (const pick of [1, 2, 3, 4, 0]) {
     // eslint-disable-next-line no-await-in-loop
     await page.locator('#hero .scene-picks button').nth(pick).click();
     // eslint-disable-next-line no-await-in-loop
     const now = await scenes();
-    const only = [0, 1, 2, 3].map((i) => i === pick);
+    const only = [0, 1, 2, 3, 4].map((i) => i === pick);
     assert.deepStrictEqual([now.on, now.pressed], [[only, only], only], `${label}: the example's scene ${pick}`);
     size = size || now.size;
     assert.deepStrictEqual(now.size, size, `${label}: the example's screens change size with scene ${pick}`);
+    assert.deepStrictEqual(now.cut, [], `${label}: what two people put on one page is cut off`);
     names.add(now.name);
   }
-  assert.strictEqual(names.size, 4, `${label}: the example's scenes are not told apart to a screen reader`);
+  assert.strictEqual(names.size, 5, `${label}: the example's scenes are not told apart to a screen reader`);
 
   if (example) {
     const line = () => page.locator(`${COMPUTER} .scene-progress p span`).textContent();
@@ -531,6 +546,53 @@ async function runLandingOnly(browser, baseUrl, width) {
   } finally {
     await context.close();
   }
+}
+
+// A camera and a microphone, and a screen with a sound, whose pictures move.
+function fakeDevices() {
+  const picture = (width, height) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    let n = 0;
+    setInterval(() => { ctx.fillStyle = `hsl(${(n += 7) % 360} 60% 50%)`; ctx.fillRect(0, 0, width, height); }, 66);
+    return canvas.captureStream(15);
+  };
+  const sound = () => {
+    const ctx = new AudioContext({ sinkId: { type: 'none' } });
+    const tone = ctx.createOscillator();
+    const sink = ctx.createMediaStreamDestination();
+    tone.connect(sink);
+    tone.start();
+    return sink.stream;
+  };
+  navigator.mediaDevices.getUserMedia = async (constraints) => {
+    if (!(constraints && constraints.video)) {
+      const stream = sound();
+      [window.__microphone] = stream.getAudioTracks();
+      return stream;
+    }
+    if (window.__cameraInUse) throw new DOMException('Another app has it', 'NotReadableError');
+    return picture(640, 480);
+  };
+  navigator.mediaDevices.getDisplayMedia = async () => {
+    const stream = picture(640, 360);
+    stream.addTrack(sound().getAudioTracks()[0]);
+    return stream;
+  };
+}
+
+// Stage 52: in a call, the microphone muted in the device's settings and the camera in use by
+// another app, which the call says; and both in order again, for the next press on the camera.
+async function trouble(device, on) {
+  await device.evaluate((muted) => {
+    window.__cameraInUse = muted;
+    Object.defineProperty(window.__microphone, 'muted', { value: muted, configurable: true });
+    window.__microphone.dispatchEvent(new Event(muted ? 'mute' : 'unmute'));
+    if (muted) document.querySelector('#call-camera').click();
+  }, on);
+  await device.waitForFunction((lines) => document.querySelectorAll('#call-notice p').length === lines, on ? 2 : 1, { timeout: 5_000 });
 }
 
 function assertLayout(report, label) {
@@ -875,13 +937,14 @@ async function runViewport(browser, baseUrl, width) {
     assert(start.offlineTop >= start.choicesEnd, `dashboard start ${width}px: connecting without internet starts at ${start.offlineTop}px, before the two choices end (${start.choicesEnd}px)`);
     assert(start.sealedTop >= start.choicesEnd, `dashboard start ${width}px: sealed files start at ${start.sealedTop}px, before the two choices end (${start.choicesEnd}px)`);
     // Stage 48: Live waits after the cards, greyed out, until a device is connected.
-    assert(start.soonTop > start.sealedEnd && start.soon.length === 3 && start.soon.every(Boolean), `dashboard start ${width}px: the waiting Live card: ${JSON.stringify(start)}`);
+    assert(start.soonTop > start.sealedEnd && start.soon.length === 4 && start.soon.every(Boolean), `dashboard start ${width}px: the waiting Live card: ${JSON.stringify(start)}`);
     // Stage 44 added the Privacy and Terms links under it, a tap tall: about 48px at 320px.
     // Stage 45 added the sealed file's card after both choices: at 320px the page is 3,203px
     // in the system font and 3,276px in DejaVu Sans. Stage 46 added Seal a note to it: 3,310px
     // and 3,383px. Stage 48 added the waiting Live card after the sealed file's: 3,717px and 3,791px.
-    // Stage 50 set the cards closer to their words: 3,516px and 3,638px.
-    assert(start.height < 3700, `dashboard start ${width}px: page is ${start.height}px tall; the first action must not be buried`);
+    // Stage 50 set the cards closer to their words: 3,516px and 3,638px. Stage 52 added Write and
+    // draw to the waiting Live card, the last one: 3,567px and 3,714px.
+    assert(start.height < 3800, `dashboard start ${width}px: page is ${start.height}px tall; the first action must not be buried`);
     if (SCREENSHOTS) await page.screenshot({ path: path.join(ROOT, 'output', 'playwright', `dashboard-start-${width}.png`), fullPage: true });
 
     // 1b. Stage 45: the sealed file's window fits this width, both ways round, with words.
@@ -889,12 +952,17 @@ async function runViewport(browser, baseUrl, width) {
     await page.locator('#seal-view').waitFor({ state: 'visible' });
     await page.locator('#seal-input').setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') }]);
     await page.waitForFunction(() => !document.querySelector('#seal-words-box').hidden && !document.querySelector('#seal-go').disabled);
-    await assertVisible(page, ['#seal-view .segmented', '#seal-words', '#seal-copy', '#seal-new-words', '#seal-go', '#seal-close'], `sealed file ${width}px`);
+    await assertVisible(page, ['#seal-view .segmented', '#seal-words', '#seal-copy-words', '#seal-new-words', '#seal-split', '#seal-go', '#seal-close'], `sealed file ${width}px`);
     assert((await page.locator('#seal-view .sheet-panel').boundingBox()).width <= 560, `sealed file ${width}px: the window is wider than its 560px`);
     assertLayout(await readLayout(page, 'dashboard'), `sealed file ${width}px`);
+    // Stage 52: its words split among three people, and the field for a second person's.
+    await page.locator('label:has(#seal-split)').click();
+    await assertVisible(page, ['#seal-shares li:nth-child(1) .btn', '#seal-shares li:nth-child(3) .seal-words-value', '#seal-shares-hint', '#seal-new-words', '#seal-go'], `words split among three ${width}px`);
+    assertLayout(await readLayout(page, 'dashboard'), `words split among three ${width}px`);
+    const oneShare = await page.locator('#seal-shares .seal-words-value').first().textContent();
     await page.locator('#seal-view .segmented label').nth(1).click();
-    await page.locator('#seal-open-words').fill('one two three four five six seven');
-    await assertVisible(page, ['#seal-open-words', '#seal-open-go'], `opening a sealed file ${width}px`);
+    await page.locator('#seal-open-words').fill(oneShare);
+    await assertVisible(page, ['#seal-open-words', '#seal-open-second', '#seal-open-go'], `opening a sealed file ${width}px`);
     assertLayout(await readLayout(page, 'dashboard'), `opening a sealed file ${width}px`);
     await page.locator('#seal-close').click();
     await page.locator('#seal-view').waitFor({ state: 'hidden' });
@@ -1147,19 +1215,7 @@ async function runViewport(browser, baseUrl, width) {
 
       // 4b'. Stage 45: the other device watches this one's screen at this width, with a button
       // for its sound (Stage 49), and Stop watching ends it on both.
-      await page.evaluate(() => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 640;
-        canvas.height = 360;
-        const ctx = canvas.getContext('2d');
-        let n = 0;
-        setInterval(() => { ctx.fillStyle = `hsl(${(n += 9) % 360} 70% 45%)`; ctx.fillRect(0, 0, 640, 360); }, 66);
-        navigator.mediaDevices.getDisplayMedia = async () => {
-          const stream = canvas.captureStream(15);
-          stream.addTrack(new AudioContext().createMediaStreamDestination().stream.getAudioTracks()[0]);
-          return stream;
-        };
-      });
+      for (const device of [page, peer]) await device.evaluate(fakeDevices);
       await page.waitForFunction(() => !document.querySelector('#show-screen').disabled, null, { timeout: 10_000 });
       // Both sit in the Live card with the messages, which comes after Send in one column, and
       // the waiting one is gone.
@@ -1185,25 +1241,6 @@ async function runViewport(browser, baseUrl, width) {
       // 4b''. Stage 46: a call at this width, in English and in Hindi: ringing on the other
       // device, then live with both cameras on. It is docked at the window's foot, and the page
       // keeps room at its end so that the call covers nothing for good.
-      const callMedia = () => {
-        navigator.mediaDevices.getUserMedia = async (constraints) => {
-          if (constraints && constraints.video) {
-            const canvas = document.createElement('canvas');
-            canvas.width = 640;
-            canvas.height = 480;
-            const ctx = canvas.getContext('2d');
-            let n = 0;
-            setInterval(() => { ctx.fillStyle = `hsl(${(n += 7) % 360} 60% 50%)`; ctx.fillRect(0, 0, 640, 480); }, 66);
-            return canvas.captureStream(15);
-          }
-          const ctx = new AudioContext();
-          const tone = ctx.createOscillator();
-          const sink = ctx.createMediaStreamDestination();
-          tone.connect(sink);
-          tone.start();
-          return sink.stream;
-        };
-      };
       const callFits = (device, selectors) => async (what) => {
         await assertVisible(device, selectors, `${what} ${width}px`);
         assertLayout(await readLayout(device, 'dashboard'), `${what} ${width}px`);
@@ -1224,14 +1261,15 @@ async function runViewport(browser, baseUrl, width) {
         await device.locator('#language-switch').click();
         await device.waitForFunction(() => document.documentElement.lang === 'en');
       };
-      await page.evaluate(callMedia);
-      await peer.evaluate(callMedia);
       await page.waitForFunction(() => !document.querySelector('#talk-live').disabled, null, { timeout: 10_000 });
       await page.locator('#talk-live').click();
       await peer.locator('#call-answer').waitFor({ state: 'visible', timeout: 10_000 });
       await alsoInHindi(peer, callFits(peer, ['#call-view', '#call-title', '#call-answer', '#call-decline']), 'ringing');
       await peer.locator('#call-answer').click();
       await page.waitForFunction(() => !document.querySelector('#call-clock').hidden, null, { timeout: 20_000 });
+      await trouble(page, true);
+      await alsoInHindi(page, callFits(page, ['#call-view', '#call-state', '#call-notice p:first-child', '#call-notice p:last-child', '#call-mute', '#call-camera', '#call-end']), 'a call with troubles');
+      await trouble(page, false);
       await page.locator('#call-camera').click();
       await peer.waitForFunction(() => !document.querySelector('#call-camera').hidden, null, { timeout: 10_000 });
       await peer.locator('#call-camera').click();
@@ -1259,7 +1297,7 @@ async function runViewport(browser, baseUrl, width) {
         await page.waitForFunction(() => document.querySelectorAll('#device-list .device').length === 2 && document.querySelector('#invite-card').hidden, null, { timeout: 10_000 });
         const everyone = [page, peer, third];
         for (const device of everyone) await letWorkletsRun(device);
-        await third.evaluate(callMedia);
+        await third.evaluate(fakeDevices);
         await assertVisible(page, ['#device-list .device:first-child', '#device-list .device:last-child'], `two devices ${width}px`);
         assertLayout(await readLayout(page, 'dashboard'), `two devices ${width}px`);
         await page.waitForFunction(() => !document.querySelector('#talk-live').disabled, null, { timeout: 10_000 });
@@ -1361,6 +1399,139 @@ async function runViewport(browser, baseUrl, width) {
     console.log(`PASS mobile layout ${width}px`);
   } finally {
     await context.close();
+  }
+}
+
+// Stage 52: the page two devices write and draw on, in every window and both languages: asked for,
+// open on both, with something that arrived under it, rung, and beside a call; and a call beside
+// the other's screen. `tall`: opened on a phone held upright, which makes a page of that shape.
+// Every button can be reached and says all it has to, and nothing lies on the page or the screen.
+async function runSharedPage(browser, baseUrl, tall) {
+  const label = tall ? 'the shared page of a phone' : 'the shared page';
+  const contexts = [];
+  const errors = [];
+  const open = async (address) => {
+    const [width, height] = tall ? [390, 844] : [1280, 800];
+    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
+    contexts.push(context);
+    const device = await context.newPage();
+    errors.push(collectErrors(device));
+    await letWorkletsRun(device);
+    await device.goto(address, { waitUntil: 'domcontentloaded' });
+    await device.evaluate(fakeDevices);
+    return device;
+  };
+  const press = (device, selector) => device.locator(selector).last().evaluate((el) => el.click());
+  const speak = async (device, lang) => {
+    if (await device.evaluate(() => document.documentElement.lang) === lang) return;
+    await press(device, '#language-switch');
+    await device.waitForFunction((l) => document.documentElement.lang === l, lang, { timeout: 10_000 });
+  };
+  // `within`: whose buttons have to be reached; `whole`: what nothing may lie on; `large`: the one of
+  // it that matters most, and the least part of the window it has to take.
+  const fits = async (device, what, { within, shown, whole = [], large = null }) => {
+    for (const lang of ['en', 'hi']) {
+      await speak(device, lang);
+      for (const [width, height] of SHARED_VIEWPORTS) {
+        const where = `${label}, ${what}, ${width} by ${height}${lang === 'hi' ? ' in Hindi' : ''}`;
+        await device.setViewportSize({ width, height });
+        await device.evaluate(() => new Promise((done) => { requestAnimationFrame(() => setTimeout(done, 0)); }));
+        await assertVisible(device, typeof shown === 'function' ? shown(width, height) : shown, where);
+        assertLayout(await readLayout(device, 'dashboard'), where);
+        for (const more of await device.locator('#board-more').isVisible() && within.includes('#board-view') ? [false, true] : [false]) {
+          if (more) await press(device, '#board-more');
+          const wrong = await device.evaluate(([roots, clear, [largest, least] = []]) => {
+            const found = [];
+            for (const el of document.querySelectorAll(roots.map((root) => `${root} button, ${root} label`).join())) {
+              if (!el.getClientRects().length) continue;
+              el.scrollIntoView({ block: 'center', behavior: 'instant' });
+              const box = el.getBoundingClientRect();
+              const name = el.textContent.trim() || el.querySelector('[aria-label]')?.getAttribute('aria-label') || el.id;
+              if (box.height < 43.5) found.push(`${name} is ${Math.round(box.height)}px high`);
+              if (el.scrollWidth > el.clientWidth + 1) found.push(`${name} is cut off`);
+              const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+              if (!el.contains(top)) found.push(`${name} lies under ${top && (top.id || top.className || top.tagName)}`);
+            }
+            const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+            const call = box('#call-view');
+            for (const selector of clear) {
+              const one = box(selector);
+              if (one.left < -1 || one.top < -1 || one.right > innerWidth + 1 || one.bottom > innerHeight + 1) found.push(`${selector} is not all in the window`);
+              if (call.width && call.left < one.right - 1 && one.left < call.right - 1 && call.top < one.bottom - 1 && one.top < call.bottom - 1) found.push(`the call lies on ${selector}`);
+            }
+            const one = largest && box(largest);
+            const share = one ? (one.width * one.height) / (innerWidth * innerHeight) : 1;
+            if (share < least) found.push(`${largest} takes only ${Math.round(100 * share)} % of the window`);
+            // Made small beside them, a call has the time in one line with the name.
+            const [name, time] = [box('#call-title'), box('#call-clock')];
+            if (name.width && time.width && getComputedStyle(document.querySelector('.call-copy')).display === 'grid'
+              && (Math.abs(name.bottom - time.bottom) > 3 || Math.abs(name.left - box('.call-copy').left) > 1 || time.left < name.right)) found.push('the time is not beside the name');
+            return found;
+          }, [within, more ? [] : whole, more ? [] : large || []]);
+          assert.deepStrictEqual(wrong, [], `${where}${more ? ', with more' : ''}`);
+          if (more) await press(device, '#board-more');
+        }
+      }
+    }
+    await speak(device, 'en');
+  };
+  const ready = (device) => device.waitForFunction(() => document.querySelector('#write-draw').disabled === false && document.querySelector('#talk-live').disabled === false, null, { timeout: 20_000 });
+  const page = (least) => ({ whole: ['#board-page', '.board-ways'], large: ['#board-page', least] });
+  const onPage = ['#board-page', '#board-undo', '#board-hide', '#board-close'];
+
+  try {
+    const host = await open(`${baseUrl}?dashboard=1`);
+    await host.locator('#launchpad-host').click();
+    await host.locator('#include-passphrase-link').check();
+    const guest = await open(await host.locator('#join-link').inputValue());
+    await Promise.all([ready(host), ready(guest)]);
+
+    await press(host, '#write-draw');
+    await guest.locator('#transfers .transfer-action', { hasText: 'Open it' }).waitFor({ timeout: 10_000 });
+    await fits(guest, 'asked to it', { within: ['#transfers'], shown: ['#transfers .transfer-in .btn-primary'] });
+    await press(guest, '#transfers .transfer-in .btn-primary');
+    await host.waitForFunction(() => /^With /.test(document.querySelector('#board-state').textContent), null, { timeout: 10_000 });
+    await fits(host, 'open', { within: ['#board-view'], shown: [...onPage, '#board-state'], ...page(0.25) });
+
+    await press(guest, '#board-hide');
+    await guest.locator('#message-input').fill('The door code is 4711.');
+    await guest.locator('#send-message').click();
+    await host.locator('#board-question').waitFor({ state: 'visible', timeout: 10_000 });
+    await fits(host, 'something arrived', { within: ['#board-view'], shown: [...onPage, '#board-question'], ...page(0.25) });
+    await press(host, '#board-question .btn:not(.btn-primary)');
+
+    await press(guest, '#talk-live');
+    await host.locator('#call-answer').waitFor({ state: 'visible', timeout: 10_000 });
+    await fits(host, 'rung', { within: ['#call-view'], shown: ['#call-title', '#call-answer', '#call-decline'] });
+    await press(host, '#call-answer');
+    await host.waitForFunction(() => !document.querySelector('#call-clock').hidden, null, { timeout: 20_000 });
+    const inCall = [...onPage, '#call-mute', '#call-camera', '#call-end'];
+    await fits(host, 'beside a call', { within: ['#board-view', '#call-view'], shown: inCall, ...page(0.17) });
+    await trouble(host, true);
+    await fits(host, 'beside a call with troubles', { within: ['#board-view', '#call-view'], shown: [...inCall, '#call-notice p'], ...page(0.11) });
+    await trouble(host, false);
+    for (const device of [host, guest]) await press(device, '#call-camera');
+    for (const device of [host, guest]) await device.waitForFunction(() => document.querySelector('.call-remote').videoWidth > 0, null, { timeout: 20_000 });
+    // On the smallest phones the page takes the room of the face.
+    const roomForAFace = (width, height) => (height < 500 ? width >= 760 : width >= 350);
+    await fits(host, 'beside a call with cameras', {
+      within: ['#board-view', '#call-view'], shown: (...size) => (roomForAFace(...size) ? [...inCall, '.call-remote'] : inCall), ...page(0.17),
+    });
+
+    await press(host, '#board-hide');
+    await press(host, '#show-screen');
+    await guest.locator('#transfers .transfer-action', { hasText: /^Watch$/ }).waitFor({ timeout: 10_000 });
+    await press(guest, '#transfers .transfer-in .btn-primary');
+    await guest.waitForFunction(() => document.querySelector('#screen-view').classList.contains('has-picture'), null, { timeout: 20_000 });
+    const screen = (least) => ({ whole: ['#screen-video', '.screen-view-bar'], large: ['#screen-video', least] });
+    await fits(guest, 'a screen beside a call', { within: ['#screen-view', '#call-view'], shown: ['#screen-video', '#screen-point', '#screen-stop-watching', '#call-end'], ...screen(0.19) });
+    await press(guest, '#call-end');
+    await guest.waitForFunction(() => document.querySelector('#call-view').hidden, null, { timeout: 10_000 });
+    await fits(guest, 'a screen', { within: ['#screen-view'], shown: ['#screen-video', '#screen-point', '#screen-stop-watching'], ...screen(0.34) });
+    assert.deepStrictEqual(errors.flat(), [], `${label}: console errors`);
+    console.log(`PASS ${label}: asked, open, with something arrived, rung, beside a call and a screen in ${SHARED_VIEWPORTS.length} windows, in English and Hindi`);
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
   }
 }
 
@@ -2026,7 +2197,7 @@ async function runSearchEngineView(browser, baseUrl) {
       kept: true,
       heading: 'Nobody in\u00a0between.',
     }, 'search engines: what a rendering crawler is shown');
-    // The comparison: Atonashi and six others, eleven questions, and every answer a plain word.
+    // The comparison: Atonashi and six others, twelve questions, and every answer a plain word.
     const compare = await page.evaluate(() => ({
       columns: [...document.querySelectorAll('#compare thead th')].map((th) => th.textContent.trim()),
       rows: [...document.querySelectorAll('#compare tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.querySelector('.compare-answer').textContent.trim())),
@@ -2035,7 +2206,7 @@ async function runSearchEngineView(browser, baseUrl) {
     assert.deepStrictEqual(compare.columns, ['Atonashi', 'LocalSend', 'PairDrop', 'Wormhole', 'WeTransfer', 'AirDrop', 'Quick Share'], 'comparison: columns');
     assert.strictEqual(compare.name, 'compare-title', 'comparison: the table has no name');
     assert(
-      compare.rows.length === 11 && compare.rows.every((row) => row.length === 7 && row.every((answer) => /^(Yes|No|Partly)$/.test(answer))),
+      compare.rows.length === 12 && compare.rows.every((row) => row.length === 7 && row.every((answer) => /^(Yes|No|Partly)$/.test(answer))),
       `comparison: answers ${JSON.stringify(compare.rows)}`,
     );
     // Its title says that Atonashi is the only one here without a No.
@@ -2050,12 +2221,12 @@ async function runSearchEngineView(browser, baseUrl) {
       current: document.querySelector('.mech-steps [aria-current="step"]').textContent,
       play: document.querySelector('.mech-play').getAttribute('aria-label'),
     })), { step: '2', current: '3The file goes straight across', play: 'Play the steps' }, 'how a file travels: choosing a step');
-    // On a phone it opens with three questions, and a button shows the other eight.
+    // On a phone it opens with three questions, and a button shows the other nine.
     const shownRows = () => page.evaluate(() => [...document.querySelectorAll('#compare tbody tr')].filter((tr) => tr.getClientRects().length > 0).length);
     const fold = page.locator('#compare .compare-toggle');
     assert.strictEqual(await shownRows(), 3, 'comparison: rows before it is opened');
-    await page.locator('#compare').getByRole('button', { name: 'Show all 11 questions' }).click();
-    assert.strictEqual(await shownRows(), 11, 'comparison: rows once it is opened');
+    await page.locator('#compare').getByRole('button', { name: 'Show all 12 questions' }).click();
+    assert.strictEqual(await shownRows(), 12, 'comparison: rows once it is opened');
     assert.strictEqual(await fold.getAttribute('aria-expanded'), 'true', 'comparison: the button does not say it is open');
     assert.strictEqual(await fold.textContent(), 'Show fewer questions', 'comparison: the button once it is opened');
     // The page works: the full guide opens.
@@ -2388,6 +2559,15 @@ async function runHindi(browser, baseUrl, width) {
     await settled();
     await checkLayout('sealed file', 'dashboard');
     assert.deepStrictEqual(await englishLeft('#seal-view'), [], `${label}: English left in the sealed file's window`);
+    // Stage 52: its words split among three people, and one person's words typed in.
+    await page.locator('label:has(#seal-split)').click();
+    await checkLayout('words split among three', 'dashboard');
+    assert.deepStrictEqual(await englishLeft('#seal-view'), [], `${label}: English left beside the words of three people`);
+    const oneShare = await page.locator('#seal-shares .seal-words-value').first().textContent();
+    await page.locator('#seal-view .segmented label').nth(1).click();
+    await page.locator('#seal-open-words').fill(oneShare);
+    await checkLayout('one person’s words', 'dashboard');
+    assert.deepStrictEqual(await englishLeft('#seal-view'), [], `${label}: English left beside one person's words`);
     await page.locator('#seal-close').click();
     await page.locator('#seal-view').waitFor({ state: 'hidden' });
     // Stage 46: the sealed note's window, in Hindi too.
@@ -2440,7 +2620,7 @@ async function run() {
 
   try {
     await waitForReady(`http://127.0.0.1:${port}/readyz`);
-    browser = await chromium.launch({ headless: true, executablePath: findChrome() });
+    browser = scrollAtOnce(await chromium.launch({ headless: true, executablePath: findChrome() }));
     for (const width of VIEWPORTS) {
       // Keep each viewport isolated so generated session credentials cannot leak between cases.
       // eslint-disable-next-line no-await-in-loop
@@ -2459,6 +2639,10 @@ async function run() {
     for (const width of HINDI_VIEWPORTS) {
       // eslint-disable-next-line no-await-in-loop
       await runHindi(browser, base, width);
+    }
+    for (const tall of [false, true]) {
+      // eslint-disable-next-line no-await-in-loop
+      await runSharedPage(browser, base, tall);
     }
     await runIntroAtSize(browser, base, { width: 1440, height: 900 });
     await runIntroAtSize(browser, base, { width: 320, height: 568 });

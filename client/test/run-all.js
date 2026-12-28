@@ -45,8 +45,12 @@ import { runI18nTest } from './i18n.test.js';
 import { runZipTest } from './zip.test.js';
 import { runSealedTest } from './sealed.test.js';
 import { runSealedNoteTest } from './sealed-note.test.js';
+import { runSplitWordsTest } from './split-words.test.js';
+import { runBoardTest } from './board.test.js';
 import { runLiveRelayTest } from './live-relay.test.js';
 import { runEvenSoundTest } from './even-sound.test.js';
+import { runMicrophoneTest } from './microphone.test.js';
+import { runHowlTest } from './howl.test.js';
 
 async function main() {
   await runConcurrencyTest();
@@ -98,8 +102,12 @@ async function main() {
   await runZipTest();
   await runSealedTest();
   await runSealedNoteTest();
+  await runSplitWordsTest();
+  await runBoardTest();
   await runLiveRelayTest();
   await runEvenSoundTest();
+  await runMicrophoneTest();
+  await runHowlTest();
 }
 
 main().catch((err) => {

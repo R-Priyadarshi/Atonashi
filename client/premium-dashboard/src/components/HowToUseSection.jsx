@@ -163,12 +163,13 @@ const manualChapters = [
   },
   {
     eyebrow: 'Live',
-    title: 'Messages, calls and screens',
-    intro: 'Once two devices are connected, they can also write, talk and show a screen, encrypted all the way. Nothing of it is recorded or kept.',
+    title: 'Messages, calls, screens and a shared page',
+    intro: 'Two connected devices can also write, talk, show a screen and draw together, encrypted all the way. Nothing of it is recorded or kept.',
     items: [
       ['Messages', 'Type or paste text or a link under Live and press Send message, or Ctrl+Enter. It goes as soon as the devices are connected, even before the other one has chosen how to receive files, and is shown there with Copy, and Open link when it is a web address. A message is never saved. Tick Read once and it is gone from their screen when they close it.'],
       ['Talk live', 'Under Live, once a device is connected, on a phone or a computer. The other device rings, and nothing is sent until it presses Answer; a call nobody answers stops after 45 seconds. It starts with voice: Mute, Camera on and, with two cameras, Switch camera are at hand, and Hang up ends it. Tick several devices first and it calls them all, so that everyone hears and sees everyone. Voices and pictures then go through the device that made the room, which can bring in another device or take one out at any time. Nothing of a call is recorded.'],
-      ['Show my screen', 'Under Live, on a computer, once a device is connected; any device can watch. Choose a screen, a window or a tab, and the other device is asked first: nothing is sent until it presses Watch, and it can stop watching at any moment. In Chrome and Edge its sound can go too: tick it where the browser asks what to share, and the other device can turn it off. Nothing of it is recorded. A phone\'s browser cannot show its screen live, so on a phone Send a screen recording sends one made with its own recorder, to be seen once.']
+      ['Show my screen', 'Under Live, on a computer, once a device is connected; any device can watch. Choose a screen, a window or a tab, and the other device is asked first: nothing is sent until it presses Watch, and it can stop watching at any moment. In Chrome and Edge its sound can go too: tick it where the browser asks what to share, and the other device can turn it off. Nothing of it is recorded. A phone\'s browser cannot show its screen live, so on a phone Send a screen recording sends one made with its own recorder, to be seen once.'],
+      ['Write and draw', 'Under Live, once a device is connected, and during a call too. The other device is asked first, or each one you ticked, and nothing is sent to it until it opens the page. Draw and Write come in five inks; with Write, press where the text should begin. Point shows a place for a moment, and Erase takes off what it touches. Undo takes back what you did yourself. Two fingers, or Ctrl and the wheel, bring the page nearer. Add a picture lays one on the page, and Point at something, beside a screen you are watching, lays a picture of that screen on it. Save keeps the page as a picture on your own device. Hide goes back to the app and leaves the page open, and once the last one closes it, the page is gone.']
     ]
   },
   {
@@ -177,7 +178,8 @@ const manualChapters = [
     intro: 'Lock files, or a short note, with seven words and send them any way you like: a chat, an email, a USB stick. Only someone with the words can open them, here in Atonashi.',
     items: [
       ['Sealed file', 'On the first screen, with no room needed. Seal files locks them with seven words made for them, into one .atonashi file to send any way you like: a chat, an email, a USB stick. Send the words another way. Open a sealed file takes the file and its seven words, in Atonashi on any device. Both happen on the device: no server sees the file or the words, and lost words cannot be found again.'],
-      ['Sealed note', 'On the first screen too. Seal a note locks a few lines of text with seven words into a link: the note travels inside the link, after the #, which browsers never send to a server, so it is kept nowhere. Send the link one way and the words another. Opening the link asks for the words, and Open a note takes a link that came as text. The link cannot delete itself once read: anyone with it and the words can open it again.']
+      ['Sealed note', 'On the first screen too. Seal a note locks a few lines of text with seven words into a link: the note travels inside the link, after the #, which browsers never send to a server, so it is kept nowhere. Send the link one way and the words another. Opening the link asks for the words, and Open a note takes a link that came as text. The link cannot delete itself once read: anyone with it and the words can open it again.'],
+      ['Words for three people', 'Tick Split the words among three people under the seven words, and each of the three gets eight words of their own. Any two of them can open the file or the note together; the words of one alone open nothing and give nothing away. Send each person only their own.']
     ]
   },
   {

@@ -19,7 +19,7 @@ const net = require('net');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { createSignalingServer } = require('../server/signaling');
-const { hears, letWorkletsRun, speaksEvenly } = require('./browsers.cjs');
+const { comesIn, hears, inOneRoom, letWorkletsRun, playsOn, scrollAtOnce, speaksEvenly, talksInARoom } = require('./browsers.cjs');
 const { attachTextProbe, writeTextProbe } = require('./text-probe.cjs');
 
 const ROOT = path.join(__dirname, '..');
@@ -576,7 +576,7 @@ async function run() {
     fs.writeFileSync(filePathPerfLarge, Buffer.alloc(100 * 1024 * 1024, 0x33));
   }
 
-  const browser = await chromium.launch({
+  const launch = async (...more) => scrollAtOnce(await chromium.launch({
     headless: true,
     executablePath: chromePath,
     args: [
@@ -584,8 +584,10 @@ async function run() {
       '--disable-setuid-sandbox',
       '--disable-dev-shm-usage',
       '--disable-features=WebRtcHideLocalIpsWithMdns',
+      ...more,
     ],
-  });
+  }));
+  const browser = await launch();
 
   try {
     const defaultContextOptions = (REMOTE_MODE && REMOTE_IGNORE_HTTPS_ERRORS)
@@ -4362,10 +4364,20 @@ async function run() {
     };
 
     // Counts the frames that end a file or an offer, as a page sends them and as they reach it. A
-    // connection keeps its order, so what has ended has arrived whole.
+    // connection keeps its order, so what has ended has arrived whole. Tells too for how long, in
+    // ms, the page stood still at most.
     const COUNT_ENDS_SCRIPT = () => {
       const ends = { sent: 0, arrived: 0 };
       window.__e2eEnds = ends;
+      let moved = performance.now();
+      let still = 0;
+      window.__e2eStill = () => {
+        const now = performance.now();
+        still = Math.max(still, now - moved);
+        moved = now;
+        return still;
+      };
+      setInterval(window.__e2eStill, 100);
       const isEnd = (data) => (ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset) : new Uint8Array(data))[0] === 0x03;
       const { send } = RTCDataChannel.prototype;
       RTCDataChannel.prototype.send = function sendAndCount(data) {
@@ -4380,6 +4392,31 @@ async function run() {
           });
         }
       };
+    };
+
+    // Loses the connection within what the page is doing just then: closing the channel alone tells
+    // the page only afterwards. For the device that made the room, which makes the channel.
+    const LOSE_LINK_SCRIPT = () => {
+      let channel = null;
+      const { createDataChannel } = RTCPeerConnection.prototype;
+      RTCPeerConnection.prototype.createDataChannel = function createAndKeep(...options) {
+        channel = createDataChannel.apply(this, options);
+        return channel;
+      };
+      const lose = () => {
+        channel.close();
+        channel.onclose();
+      };
+      // As soon as anything under `selector` says something that starts with `words`.
+      window.__e2eLoseLinkAt = (selector, words) => {
+        const place = document.querySelector(selector);
+        new MutationObserver((changes, seen) => {
+          if (![place, ...place.querySelectorAll('*')].some((el) => el.textContent.startsWith(words))) return;
+          seen.disconnect();
+          lose();
+        }).observe(place, { childList: true, characterData: true, subtree: true });
+      };
+      window.__e2eLoseLink = lose;
     };
 
     const CHANNEL_TAP_SCRIPT = () => {
@@ -5190,12 +5227,25 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: twelve files interrupted at different stages each arrived exactly once ---`);
     }
 
+    // Whether the link was lost more often than the test cut it. A page that stands still for seconds
+    // says nothing, and the other device takes it for gone: a machine short of memory does that to a
+    // page. Nothing else may lose the link.
+    async function lostByItself(pages, cuts) {
+      const seen = await Promise.all(pages.map((page) => page.evaluate(() => ({
+        lost: window.__atonashiE2E.linkRecoveries || 0,
+        still: Math.round(window.__e2eStill()),
+      }))));
+      if (seen.every(({ lost }) => lost <= cuts)) return false;
+      if (seen.every(({ still }) => still < 1500)) throw new Error(`The link was lost by itself: ${JSON.stringify(seen)}`);
+      return true;
+    }
+
     async function runResumeSlowReceiverScenario() {
       const label = 'resume-slow-receiver';
       // The drop has to land while the receiver is still writing what it has received. On
       // a busy machine the receiving page can take seconds to act on it, and then the run
       // tests an ordinary resume instead: the receiver continues each file from what it has.
-      // Every check below still applies to such a run; it is then run again, up to three
+      // Every check below still applies to such a run; it is then run again, up to five
       // times, until one has tested the wait.
       const cases = [
         // A device from before Stage 51 is handed a file this small at once, so nothing of it is
@@ -5207,12 +5257,12 @@ async function run() {
       ];
       for (const one of cases) {
         let waited = false;
-        for (let attempt = 1; attempt <= 3 && !waited; attempt += 1) {
+        for (let attempt = 1; attempt <= 5 && !waited; attempt += 1) {
           // eslint-disable-next-line no-await-in-loop
           waited = await runResumeSlowReceiverAttempt(label, one);
-          if (!waited) console.log(`--- E2E (${label}): attempt ${attempt} did not test the wait (the drop came too late); running it again ---`);
+          if (!waited) console.log(`--- E2E (${label}): attempt ${attempt} did not test the wait (the machine was too busy); running it again ---`);
         }
-        if (!waited) throw new Error(`No continuation had to wait for a first attempt in three runs (${one.name})`);
+        if (!waited) throw new Error(`No continuation had to wait for a first attempt in five runs (${one.name})`);
       }
       console.log(`--- E2E (${label}) PASS: files the receiver was still writing were confirmed once, not refused and not saved twice ---`);
     }
@@ -5240,15 +5290,21 @@ async function run() {
         await sender.setInputFiles('#file-input', files);
         await sender.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
         await sender.evaluate(() => document.getElementById('send-file').click());
-        await sender.waitForFunction(() => window.__atonashiE2E.sentDoneCount === 2, null, { timeout: 40_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E.sentDoneCount >= 2, null, { timeout: 40_000 });
         // What the browser has taken is still on its way. Cut off then, the receiver would continue
         // from what it has.
         const ends = await sender.evaluate(() => window.__e2eEnds.sent);
-        await receiver.waitForFunction((n) => window.__e2eEnds.arrived === n, ends, { timeout: 20_000 });
+        await receiver.waitForFunction((n) => window.__e2eEnds.arrived === n || window.__atonashiE2E.linkRecoveries > 0, ends, { timeout: 20_000 });
+        if (await lostByItself([sender, receiver], 0)) return false;
         // Both files leave side by side. When the first chunk of the second gets ahead of the
-        // second of the first, the receiver has finished one before the last chunk has gone.
-        if (await receiver.evaluate(() => (window.__atonashiE2E.recvDoneCount || 0) > 0)) return false;
-        await receiver.evaluate(() => window.__atonashiE2E.dropLink());
+        // second of the first, the receiver has finished one before the last chunk has gone. It may
+        // finish one at any moment, so it is asked and cut off in one step.
+        const cut = await receiver.evaluate(() => {
+          if (window.__atonashiE2E.recvDoneCount > 0) return false;
+          window.__atonashiE2E.dropLink();
+          return true;
+        });
+        if (!cut) return false;
         await Promise.all([sender, receiver].map((page) => page.waitForFunction(() => (window.__atonashiE2E.linkRecoveries || 0) >= 1, null, { timeout: 8_000 })));
 
         console.log(`--- E2E (${label}): each file is confirmed once and saved once ---`);
@@ -5270,7 +5326,8 @@ async function run() {
         const r = await resumeState(receiver);
         if (s.error || r.error) throw new Error(`Unexpected error state: ${s.error || r.error}`);
         if (r.refused !== 0) throw new Error('A continuation was refused although the first attempt completed the file');
-        if (s.resumedOut !== 2) throw new Error(`Expected both files to be continued, got ${s.resumedOut}`);
+        const lostAgain = await lostByItself([sender, receiver], 1);
+        if (lostAgain ? s.resumedOut < 2 : s.resumedOut !== 2) throw new Error(`Expected both files to be continued, got ${s.resumedOut}`);
         if (s.outRows.length !== 2 || !s.outRows.every((t) => t.includes('saved it to its folder'))) {
           throw new Error(`Sender rows: ${JSON.stringify(s.outRows.map((t) => t.slice(0, 70)))}`);
         }
@@ -5284,7 +5341,7 @@ async function run() {
         if (counts[0] !== 2) throw new Error(`Sender counted ${counts[0]} deliveries for 2 files`);
         // The link has to have come back while the first attempt was still writing, or
         // this run did not test the wait.
-        return counts[1] >= 1;
+        return !lostAgain && counts[1] >= 1;
       } finally {
         try { await hostCtx.close(); } catch {}
         try { await guestCtx.close(); } catch {}
@@ -6219,6 +6276,7 @@ async function run() {
       const hostCtx = await newContext();
       const guestCtx = await newContext();
       const otherCtx = await newContext();
+      const lastCtx = await newContext();
       const sender = await hostCtx.newPage();
       const receiver = await guestCtx.newPage();
       const other = await otherCtx.newPage();
@@ -6263,10 +6321,35 @@ async function run() {
         await sender.waitForFunction(() => (window.__atonashiE2E.deliveredCount || 0) === 1, null, { timeout: 20_000 });
         const received = await other.evaluate(() => window.__atonashiE2E.recvTotalBytes || 0);
         if (received !== onPurpose.length) throw new Error(`The new device received ${received} bytes, expected ${onPurpose.length}`);
+
+        console.log(`--- E2E (${label}): nor is a photo offered to it whose small picture was still being made ---`);
+        await sender.setInputFiles('#file-input', [{ name: 'for-the-second-device.png', mimeType: 'image/png', buffer: PNG_1PX }]);
+        await sender.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
+        await sender.evaluate(() => {
+          const make = window.createImageBitmap;
+          window.createImageBitmap = async (...options) => {
+            await new Promise((go) => { window.__e2eMakeIt = go; });
+            return make(...options);
+          };
+          document.getElementById('send-file').click();
+        });
+        await sender.waitForFunction(() => typeof window.__e2eMakeIt === 'function', null, { timeout: 5_000 });
+        await vanish(other, otherCtx);
+        const last = await lastCtx.newPage();
+        await last.goto(joinUrl(''), { waitUntil: 'domcontentloaded' });
+        await linkUp(last);
+        await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
+        await sender.evaluate(() => window.__e2eMakeIt());
+        await waitRowText(sender, 'out', 'A different device connected, so these files were not offered to it.', 15_000);
+        const shown = await offerCounts(last);
+        if (shown.received !== 0 || await last.evaluate(() => document.querySelectorAll('#transfers .transfer').length) !== 0) {
+          throw new Error(`An offer reached a different device: ${JSON.stringify(shown)}`);
+        }
       } finally {
         try { await hostCtx.close(); } catch {}
         try { await guestCtx.close(); } catch {}
         try { await otherCtx.close(); } catch {}
+        try { await lastCtx.close(); } catch {}
       }
       console.log(`--- E2E (${label}) PASS: a paused transfer is not continued to a different device ---`);
     }
@@ -7377,11 +7460,49 @@ async function run() {
         }
         await host.click('#device-list .device:nth-child(3) input');
 
-        console.log(`--- E2E (${label}): one leaves, one is removed ---`);
+        console.log(`--- E2E (${label}): one leaves, and what was waiting for its answer or for the host's says so ---`);
+        const tick = (n) => host.click(`#device-list .device:nth-child(${n}) input`);
+        for (const n of [1, 2, 3]) await tick(n);
+        await selectAndSend(host, [file('unanswered.bin')]);
+        await waitOfferRows(host, 'out', (rows) => rows.some((r) => r.title === 'unanswered.bin' && r.cancel), 'The first device was not asked');
+        await host.evaluate(() => document.getElementById('ask-each-batch').click());
+        await selectAndSend(first, [file('for-the-host.bin')]);
+        await waitOfferRows(host, 'in', (rows) => rows.some((r) => r.title === 'for-the-host.bin' && r.actions.length === 2), 'The host was not asked');
         await first.click('#disconnect');
         await host.waitForFunction(() => / left$/.test(window.__atonashiE2E.notice || '') && window.__atonashiE2E.roomSeats === 3, null, { timeout: 15_000 });
         await waitDevices(host, 2, 'Two devices after one left');
-        await host.click('#device-list .device:nth-child(2) .device-remove');
+        const settled = [...await offerRows(host, 'out'), ...await offerRows(host, 'in')].filter((r) => /unanswered|for-the-host/.test(r.title))
+          .map((r) => [r.title, r.status, r.outcome, r.cancel, r.actions.length].join(' | '));
+        if (settled.join('\n') !== [
+          'unanswered.bin | Not sent | The other device is no longer connected. Nothing was sent. | false | 0',
+          'for-the-host.bin | Withdrawn | The device that offered these files is no longer connected. | false | 0',
+        ].join('\n')) throw new Error(`After the first device left: ${JSON.stringify(settled)}`);
+        await host.evaluate(() => document.getElementById('ask-each-batch').click());
+
+        console.log(`--- E2E (${label}): one is removed while a file for it is paused ---`);
+        await tick(2);
+        await host.evaluate(() => document.getElementById('pause-transfers').click());
+        await selectAndSend(host, [file('held.bin')]);
+        await waitRowText(host, 'out', 'held.bin');
+        await host.waitForFunction(() => window.__atonashiE2E.devices[1].transportOpen && [...document.querySelectorAll('#transfers .transfer-out')].some((r) => /held\.bin/.test(r.textContent) && /%/.test(r.textContent)), null, { timeout: 10_000 });
+        // Within the moment before the device is back.
+        const removed = host.evaluate(async () => {
+          const row = [...document.querySelectorAll('#transfers .transfer-out')].find((r) => /held\.bin/.test(r.textContent));
+          const say = () => ['status', 'outcome'].map((part) => row.querySelector(`.transfer-${part}`).textContent).join(' | ');
+          const until = performance.now() + 10_000;
+          while (!say().startsWith('Paused at') && performance.now() < until) await new Promise((r) => { setTimeout(r, 5); });
+          const was = say();
+          document.querySelector('#device-list .device:nth-child(2) .device-remove').click();
+          return [was, say(), row.querySelector('.transfer-cancel').hidden];
+        });
+        await third.evaluate(() => window.__atonashiE2E.dropLink());
+        const paused = await removed;
+        if (paused.join('\n') !== [
+          'Paused at 0% · connection lost | Continues from here once the other device is back.',
+          'Not sent | The other device is no longer connected. Send the file again if it comes back.',
+          'true',
+        ].join('\n')) throw new Error(`After the removal: ${JSON.stringify(paused)}`);
+        await host.evaluate(() => document.getElementById('pause-transfers').click());
         await waitNotice(third, 'The host removed this device');
         if (await third.evaluate(() => window.__atonashiE2E.signalingConnected || !document.getElementById('disconnect').disabled)) throw new Error('The removed device stayed in its session');
         await host.waitForFunction(() => window.__atonashiE2E.roomSeats === 2 && !document.body.classList.contains('multi-device'), null, { timeout: 10_000 });
@@ -7402,10 +7523,20 @@ async function run() {
       // Stage 33: an offer outlives a dropped connection. Answered while the connection is
       // down, the answer goes once it is back; one the sender withdrew meanwhile is marked
       // withdrawn when it is not offered again.
-      const { host: sender, guest: receiver, hostCtx, guestCtx } = await connectPair({ label, guestExtra: '&askEachBatch=1' });
+      const { host: sender, guest: receiver, hostCtx, guestCtx } = await connectPair({ label, guestExtra: '&askEachBatch=1', hostInit: LOSE_LINK_SCRIPT });
       try {
         await receiver.evaluate(() => document.getElementById('ready-download').click());
         await sender.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
+
+        console.log(`--- E2E (${label}): the connection goes just as the files are accepted, before the first has started ---`);
+        await selectAndSend(sender, ['at-once-a.bin', 'at-once-b.bin'].map((name) => ({ name, mimeType: 'application/octet-stream', buffer: crypto.randomBytes(64 * 1024) })));
+        await waitOfferRows(receiver, 'in', (r) => r.length === 1 && r[0].actions.join() === 'Accept,Decline', 'Offer of two files');
+        await sender.evaluate(() => window.__e2eLoseLinkAt('#status', 'Sending'));
+        await clickOfferAction(receiver, 0, 'Accept');
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredDownloadCount || 0) === 2, null, { timeout: 40_000 })
+          .catch(async () => { throw new Error(`Accepted files were not sent after the connection came back: ${JSON.stringify(await resumeState(sender))}`); });
+        const started = await resumeState(sender);
+        if (started.linkRecoveries !== 1 || started.resumedOut !== 2) throw new Error(`The connection did not go before they started: ${JSON.stringify(started)}`);
 
         console.log(`--- E2E (${label}): accepted while the connection is down ---`);
         await selectAndSend(sender, [{ name: 'later.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(64 * 1024) }]);
@@ -7416,7 +7547,7 @@ async function run() {
         await waitOfferRows(sender, 'out', (r) => r[0].status === 'Paused · connection lost', 'Waiting row while the connection is down');
         await clickOfferAction(receiver, 0, 'Accept');
         await waitOfferRows(receiver, 'in', (r) => r[0].status === 'Accepted · waiting for the connection', 'Accepted while down');
-        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredDownloadCount || 0) === 1, null, { timeout: 40_000 });
+        await sender.waitForFunction(() => (window.__atonashiE2E.deliveredDownloadCount || 0) === 3, null, { timeout: 40_000 });
         if ((await offerRows(receiver, 'in')).length !== 0) throw new Error('The accepted offer kept its row');
 
         console.log(`--- E2E (${label}): withdrawn while the connection is down ---`);
@@ -7431,12 +7562,12 @@ async function run() {
         const rows = await waitOfferRows(receiver, 'in', (r) => r[0].status === 'Withdrawn', 'gone.bin withdrawn after the connection came back', 30_000);
         if (rows[0].outcome !== 'The other device did not offer these again after the connection came back.') throw new Error(`Withdrawn: ${JSON.stringify(rows[0])}`);
         const counts = [await offerCounts(sender), await offerCounts(receiver)];
-        if (counts[0].delivered !== 1 || counts[1].error || counts[0].error) throw new Error(`At the end: ${JSON.stringify(counts)}`);
+        if (counts[0].delivered !== 3 || counts[1].error || counts[0].error) throw new Error(`At the end: ${JSON.stringify(counts)}`);
       } finally {
         try { await hostCtx.close(); } catch {}
         try { await guestCtx.close(); } catch {}
       }
-      console.log(`--- E2E (${label}) PASS: an offer outlives a dropped connection ---`);
+      console.log(`--- E2E (${label}) PASS: an offer outlives a dropped connection, and so does what was just accepted ---`);
     }
 
     async function runForgedMessageScenario() {
@@ -7759,7 +7890,7 @@ async function run() {
       const label = 'seen-once';
       // A photo or a message to see once arrives whatever the other device chose for files,
       // is shown only when asked, once, and nothing of it stays: no download, no name, no text.
-      const pair = await connectPair({ label, guestCtxOptions: { acceptDownloads: true } });
+      const pair = await connectPair({ label, guestCtxOptions: { acceptDownloads: true }, hostInit: LOSE_LINK_SCRIPT });
       const { host, guest } = pair;
       const NOTE = 'Burn after reading: 4417 0012 3456 7890';
       const once = (page) => page.evaluate(() => ({
@@ -7850,10 +7981,53 @@ async function run() {
         await host.waitForFunction(() => document.getElementById('status').textContent.startsWith('fake.png cannot be shown once as it is'), null, { timeout: 5_000 });
         await guest.waitForTimeout(500);
         if ((await once(guest)).waiting !== 0) throw new Error('Something that is not a photo went to be seen once');
+
+        const choose = async (...names) => {
+          await host.setInputFiles('#file-input', names.map((name) => ({ name, mimeType: 'image/png', buffer: PNG_1PX })));
+          await host.waitForFunction(() => !document.getElementById('seen-once-row').hidden, null, { timeout: 10_000 });
+          await host.check('#seen-once');
+          await host.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
+        };
+        const sent = () => host.evaluate(() => Array.from(document.querySelectorAll('#transfers .transfer-out')).filter((r) => !r.hidden)
+          .map((r) => ['title', 'status', 'outcome'].map((part) => r.querySelector(`.transfer-${part}`).textContent)));
+
+        console.log(`--- E2E (${label}): the connection goes under the first of two ---`);
+        const before = (await sent()).length;
+        await choose('first.png', 'second.png');
+        await host.evaluate(() => {
+          window.__e2eLoseLinkAt('#transfers', 'Sending');
+          document.getElementById('send-file').click();
+        });
+        await host.waitForFunction((n) => document.querySelectorAll('#transfers .transfer-out:not([hidden])').length === n, before + 2, { timeout: 10_000 }).catch(() => {});
+        const lost = (await sent()).filter(([title]) => /^(first|second)\.png$/.test(title));
+        if (lost.length !== 2 || lost.some(([, status, outcome]) => status !== 'Not sent' || outcome !== 'The connection was lost before this arrived. Send it again.')) {
+          throw new Error(`What did not go does not say so: ${JSON.stringify(await sent())}`);
+        }
+        await waitLinkVerified(host, guest);
+
+        console.log(`--- E2E (${label}): the connection goes while the photo is still being read ---`);
+        await choose('third.png');
+        await host.evaluate(() => {
+          const { arrayBuffer } = Blob.prototype;
+          Blob.prototype.arrayBuffer = async function heldUp() {
+            Blob.prototype.arrayBuffer = arrayBuffer;
+            window.__e2eLoseLink();
+            return arrayBuffer.call(this);
+          };
+          document.getElementById('send-file').click();
+        });
+        await host.waitForFunction(() => document.getElementById('status').textContent === 'Waiting for the other device to connect', null, { timeout: 5_000 });
+        if ((await sent()).length !== before + 2) throw new Error(`Something was sent without a connection: ${JSON.stringify(await sent())}`);
+        await waitLinkVerified(host, guest);
+        // It is still chosen, and goes now.
+        await host.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
+        await host.click('#send-file');
+        await guest.waitForFunction(() => window.__atonashiE2E.seenOnceWaiting === 1, null, { timeout: 15_000 });
+        if ((await once(guest)).downloads !== 0) throw new Error('A photo to see once became a download');
       } finally {
         await closePair(pair);
       }
-      console.log(`--- E2E (${label}) PASS: a photo and a message seen once, nothing of either kept ---`);
+      console.log(`--- E2E (${label}) PASS: a photo and a message seen once, nothing of either kept, and what did not go says so ---`);
     }
 
     // Stage 45: the features a device advertised before this stage.
@@ -8057,7 +8231,7 @@ async function run() {
             line: card.querySelector('.hint').textContent,
           };
         });
-        const want = { shown: true, buttons: ['Send a message (off)', 'Talk live (off)', 'Send a screen recording (off)'], line: 'Opens once a device is connected.' };
+        const want = { shown: true, buttons: ['Send a message (off)', 'Talk live (off)', 'Write and draw (off)', 'Send a screen recording (off)'], line: 'Opens once a device is connected.' };
         if (JSON.stringify(soon) !== JSON.stringify(want)) throw new Error(`${label}: before a room: ${JSON.stringify(soon)}`);
       } finally {
         await ctx.close();
@@ -8181,7 +8355,7 @@ async function run() {
         window.__e2eScreenTrack = stream.getVideoTracks()[0];
         // Stage 49: its sound, another tone in each ear.
         if (window.__e2eScreenSound) {
-          const audio = new AudioContext();
+          const audio = new AudioContext({ sinkId: { type: 'none' } });
           const both = audio.createChannelMerger(2);
           for (const [ear, hz] of [440, 880].entries()) {
             const tone = audio.createOscillator();
@@ -8492,19 +8666,28 @@ async function run() {
       };
       window.__e2eMic = async () => {
         if (window.__e2eMicDelayMs) await new Promise((resolve) => setTimeout(resolve, window.__e2eMicDelayMs));
-        if (window.__e2eNoMic) throw new DOMException('Not allowed', 'NotAllowedError');
-        const audio = new AudioContext();
+        // The name of what the browser would say instead (Stage 52).
+        if (window.__e2eNoMic) throw new DOMException('No microphone', window.__e2eNoMic);
+        const audio = new AudioContext({ sinkId: { type: 'none' } });
         const tone = audio.createOscillator();
         const quieter = audio.createGain();
         const out = audio.createMediaStreamDestination();
         // A tone of this device's own, where a test tells who hears whom (Stage 49).
         tone.frequency.value = window.__e2eTone || 440;
-        quieter.gain.value = 0.25;
+        // It sways a little, as a voice does: one that keeps quite still is taken for a howl at first.
+        for (const [frequency, gain] of [[5.3, 10], [3.1, 8.4]]) {
+          const sway = new OscillatorNode(audio, { frequency });
+          sway.connect(new GainNode(audio, { gain })).connect(tone.frequency);
+          sway.start();
+        }
+        quieter.gain.value = window.__e2eSilent ? 0 : 0.25;
+        window.__e2eMicGain = quieter.gain;
         tone.connect(quieter).connect(out);
         tone.start();
         return keep(out.stream, () => audio.close().catch(() => {}));
       };
       window.__e2eCamera = async (facing) => {
+        if (window.__e2eNoCamera) throw new DOMException('No camera', window.__e2eNoCamera);
         const canvas = document.createElement('canvas');
         canvas.width = 320;
         canvas.height = 240;
@@ -8530,6 +8713,32 @@ async function run() {
           { kind: 'videoinput', deviceId: 'back', groupId: '', label: '' },
         ];
       }
+    };
+
+    // Stage 52: a device whose sound output is refused (`__e2eOutputRefused`), or breaks off
+    // (`__e2eLoseOutput`). A sound that a page plays to it stands still for good, and Chrome tells
+    // the page.
+    const LOSES_OUTPUT = () => {
+      const Sound = window.AudioContext;
+      const sounds = [];
+      const lose = (sound) => {
+        sound.resume = () => new Promise(() => {});
+        sound.suspend();
+        sound.dispatchEvent(new Event('error'));
+      };
+      window.AudioContext = class extends Sound {
+        constructor(options) {
+          super(options);
+          if (options && options.sinkId) return;
+          sounds.push(this);
+          if (window.__e2eOutputRefused) setTimeout(lose, 4, this);
+        }
+      };
+      // What was said before is over by the time it returns.
+      window.__e2eLoseOutput = async () => {
+        sounds.filter((sound) => sound.onerror).forEach(lose);
+        await new Promise((resolve) => { setTimeout(resolve, 1000); });
+      };
     };
 
     // What the scenarios of a live call share: what a page shows of it, its line in the list, and
@@ -8627,8 +8836,8 @@ async function run() {
       // nothing is sent before it answers; then the voice goes both ways over the connection
       // the two already have. A camera is turned on, switched and off, a screen is shown
       // alongside, and the call ends from either side with the microphone and the camera let
-      // go. Declined, given up, missed, refused a microphone, called by both at once, and cut
-      // off with the connection, it ends cleanly too.
+      // go. Declined, given up, missed, called by both at once, and cut off with the connection,
+      // it ends cleanly too.
       const pair = await connectPair({ label, initScript: FAKE_CALL, hostInit: [FAKE_SCREEN, SLOW_REMOTE], guestInit: FAKE_SCREEN });
       const { host, guest } = pair;
       const both = [host, guest];
@@ -8798,23 +9007,6 @@ async function run() {
         await over();
         await Promise.all(both.map((page) => page.evaluate(() => { window.__e2eRingMs = 0; })));
 
-        console.log(`--- E2E (${label}): no microphone, to call or to answer ---`);
-        const rungBefore = (await state(host)).rung;
-        await guest.evaluate(() => { window.__e2eNoMic = true; });
-        await ready(guest);
-        await guest.click('#talk-live');
-        await guest.waitForFunction(() => document.getElementById('status').textContent === 'The microphone was not allowed, so no call was made', null, { timeout: 5_000 });
-        await host.waitForTimeout(500);
-        if ((await state(host)).rung !== rungBefore) throw new Error(`${label}: a call rang without a microphone`);
-        await ready(host);
-        await host.click('#talk-live');
-        await role(guest, 'ringing');
-        await guest.click('#call-answer');
-        await waitRow(guest, (r) => r.outcome === 'The microphone was not allowed, so the call could not start.', 'The side with no microphone');
-        await waitRow(host, (r) => r.outcome === 'The call ended. Nothing was sent.', 'The side that called it');
-        await over();
-        await guest.evaluate(() => { window.__e2eNoMic = false; });
-
         console.log(`--- E2E (${label}): called the other way and answered, on what the first call made ---`);
         await ready(guest);
         await guest.click('#talk-live');
@@ -8917,10 +9109,290 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: asked first, live both ways, camera, screen alongside, ended from either side, nothing kept ---`);
     }
 
+    // Stage 52: what keeps a person from being heard or seen in a call is said in the call itself,
+    // and what they can do about it, for as long as it is so; and the call goes on with what there
+    // is. A microphone or a camera that is not allowed, not there, in use or pulled out; one that
+    // is muted or turned down in the device's own settings; and a voice the browser holds back.
+    // Directly and through the relay, whose sound is other code.
+    async function runCallTroubleScenario() {
+      const label = 'call-trouble';
+      const NOT_ALLOWED = 'The browser was not allowed to use the microphone. Allow it in the site’s settings, then try again.';
+      const NONE = 'This device has no microphone the browser can use. You hear them, and they cannot hear you.';
+      const MUTED = 'Your microphone is muted in this device’s settings, so nobody hears you.';
+      const SILENT = 'Nothing is heard from your microphone. If you are speaking, turn it up in this device’s sound settings.';
+      const HELD = 'The browser holds their voice back until you press something here.';
+      const NO_OUTPUT = 'The sound output of this device failed, so you may hear nobody. Check it in this device’s sound settings, then open this page again.';
+      const NEAR = 'These devices hear each other, so the sound is kept low. Use headphones, or take one to another room.';
+      const LIVE = 'Live, and never recorded';
+      const { state, waitRow, ready, role, over } = callHelpers(label);
+      const troubles = async (route) => {
+        const pair = await connectPair({ label: `${label}-${route}`, initScript: FAKE_CALL, hostInit: LOSES_OUTPUT, guestInit: LOSES_OUTPUT, ...(route === 'relay' ? { hostExtra: '&noDirect=1&relayFallbackMs=1500', guestExtra: '&noDirect=1&relayFallbackMs=1500', guestInit: [LOSES_OUTPUT, playsOn], verify: false } : {}) });
+        const { host, guest } = pair;
+        const both = [host, guest];
+        const set = (page, name, value) => page.evaluate(([k, v]) => { window[k] = v; }, [name, value]);
+        const notices = async (page, wanted, what, timeout = 8_000) => {
+          const shown = () => page.evaluate(() => Array.from(document.querySelectorAll('#call-notice:not([hidden]) p')).filter((p) => p.checkVisibility()).map((p) => p.textContent));
+          for (const until = Date.now() + timeout; (await shown()).join('|') !== wanted.join('|');) {
+            if (Date.now() > until) throw new Error(`${label} (${route}): ${what}: ${JSON.stringify(await shown())}`);
+            await page.waitForTimeout(100);
+          }
+        };
+        const says = (page, text) => page.waitForFunction((want) => document.getElementById('call-state').textContent === want, text, { timeout: 5_000 });
+        // As the browser does to the track in use when the device's settings, or its plug, do it.
+        const track = (page, kind, event) => page.evaluate(([wanted, what]) => {
+          const own = window.__e2eCallTracks.filter((t) => t.kind === wanted && t.readyState === 'live').pop();
+          if (what === 'ended') own.stop();
+          else Object.defineProperty(own, 'muted', { value: what === 'mute', configurable: true });
+          own.dispatchEvent(new Event(what));
+        }, [kind, event]);
+        const answer = async (caller, called) => {
+          await ready(caller);
+          await caller.click('#talk-live');
+          await role(called, 'ringing');
+          await called.click('#call-answer');
+        };
+        try {
+          if (route === 'relay') await waitOnAtonashiRelay(both);
+          await ownMedia(both);
+
+          console.log(`--- E2E (${label}, ${route}): not allowed, to call and to answer, and then allowed ---`);
+          await set(guest, '__e2eNoMic', 'NotAllowedError');
+          await ready(guest);
+          await guest.click('#talk-live');
+          await guest.waitForFunction((want) => {
+            const why = document.getElementById('live-why');
+            return why.checkVisibility() && why.textContent === want && document.getElementById('status').textContent === want;
+          }, `No call was made. ${NOT_ALLOWED}`, { timeout: 5_000 });
+          await answer(host, guest);
+          await notices(guest, [NOT_ALLOWED], 'Answered with no microphone allowed');
+          let s = await state(guest);
+          if (s.call !== 'ringing' || s.buttons.join() !== 'Answer,Decline' || s.rung !== 1 || (await state(host)).call !== 'calling') throw new Error(`${label} (${route}): it no longer rings: ${JSON.stringify(s)}`);
+          await set(guest, '__e2eNoMic', '');
+          await guest.click('#call-answer');
+          await Promise.all(both.map((page) => role(page, 'live')));
+          await notices(guest, [], 'Once it is allowed');
+          await Promise.all([hears(`${label} (${route}): the device that called`, host, [700]), hears(`${label} (${route}): the device that answered`, guest, [500])]);
+          if (!(await guest.evaluate(() => document.getElementById('live-why').hidden))) throw new Error(`${label} (${route}): the reason of the last call is still there`);
+
+          console.log(`--- E2E (${label}, ${route}): muted in the settings of the device ---`);
+          await track(guest, 'audio', 'mute');
+          await notices(guest, [MUTED], 'Muted in the settings');
+          await says(host, `${LIVE} · their microphone is off`);
+          // Muted here too, and only then turned on again there: it is still off.
+          await guest.click('#call-mute');
+          await track(guest, 'audio', 'unmute');
+          await notices(guest, [], 'On again in the settings');
+          await says(guest, `${LIVE} · your microphone is off`);
+          await host.waitForTimeout(300);
+          await says(host, `${LIVE} · their microphone is off`);
+          await guest.click('#call-mute');
+          await says(host, LIVE);
+
+          console.log(`--- E2E (${label}, ${route}): no camera, one in use, and one that is pulled out ---`);
+          for (const [name, why] of [['NotFoundError', 'This device has no camera the browser can use.'], ['NotReadableError', 'The camera is in use by another app. Close it there, then try again.'], ['NotAllowedError', NOT_ALLOWED.replace('microphone', 'camera')]]) {
+            await set(guest, '__e2eNoCamera', name);
+            await guest.click('#call-camera');
+            await notices(guest, [why], `A camera with ${name}`);
+          }
+          if ((await state(host)).remote) throw new Error(`${label} (${route}): a camera that could not be had is shown`);
+          await set(guest, '__e2eNoCamera', '');
+          await guest.click('#call-camera');
+          await sees(`${label} (${route}): the camera`, host, [1]);
+          await notices(guest, [], 'With the camera on');
+          await track(guest, 'video', 'ended');
+          await notices(guest, ['Your camera was unplugged or turned off.'], 'A camera that is pulled out');
+          await host.waitForFunction(() => document.getElementById('call-media').hidden, null, { timeout: 5_000 });
+          s = await state(guest);
+          if (s.self || s.buttons.join() !== 'Mute,Camera on,Hang up') throw new Error(`${label} (${route}): with the camera pulled out: ${JSON.stringify(s)}`);
+
+          console.log(`--- E2E (${label}, ${route}): the microphone pulled out, for another and for none ---`);
+          await set(guest, '__e2eTone', 900);
+          await track(guest, 'audio', 'ended');
+          await hears(`${label} (${route}): the microphone there is now`, host, [900]);
+          await set(guest, '__e2eNoMic', 'NotFoundError');
+          await track(guest, 'audio', 'ended');
+          await notices(guest, [NONE, 'Your camera was unplugged or turned off.'], 'The last microphone pulled out');
+          await says(host, `${LIVE} · their microphone is off`);
+          await hears(`${label} (${route}): with no microphone of its own`, guest, [500]);
+          s = await state(guest);
+          if (s.buttons.join() !== 'Camera on,Hang up' || s.live.length) throw new Error(`${label} (${route}): with no microphone: ${JSON.stringify(s)}`);
+          await host.click('#call-end');
+          await over(both);
+
+          console.log(`--- E2E (${label}, ${route}): a device with no microphone calls, its voice held back, and one that is silent answers ---`);
+          await set(host, '__e2eSilent', true);
+          await guest.evaluate(() => {
+            const { play } = HTMLMediaElement.prototype;
+            window.__e2eHeld = true;
+            HTMLMediaElement.prototype.play = function held() {
+              return window.__e2eHeld && this.localName === 'audio' ? Promise.reject(new DOMException('Press first', 'NotAllowedError')) : play.call(this);
+            };
+          });
+          await answer(guest, host);
+          await Promise.all(both.map((page) => role(page, 'live')));
+          await notices(guest, [NONE, HELD], 'No microphone, and the voice held back');
+          await notices(host, [], 'Silent, at first');
+          await says(host, `${LIVE} · their microphone is off`);
+          await notices(host, [SILENT], 'Silent for some seconds', 10_000);
+          await host.evaluate(() => { window.__e2eMicGain.value = 0.25; });
+          await notices(host, [], 'Once something comes from the microphone');
+          await guest.evaluate(() => { window.__e2eHeld = false; });
+          await guest.click('#call-title');
+          await notices(guest, [NONE], 'After a press');
+          await hears(`${label} (${route}): held back until the press`, guest, [500]);
+          await guest.click('#call-end');
+          await waitRow(guest, (r) => /^You ended the call after /.test(r.outcome), 'The call of a device with no microphone');
+          await over(both);
+
+          console.log(`--- E2E (${label}, ${route}): a sound output refused as the call begins, in one room and apart again, and an output that breaks off ---`);
+          await set(host, '__e2eOutputRefused', true);
+          await set(guest, '__e2eNoMic', '');
+          await talksInARoom(host);
+          await answer(host, guest);
+          await Promise.all(both.map((page) => role(page, 'live')));
+          const hear = (what) => Promise.all([hears(`${label} (${route}): ${what}, the device that called`, host, [900]), hears(`${label} (${route}): ${what}, the device that answered`, guest, [500])]);
+          const volume = (page) => page.evaluate(() => document.querySelector('#call-faces audio').volume);
+          // The device that plays what comes round turns it down. Through the relay that one's page
+          // cannot, and the one that sends it does.
+          const nearAndApart = async (guestSays) => {
+            const [acts, other] = route === 'direct' ? [guest, host] : [host, guest];
+            const usual = new Map([[host, [NO_OUTPUT]], [guest, guestSays]]);
+            const loud = () => (acts === guest ? volume(guest) : comesIn(guest));
+            const apart = inOneRoom(host, guest);
+            await notices(acts, [NEAR, ...usual.get(acts)], 'In one room', 20_000);
+            await notices(other, usual.get(other), 'In one room, on the device that leaves it to the other');
+            const near = await loud();
+            await apart();
+            await notices(acts, usual.get(acts), 'Apart again', 20_000);
+            const far = await loud();
+            const volumes = await Promise.all(both.map(volume));
+            if (near > far * 0.6 || volumes.join() !== '1,1') throw new Error(`${label} (${route}): ${near} times as loud in one room and ${far} apart, played at ${volumes}`);
+          };
+          await notices(host, [NO_OUTPUT], 'A sound output that is refused');
+          await hear('with a sound output refused');
+          await nearAndApart([]);
+          await guest.evaluate(() => window.__e2eLoseOutput());
+          await notices(guest, [NO_OUTPUT], 'A sound output that breaks off');
+          await hear('with a sound output broken off');
+          await nearAndApart([NO_OUTPUT]);
+          await host.click('#call-end');
+          await over(both);
+        } finally {
+          await closePair(pair);
+        }
+      };
+      for (const route of ['direct', 'relay']) await troubles(route);
+      console.log(`--- E2E (${label}) PASS: every trouble said in the call, and the call goes on with what there is ---`);
+    }
+
+    // Stage 52: the browser's own microphone and camera, which every person's call takes and which
+    // are stood in for everywhere else here. The microphone brings a low voice: it goes on loud all
+    // the same, though the browser is not asked for that, which would turn the device's own
+    // microphone down for good. And the first picture that comes is the whole one, not a small one
+    // that grows for ten seconds.
+    async function runOwnDevicesScenario() {
+      const label = 'own-devices';
+      const LOUDEST = 0.03;
+      const rate = 48_000;
+      const seconds = 6;
+      const voice = Buffer.alloc(44 + rate * seconds * 2);
+      voice.write('RIFF', 0);
+      voice.writeUInt32LE(voice.length - 8, 4);
+      voice.write('WAVEfmt ', 8);
+      [[16, 4], [1, 2], [1, 2], [rate, 4], [rate * 2, 4], [2, 2], [16, 2]].reduce((at, [value, bytes]) => voice.writeUIntLE(value, at, bytes), 16);
+      voice.write('data', 36);
+      voice.writeUInt32LE(rate * seconds * 2, 40);
+      // Four syllables and a pause, over and over, in a voice that goes up and down: what takes
+      // noise away lets it through.
+      const syllable = (at) => (at % 1.25 < 1 ? Math.max(0, Math.sin(2 * Math.PI * 2 * (at % 1.25))) : 0);
+      let phase = 0;
+      for (let i = 0; i < rate * seconds; i += 1) {
+        const at = i / rate;
+        phase += (2 * Math.PI * (150 + 40 * Math.sin(2 * Math.PI * 0.9 * at))) / rate;
+        let sample = 0;
+        for (let n = 1; n < 20; n += 1) sample += Math.sin(n * phase) / (1 + Math.abs(n - 4));
+        voice.writeInt16LE(Math.round(LOUDEST * 32767 * Math.max(-1, Math.min(1, sample / 3)) * syllable(at)), 44 + i * 2);
+      }
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atonashi-voice-'));
+      const file = path.join(dir, 'voice.wav');
+      fs.writeFileSync(file, voice);
+      const own = await launch('--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${file}`);
+      // What the browser is asked for, and what it gives.
+      const WATCHED = () => {
+        window.__e2eAsked = [];
+        const { mediaDevices } = navigator;
+        const ask = mediaDevices.getUserMedia.bind(mediaDevices);
+        mediaDevices.getUserMedia = async (want) => {
+          const stream = await ask(want);
+          window.__e2eAsked.push(...stream.getTracks().map((track) => [track.kind, track.getSettings()]));
+          return stream;
+        };
+      };
+      try {
+        await Promise.all(['direct', 'relay'].map(async (route) => {
+          const pages = [];
+          const room = `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}-${label}`;
+          const secret = `#roomJoinKey=${encodeURIComponent(generateRoomJoinKey(label))}&passphrase=e2e-passphrase`;
+          for (const side of ['create', 'join']) {
+            const context = await own.newContext();
+            await context.addInitScript(WATCHED);
+            const page = await context.newPage();
+            await letWorkletsRun(page);
+            await page.goto(`${appBaseUrl}/index.html?e2e=1&role=${side}&roomId=${encodeURIComponent(room)}${route === 'relay' ? '&noDirect=1&relayFallbackMs=1500' : ''}${secret}`, { waitUntil: 'domcontentloaded' });
+            if (side === 'create') await page.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
+            pages.push(page);
+          }
+          const [host, guest] = pages;
+          const { ready, role, over } = callHelpers(label);
+          if (route === 'relay') await waitOnAtonashiRelay(pages);
+          else await waitLinkVerified(host, guest);
+          await ready(host);
+          await host.click('#talk-live');
+          await role(guest, 'ringing');
+          await guest.click('#call-answer');
+          await Promise.all(pages.map((page) => role(page, 'live')));
+          for (const page of pages) {
+            const loudest = await page.evaluate(async (enough) => {
+              const { srcObject } = Array.from(document.querySelectorAll('#call-faces audio')).pop();
+              const ctx = new AudioContext({ sinkId: { type: 'none' } });
+              const ear = new AnalyserNode(ctx, { fftSize: 8192 });
+              ctx.createMediaStreamSource(srcObject).connect(ear);
+              const samples = new Float32Array(8192);
+              let most = 0;
+              for (const until = performance.now() + 12_000; performance.now() < until && most < enough;) {
+                await new Promise((resolve) => { setTimeout(resolve, 100); });
+                ear.getFloatTimeDomainData(samples);
+                for (const sample of samples) most = Math.max(most, Math.abs(sample));
+              }
+              await ctx.close();
+              return most;
+            }, LOUDEST * 5);
+            if (loudest < LOUDEST * 5) throw new Error(`${label} (${route}): a voice of ${LOUDEST} came with ${loudest.toFixed(3)}`);
+            const [[, asked]] = await page.evaluate(() => window.__e2eAsked);
+            if (asked.autoGainControl || !asked.echoCancellation || !asked.noiseSuppression) throw new Error(`${label} (${route}): the microphone was asked for with ${JSON.stringify(asked)}`);
+            if (!(await page.evaluate(() => document.getElementById('call-notice').hidden))) throw new Error(`${label} (${route}): the call complains`);
+          }
+          await host.click('#call-camera');
+          await guest.waitForFunction(() => { const el = document.querySelector('.call-remote'); return !!el && !el.hidden && (el.videoWidth || el.width) > 300; }, null, { timeout: 15_000 });
+          const width = await guest.evaluate(() => { const el = document.querySelector('.call-remote'); return el.videoWidth || el.width; });
+          if (width < 640) throw new Error(`${label} (${route}): the first picture is ${width} wide`);
+          await host.click('#call-end');
+          await over([]);
+          await Promise.all(pages.map((page) => page.waitForFunction(() => window.__atonashiE2E.call === 'ended', null, { timeout: 10_000 })));
+          await Promise.all(pages.map((page) => page.context().close()));
+        }));
+      } finally {
+        await own.close();
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+      console.log(`--- E2E (${label}) PASS: a low voice comes loud with the device's settings left alone, and the first picture is whole ---`);
+    }
+
     // Stage 49: the features a device advertised before this stage.
     const BEFORE_STAGE_49 = `${BEFORE_STAGE_46},call-v1`;
     // Stage 51: and before this one.
     const BEFORE_STAGE_51 = `${BEFORE_STAGE_49},live-relay-v1,group-call-v1`;
+    const BEFORE_STAGE_52 = `${BEFORE_STAGE_51},flow-v2`;
 
     // A tone and a camera's colour of each page's own.
     async function ownMedia(pages) {
@@ -8950,8 +9422,8 @@ async function run() {
           label: name,
           hostExtra: noDirect,
           guestExtra: `${noDirect}${guestExtra}`,
-          hostInit: [FAKE_CALL, FAKE_SCREEN],
-          guestInit: [FAKE_CALL, FAKE_SCREEN, ...guestInit],
+          hostInit: [FAKE_CALL, FAKE_SCREEN, LOSES_OUTPUT],
+          guestInit: [FAKE_CALL, FAKE_SCREEN, LOSES_OUTPUT, ...guestInit],
           verify: false,
         });
         const both = [pair.host, pair.guest];
@@ -9017,8 +9489,15 @@ async function run() {
         await host.waitForTimeout(400);
         const early = await host.evaluate(() => window.__atonashiE2E.screenBytesSent());
         if (early) throw new Error(`${label}: ${early} bytes of the screen went before Watch`);
-        await guest.evaluate(() => Array.from(document.querySelectorAll('#transfers .transfer-action')).filter((b) => b.textContent === 'Watch').pop().click());
-        await guest.waitForFunction(() => { const p = window.__atonashiE2E.screenPicture; return !!p && p.width === 640 && p.height === 360; }, null, { timeout: 20_000 });
+        const watch = async () => {
+          await guest.waitForFunction(() => Array.from(document.querySelectorAll('#transfers .transfer-action')).some((b) => b.textContent === 'Watch'), null, { timeout: 10_000 });
+          await guest.evaluate(() => {
+            window.__atonashiE2E.screenPicture = null;
+            Array.from(document.querySelectorAll('#transfers .transfer-action')).filter((b) => b.textContent === 'Watch').pop().click();
+          });
+          await guest.waitForFunction(() => { const p = window.__atonashiE2E.screenPicture; return !!p && p.width === 640 && p.height === 360; }, null, { timeout: 20_000 });
+        };
+        await watch();
         const screenMoves = async (what) => {
           const looks = await guest.evaluate(async () => {
             const canvas = document.createElement('canvas');
@@ -9062,6 +9541,17 @@ async function run() {
         await waitOnAtonashiRelay(both, code);
         await answered(host, guest);
         await hearEachOther(both, 'the voice on the new connection');
+
+        console.log(`--- E2E (${label}): both sound outputs break off with a screen shown, and all of it goes on ---`);
+        const screenSounds = async (what) => {
+          for (const channel of [0, 1]) await hears(`${label}: ${what}, ear ${channel}`, guest, [[440, 880][channel]], { without: [[880, 440][channel]], channel });
+        };
+        await host.click('#show-screen');
+        await watch();
+        await screenSounds('the screen’s sound, shown again');
+        await Promise.all(both.map((page) => page.evaluate(() => window.__e2eLoseOutput())));
+        await screenSounds('the screen’s sound without the outputs');
+        await hearEachOther(both, 'the voice without the outputs');
         await guest.click('#call-end');
         await over(both);
       } finally {
@@ -9101,6 +9591,24 @@ async function run() {
     // answers, and whenever that changes. Each hears and sees all the others and never itself. One
     // leaves, is taken out or drops while the others go on; one that calls meanwhile is brought in;
     // and an older Atonashi is left out. One of the devices comes through Atonashi's relay.
+    // One more device in the room, by the code of a new seat; with `hide`, through the relay.
+    async function joinRoom(host, contexts, seats, { extra = '', hide = false, init = null } = {}) {
+      const code = await addSeat(host, seats);
+      const { guest, guestCtx } = await openCodeGuest(extra, init);
+      contexts.push(guestCtx);
+      if (hide) {
+        await guest.evaluate(() => {
+          const box = document.getElementById('hide-address');
+          box.checked = true;
+          box.dispatchEvent(new Event('change'));
+        });
+      }
+      await typeJoinCode(guest, code);
+      await waitLinkVerified(guest);
+      await waitDevices(host, seats - 1, `${seats - 1} devices`);
+      return guest;
+    }
+
     async function runGroupCallScenario() {
       const label = 'group-call';
       const WITH = 'With 1 more device, which will hear you too. Nothing is sent until you answer, and nothing of it is kept.';
@@ -9111,22 +9619,6 @@ async function run() {
       const pair = await connectPair({ label, initScript: FAKE_CALL });
       const { host, guest: first } = pair;
       const contexts = [pair.hostCtx, pair.guestCtx];
-      const joining = async (seats, extra, hide) => {
-        const code = await addSeat(host, seats);
-        const { guest, guestCtx } = await openCodeGuest(extra, FAKE_CALL);
-        contexts.push(guestCtx);
-        if (hide) {
-          await guest.evaluate(() => {
-            const box = document.getElementById('hide-address');
-            box.checked = true;
-            box.dispatchEvent(new Event('change'));
-          });
-        }
-        await typeJoinCode(guest, code);
-        await waitLinkVerified(guest);
-        await waitDevices(host, seats - 1, `${seats - 1} devices`);
-        return guest;
-      };
       const people = () => host.evaluate(() => Array.from(document.querySelectorAll('#call-people:not([hidden]) .call-person')).map((row) => {
         const button = row.querySelector('button');
         return `${row.querySelector('.call-person-state').textContent} / ${button.textContent}${button.disabled ? ' (off)' : ''}`;
@@ -9142,8 +9634,8 @@ async function run() {
       };
       const act = (n) => host.click(`#call-people .call-person:nth-child(${n}) button`);
       try {
-        const second = await joining(3, '', true);
-        await joining(4, `&protoFeatures=${BEFORE_STAGE_49}`);
+        const second = await joinRoom(host, contexts, 3, { hide: true, init: FAKE_CALL });
+        await joinRoom(host, contexts, 4, { extra: `&protoFeatures=${BEFORE_STAGE_49}`, init: FAKE_CALL });
         const all = [host, first, second];
         await ownMedia(all);
         const OLD = 'Runs an older Atonashi: reload it there to talk / Bring in (off)';
@@ -9261,6 +9753,630 @@ async function run() {
         for (const ctx of contexts) await ctx.close().catch(() => {});
       }
       console.log(`--- E2E (${label}) PASS: asked first, each told of the others, heard and seen by all, in and out while the others go on ---`);
+    }
+
+    /* ---------- Stage 52: one page that all of them write and draw on ---------- */
+
+    function boardHelpers(label) {
+      const board = (page) => page.evaluate(() => window.__atonashiE2E.board());
+      const until = async (page, check, what, ms = 10_000) => {
+        const started = Date.now();
+        for (;;) {
+          const now = await board(page);
+          if (check(now)) return now;
+          if (Date.now() - started > ms) throw new Error(`${label}: ${what}: ${JSON.stringify(now).slice(0, 600)}`);
+          await sleep(40);
+        }
+      };
+      // The same page on each of them: every line, every word and the picture.
+      const same = async (pages, what, count = null) => {
+        const started = Date.now();
+        for (;;) {
+          const all = (await Promise.all(pages.map(board))).map((b) => JSON.stringify(b && [b.id, b.items, b.picture]));
+          const [first] = all;
+          const items = JSON.parse(first)?.[1];
+          if (items && all.every((one) => one === first) && (count === null || items.length === count)) return items;
+          if (Date.now() - started > 10_000) throw new Error(`${label}: ${what}: the pages differ, or do not hold ${count}:\n${all.map((one) => one.slice(0, 400)).join('\n')}`);
+          await sleep(40);
+        }
+      };
+      const place = (page, at) => page.evaluate(([x, y]) => {
+        const box = document.getElementById('board-page').getBoundingClientRect();
+        return [box.left + box.width * x, box.top + box.height * y];
+      }, at);
+      // A line through these places, each in parts of the page's width and height.
+      const draw = async (page, places) => {
+        const [first, ...rest] = await Promise.all(places.map((at) => place(page, at)));
+        await page.mouse.move(...first);
+        await page.mouse.down();
+        for (const at of rest) await page.mouse.move(...at, { steps: 5 });
+        await page.mouse.up();
+      };
+      const choose = (page, tool) => page.click(`.board-tools label:has(input[value="${tool}"])`);
+      const state = (page) => page.evaluate(() => document.getElementById('board-state').textContent);
+      const waitState = async (page, want, what) => {
+        await page.waitForFunction((w) => document.getElementById('board-state').textContent === w, want, { timeout: 10_000 })
+          .catch(async () => { throw new Error(`${label}: ${what}: ${await state(page)}`); });
+      };
+      const rows = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#transfers .transfer-out, #transfers .transfer-in'))
+        .filter((r) => !r.hidden && ['Shared page', 'A page to write and draw on'].includes(r.querySelector('.transfer-title').textContent))
+        .map((r) => ({
+          status: r.querySelector('.transfer-status') ? r.querySelector('.transfer-status').textContent : '',
+          outcome: r.querySelector('.transfer-outcome').textContent,
+          actions: Array.from(r.querySelectorAll('.transfer-action')).map((b) => b.textContent),
+        })));
+      const waitRow = async (page, check, what) => {
+        const started = Date.now();
+        for (;;) {
+          const row = (await rows(page)).pop();
+          if (row && check(row)) return row;
+          if (Date.now() - started > 15_000) throw new Error(`${label}: ${what}: ${JSON.stringify(row)}`);
+          await sleep(60);
+        }
+      };
+      const answer = async (page, text) => {
+        await waitRow(page, (r) => r.actions.includes(text), `Asked to the page, with ${text}`);
+        await page.evaluate((t) => Array.from(document.querySelectorAll('#transfers .transfer-action')).filter((b) => b.textContent === t).pop().click(), text);
+      };
+      // Over the page: what is asked there, or null.
+      const question = (page) => page.evaluate(() => (document.getElementById('board-question').hidden ? null : document.querySelector('#board-question p').textContent));
+      const waitQuestion = async (page, want, what) => {
+        const started = Date.now();
+        while (!want.test(await question(page) || '')) {
+          if (Date.now() - started > 10_000) throw new Error(`${label}: ${what}: ${await question(page)}`);
+          await sleep(60);
+        }
+      };
+      const ready = (page) => page.waitForFunction(() => {
+        const b = document.getElementById('write-draw');
+        return !b.hidden && !b.disabled && b.textContent === 'Write and draw';
+      }, null, { timeout: 15_000 });
+      const open = async (page) => {
+        await ready(page);
+        await page.click('#write-draw');
+      };
+      // Drops a device's link, which does not come back before the function this returns is called.
+      const apart = async (page) => {
+        await page.evaluate(() => {
+          const { prototype } = RTCPeerConnection;
+          const { setRemoteDescription } = prototype;
+          const back = new Promise((resolve) => { window.__e2eLetBack = resolve; });
+          prototype.setRemoteDescription = async function held(...args) {
+            await back;
+            return setRemoteDescription.apply(this, args);
+          };
+          window.__atonashiE2E.dropLink();
+        });
+        return () => page.evaluate(() => window.__e2eLetBack());
+      };
+      // Closed: nothing of it in the page any more.
+      const wiped = async (page, what) => {
+        const left = await page.evaluate(() => ({
+          board: window.__atonashiE2E.board(),
+          shown: !document.getElementById('board-view').hidden,
+          words: document.getElementById('board-texts').childElementCount,
+          lines: document.querySelectorAll('#board-lines > *').length,
+          picture: document.querySelector('.board-picture') ? document.querySelector('.board-picture').getAttribute('href') : null,
+        }));
+        if (left.board || left.shown || left.words || left.lines || left.picture) throw new Error(`${label}: ${what}: ${JSON.stringify(left)}`);
+      };
+      return { board, until, same, place, draw, choose, state, waitState, rows, waitRow, answer, question, waitQuestion, ready, open, apart, wiped };
+    }
+
+    // A photo as a camera makes it: with where it was taken, before what it shows.
+    async function photoWithPlace(page, width, height) {
+      const plain = Buffer.from(await page.evaluate(async ([w, h]) => {
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [w, h];
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#2a6';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(w / 4, h / 4, w / 2, h / 2);
+        const blob = await new Promise((done) => { canvas.toBlob(done, 'image/jpeg', 0.9); });
+        return Array.from(new Uint8Array(await blob.arrayBuffer()));
+      }, [width, height]));
+      const place = Buffer.from('Exif\0\0taken at 52.5200 N 13.4050 E', 'latin1');
+      const head = Buffer.from([0xff, 0xe1, 0, place.length + 2]);
+      return Buffer.concat([plain.subarray(0, 2), head, place, plain.subarray(2)]);
+    }
+
+    async function runBoardScenario() {
+      const label = 'board';
+      // A device is asked first, and nothing of the page goes before it is opened there. From then
+      // on both write and draw on it, also beside a large file and after a lost connection, and
+      // closing it, leaving, or the quick exit leaves nothing.
+      const { board, until, same, place, draw, choose, waitState, waitRow, answer, question, waitQuestion, ready, open, apart, wiped } = boardHelpers(label);
+      // The page may not fetch what it shows, so the test keeps hold of it.
+      const keepPictures = () => {
+        const make = URL.createObjectURL;
+        URL.createObjectURL = (blob) => {
+          if (blob.type === 'image/jpeg') window.__e2ePicture = blob;
+          return make.call(URL, blob);
+        };
+      };
+      const pair = await connectPair({ label, guestInit: keepPictures, guestCtxOptions: { acceptDownloads: true } });
+      const { host, guest } = pair;
+      const both = [host, guest];
+      const dialogs = [];
+      guest.on('dialog', (dialog) => {
+        dialogs.push(dialog.type());
+        dialog.dismiss().catch(() => {});
+      });
+      try {
+        console.log(`--- E2E (${label}): asked first, declined, and asked again ---`);
+        await open(host);
+        await draw(host, [[0.1, 0.2], [0.3, 0.5]]);
+        let row = await waitRow(guest, (r) => r.actions.length === 2, 'The other device is not asked');
+        if (row.status !== 'Waiting for you' || row.actions.join() !== 'Open it,No thanks'
+          || row.outcome !== 'The other device wants to write and draw with you on one page. Nothing is sent until you open it, and nothing of it is kept.') {
+          throw new Error(`${label}: how it is asked: ${JSON.stringify(row)}`);
+        }
+        await waitRow(host, (r) => r.status === 'Asked to open it' && r.outcome === 'Nothing is sent until they open it.', 'The device that asks');
+        await guest.waitForTimeout(400);
+        if (await board(guest)) throw new Error(`${label}: something came before the page was opened`);
+        await answer(guest, 'No thanks');
+        await waitRow(guest, (r) => r.status === 'Declined' && r.outcome === 'Not opened. Nothing was sent.' && !r.actions.length, 'Declined there');
+        await waitRow(host, (r) => r.status === 'Ended' && r.outcome === 'They chose not to open it. Nothing was sent.', 'Declined here');
+        await waitState(host, 'Nobody else has this page open', 'After it was declined');
+        await host.click('#board-bring');
+        await answer(guest, 'Open it');
+        // What was drawn before is there, on both.
+        await same(both, 'Once both have it open', 1);
+        for (const page of both) await waitRow(page, (r) => r.status === 'Has it open' && !r.actions.length, 'Open on both');
+
+        console.log(`--- E2E (${label}): both draw at once, and write on each other's words ---`);
+        await Promise.all([draw(host, [[0.1, 0.6], [0.2, 0.9], [0.4, 0.6]]), draw(guest, [[0.6, 0.6], [0.7, 0.9], [0.9, 0.6]])]);
+        await same(both, 'Two lines at once', 3);
+        await choose(host, 'write');
+        await host.mouse.click(...await place(host, [0.5, 0.2]));
+        await host.keyboard.type('Meet at the station');
+        await until(guest, (b) => b.items.some((item) => item.s === 'Meet at the station'), 'Words as they are typed');
+        if (await guest.locator('.board-text.is-held').count() !== 1) throw new Error(`${label}: words being written there can be changed here`);
+        // An Esc that ends the writing is not half of a quick exit.
+        await host.keyboard.press('Escape');
+        await host.keyboard.press('Escape');
+        await guest.waitForFunction(() => !document.querySelector('.board-text.is-held'), null, { timeout: 5_000 });
+        await choose(guest, 'write');
+        await guest.click('.board-text');
+        await guest.keyboard.press('End');
+        await guest.keyboard.type(' at 7');
+        await guest.keyboard.press('Control+Enter');
+        await same(both, 'Words changed by the other', 4);
+        if (!(await board(host)).items.some((item) => item.s === 'Meet at the station at 7')) throw new Error(`${label}: the words: ${JSON.stringify((await board(host)).items.filter((item) => item.s))}`);
+        await guest.keyboard.press('Control+z');
+        await until(host, (b) => b.items.some((item) => item.s === 'Meet at the station'), 'Words put back');
+
+        console.log(`--- E2E (${label}): a connection lost while both go on ---`);
+        const letBack = await apart(guest);
+        await Promise.all(both.map((page) => page.waitForFunction(() => /^Connecting to .* again…$/.test(document.getElementById('board-state').textContent), null, { timeout: 5_000 })));
+        await waitRow(host, (r) => r.status === 'Reconnecting…', 'While it reconnects');
+        await choose(guest, 'draw');
+        await draw(guest, [[0.6, 0.1], [0.9, 0.1]]);
+        await choose(host, 'rub');
+        await draw(host, [[0.05, 0.35], [0.35, 0.35]]);
+        if ((await board(host)).items.length !== 3 || (await board(guest)).items.length !== 5) throw new Error(`${label}: what each has while apart: ${(await board(host)).items.length} and ${(await board(guest)).items.length}`);
+        await letBack();
+        await same(both, 'Once the connection is back', 4);
+        await waitRow(host, (r) => r.status === 'Has it open', 'After it reconnected');
+        // The passphrase is changed on one device, and then on the other as well.
+        const retype = (page, words) => page.evaluate((value) => {
+          const input = document.getElementById('passphrase');
+          input.value = value;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        }, words);
+        await retype(host, 'other words than before');
+        await Promise.all(both.map((page) => waitState(page, 'The passphrases do not match', 'With two passphrases')));
+        await waitRow(host, (r) => r.outcome === 'The page goes on where it was once the passphrases match.', 'With two passphrases');
+        await choose(host, 'draw');
+        await draw(host, [[0.05, 0.4], [0.35, 0.4]]);
+        await sleep(300);
+        if ((await board(guest)).items.length !== 4) throw new Error(`${label}: something came although the passphrases differ`);
+        await retype(guest, 'other words than before');
+        await same(both, 'With one passphrase again', 5);
+        await host.keyboard.press('Control+z');
+        await same(both, 'What was drawn meanwhile taken back', 4);
+
+        console.log(`--- E2E (${label}): beside a large file ---`);
+        const large = crypto.randomBytes(48 * MIB);
+        await guest.evaluate(() => document.getElementById('ready-download').click());
+        await host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
+        await host.click('#board-hide');
+        await host.setInputFiles('#file-input', [{ name: 'large.bin', mimeType: 'application/octet-stream', buffer: large }]);
+        await host.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 15_000 });
+        const arrived = guest.waitForEvent('download', { timeout: 60_000 });
+        await host.click('#send-file');
+        await host.click('#write-draw');
+        await choose(host, 'draw');
+        for (let i = 0; i < 4; i += 1) {
+          await Promise.all([draw(host, [[0.1, 0.92 + i * 0.02], [0.4, 0.92 + i * 0.02]]), draw(guest, [[0.6, 0.92 + i * 0.02], [0.9, 0.92 + i * 0.02]])]);
+        }
+        await same(both, 'Drawn beside a file', 12);
+        const download = await arrived;
+        const file = fs.readFileSync(await download.path());
+        if (sha256Hex(file) !== sha256Hex(large)) throw new Error(`${label}: the file did not arrive as it was`);
+
+        console.log(`--- E2E (${label}): a picture without where it was taken, saved with what is on it ---`);
+        const photo = await photoWithPlace(host, 1200, 700);
+        if (!photo.includes('taken at')) throw new Error(`${label}: the photo has no place to begin with`);
+        await host.setInputFiles('#board-picture', [{ name: 'IMG_0042.jpg', mimeType: 'image/jpeg', buffer: photo }]);
+        await until(guest, (b) => b.picture && b.picture[2] > 1000, 'The picture there');
+        await same(both, 'With a picture', 12);
+        await guest.waitForFunction(() => document.getElementById('board-page').classList.contains('has-picture'), null, { timeout: 5_000 });
+        const shown = Buffer.from(await guest.evaluate(async () => Array.from(new Uint8Array(await window.__e2ePicture.arrayBuffer()))));
+        if (shown[0] !== 0xff || shown[1] !== 0xd8 || shown.includes('taken at') || shown.includes('Exif')) throw new Error(`${label}: the picture on the page still says where it was taken`);
+        const saving = guest.waitForEvent('download', { timeout: 15_000 });
+        await guest.click('#board-save');
+        const saved = await saving;
+        const png = fs.readFileSync(await saved.path());
+        if (saved.suggestedFilename() !== 'page.png' || png.toString('latin1', 1, 4) !== 'PNG' || png.readUInt32BE(16) !== 1600 || png.readUInt32BE(20) !== 1200) {
+          throw new Error(`${label}: saved as ${saved.suggestedFilename()}, ${png.readUInt32BE(16)} by ${png.readUInt32BE(20)}`);
+        }
+
+        console.log(`--- E2E (${label}): what arrives under the page is told on it ---`);
+        await host.click('#board-hide');
+        await host.fill('#message-input', 'Look at the map');
+        await host.click('#send-message');
+        await waitQuestion(guest, /\S/, 'A message under the page');
+        await guest.click('#board-question .btn-primary');
+        await guest.waitForFunction(() => document.getElementById('board-view').hidden && Array.from(document.querySelectorAll('#transfers .transfer-in')).some((r) => {
+          const box = r.getBoundingClientRect();
+          return r.textContent.includes('Look at the map') && box.bottom > 0 && box.top < innerHeight;
+        }), null, { timeout: 5_000 });
+        if (await guest.textContent('#write-draw') !== 'Back to the page') throw new Error(`${label}: the way back says ${await guest.textContent('#write-draw')}`);
+        await guest.click('#write-draw');
+        if (await question(guest)) throw new Error(`${label}: told again of what was seen: ${await question(guest)}`);
+
+        console.log(`--- E2E (${label}): pasted onto it ---`);
+        await guest.evaluate((bytes) => {
+          const give = (fill) => {
+            const data = new DataTransfer();
+            fill(data);
+            document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+          };
+          give((data) => data.setData('text/plain', 'Pasted words'));
+          give((data) => data.items.add(new File([new Uint8Array(bytes)], 'dot.png', { type: 'image/png' })));
+        }, Array.from(PNG_1PX));
+        await until(host, (b) => b.items.some((item) => item.s === 'Pasted words') && b.picture[2] < 1000, 'What was pasted there');
+        await same(both, 'With what was pasted', 13);
+
+        console.log(`--- E2E (${label}): saved over a damaged picture, and what is drawn meanwhile does not count as saved ---`);
+        await host.evaluate(() => {
+          const { toBlob } = HTMLCanvasElement.prototype;
+          HTMLCanvasElement.prototype.toBlob = function onlyTheHead(done) {
+            HTMLCanvasElement.prototype.toBlob = toBlob;
+            done(new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, 30, 0, 40, 1, 1, 0x11, 0, 0xff, 0xd9])]));
+          };
+        });
+        await host.setInputFiles('#board-picture', [{ name: 'dot.png', mimeType: 'image/png', buffer: PNG_1PX }]);
+        await until(guest, (b) => b.picture[2] === 17, 'A damaged picture there');
+        await guest.evaluate(() => {
+          const { toBlob } = HTMLCanvasElement.prototype;
+          HTMLCanvasElement.prototype.toBlob = function late(...args) { setTimeout(() => toBlob.apply(this, args), 1_500); };
+        });
+        const savingLate = guest.waitForEvent('download', { timeout: 15_000 });
+        await guest.click('#board-save');
+        await host.click('#write-draw');
+        await draw(host, [[0.3, 0.5], [0.7, 0.5]]);
+        await same(both, 'Drawn while it was saved', 14);
+        const late = await savingLate;
+        if (late.suggestedFilename() !== 'page.png') throw new Error(`${label}: saved as ${late.suggestedFilename()}`);
+
+        console.log(`--- E2E (${label}): the last to have it is asked before it is lost ---`);
+        await host.click('#board-close');
+        await wiped(host, 'After it was closed');
+        await waitRow(host, (r) => r.outcome === 'You closed it. Nothing of it was kept.', 'Closed here');
+        await waitRow(guest, (r) => r.outcome === 'They closed it.', 'Closed there');
+        await waitState(guest, 'Nobody else has this page open', 'The last to have it');
+        await guest.evaluate(() => { location.reload(); });
+        const started = Date.now();
+        while (!dialogs.length) {
+          if (Date.now() - started > 5_000) throw new Error(`${label}: leaving would have lost the page without a word`);
+          await sleep(50);
+        }
+        await guest.click('#board-close');
+        if (await guest.textContent('#board-close') !== 'Close anyway' || !(await board(guest))) throw new Error(`${label}: the last page was closed at once`);
+        await guest.click('#board-close');
+        await wiped(guest, 'After the last closed it');
+
+        console.log(`--- E2E (${label}): the quick exit takes it along, and asks nothing ---`);
+        await Promise.all(both.map(ready));
+        await open(guest);
+        await answer(host, 'Open it');
+        await draw(guest, [[0.2, 0.2], [0.8, 0.8]]);
+        await same(both, 'A second page', 1);
+        await host.click('#board-close');
+        await waitState(guest, 'Nobody else has this page open', 'Before the quick exit');
+        await draw(guest, [[0.2, 0.8], [0.8, 0.2]]);
+        dialogs.length = 0;
+        await guest.keyboard.press('Escape');
+        await guest.keyboard.press('Escape');
+        await guest.waitForURL('about:blank', { timeout: 10_000 });
+        if (dialogs.length) throw new Error(`${label}: the quick exit was held up by a question`);
+        await wiped(host, 'On the device that closed it before');
+      } finally {
+        await closePair(pair);
+      }
+      console.log(`--- E2E (${label}) PASS: asked first, the same on both through a lost connection and beside a file, and gone when closed ---`);
+    }
+
+    async function runBoardTouchScenario() {
+      const label = 'board-touch';
+      // A phone held upright opens a page of that shape. One finger draws, two enlarge it and take
+      // back what the first had begun, and once there is a pen, a finger moves the page.
+      const { board, until, same, place, draw, answer, open } = boardHelpers(label);
+      const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+      const pair = await connectPair({ label, guestCtxOptions: phone });
+      const { host, guest } = pair;
+      const both = [host, guest];
+      const cdp = await guest.context().newCDPSession(guest);
+      const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+      const scale = () => guest.evaluate(() => document.getElementById('board-page').getBoundingClientRect().width / document.getElementById('board-page').offsetWidth);
+      const near = (item, x, y) => Math.abs(item.p[0] - x) < 60 && Math.abs(item.p[1] - y) < 60;
+      try {
+        console.log(`--- E2E (${label}): a tall page, drawn on with a finger ---`);
+        await open(guest);
+        await answer(host, 'Open it');
+        await until(guest, (b) => b.others === 1, 'Open on both');
+        for (const page of both) {
+          const tall = await page.evaluate(() => { const box = document.getElementById('board-page').getBoundingClientRect(); return box.height > box.width * 1.3; });
+          if (!tall) throw new Error(`${label}: the page of a phone held upright is not tall`);
+        }
+        const from = await place(guest, [0.2, 0.3]);
+        const to = await place(guest, [0.7, 0.4]);
+        await touch('touchStart', [from]);
+        for (let i = 1; i <= 6; i += 1) await touch('touchMove', [[from[0] + ((to[0] - from[0]) * i) / 6, from[1] + ((to[1] - from[1]) * i) / 6]]);
+        await touch('touchEnd', []);
+        const [line] = await same(both, 'Drawn with a finger', 1);
+        if (!near(line, 1200, 2400) || line.p.length < 8) throw new Error(`${label}: a finger drew ${JSON.stringify(line)}`);
+
+        console.log(`--- E2E (${label}): two fingers enlarge it, and leave no line ---`);
+        const [x, y] = await place(guest, [0.5, 0.5]);
+        const before = await scale();
+        await touch('touchStart', [[x - 40, y]]);
+        await touch('touchMove', [[x - 44, y]]);
+        await touch('touchStart', [[x - 44, y], [x + 44, y]]);
+        for (let i = 1; i <= 8; i += 1) await touch('touchMove', [[x - 44 - i * 10, y], [x + 44 + i * 10, y]]);
+        await touch('touchEnd', []);
+        const after = await scale();
+        if (after < before * 2.2 || after > before * 3.4) throw new Error(`${label}: enlarged from ${before} to ${after}`);
+        await same(both, 'After two fingers', 1);
+        // What is drawn on the enlarged page lands where the finger is.
+        const [ax, ay] = await place(guest, [0.5, 0.45]);
+        await touch('touchStart', [[ax, ay]]);
+        for (let i = 1; i <= 5; i += 1) await touch('touchMove', [[ax + i * 8, ay]]);
+        await touch('touchEnd', []);
+        const fine = (await same(both, 'Drawn on the enlarged page', 2)).find((item) => item.id !== line.id);
+        if (!near(fine, 3000, 3600)) throw new Error(`${label}: drawn on the enlarged page at ${JSON.stringify(fine.p.slice(0, 2))}`);
+
+        console.log(`--- E2E (${label}): with a pen a finger moves the page ---`);
+        const pen = (type, [px, py], buttons) => cdp.send('Input.dispatchMouseEvent', { type, x: px, y: py, button: 'left', buttons, clickCount: 1, pointerType: 'pen' });
+        await pen('mousePressed', [ax, ay + 40], 1);
+        for (let i = 1; i <= 5; i += 1) await pen('mouseMoved', [ax + i * 8, ay + 40], 1);
+        await pen('mouseReleased', [ax + 40, ay + 40], 0);
+        await same(both, 'Drawn with a pen', 3);
+        const [left] = await place(guest, [0, 0]);
+        await touch('touchStart', [[ax, ay]]);
+        for (let i = 1; i <= 5; i += 1) await touch('touchMove', [[ax + i * 12, ay]]);
+        await touch('touchEnd', []);
+        const [moved] = await place(guest, [0, 0]);
+        if (moved - left < 40) throw new Error(`${label}: beside a pen a finger moved the page by ${moved - left}`);
+        await same(both, 'After a finger beside a pen', 3);
+        await guest.click('#board-more');
+        await guest.click('#board-fit');
+        await guest.click('#board-more');
+        if (Math.abs(await scale() - before) > 0.02) throw new Error(`${label}: the whole page is shown at ${await scale()}, and was at ${before}`);
+        await draw(host, [[0.1, 0.9], [0.9, 0.9]]);
+        await same(both, 'With the other\'s', 4);
+        if ((await board(host)).others !== 1) throw new Error(`${label}: who has it: ${(await board(host)).others}`);
+      } finally {
+        await closePair(pair);
+      }
+      console.log(`--- E2E (${label}) PASS: drawn on with a finger and a pen, enlarged with two fingers, and always where they are ---`);
+    }
+
+    async function runBoardGroupScenario() {
+      const label = 'board-group';
+      // Three devices on one page, one of them through the relay: what each does reaches the others
+      // by way of the one that made the room, and whoever is asked hears first who else sees it.
+      const { board, until, same, draw, choose, waitState, waitRow, answer, question, waitQuestion, open, apart, wiped } = boardHelpers(label);
+      const pair = await connectPair({ label, hostInit: FAKE_SCREEN });
+      const { host, guest: first } = pair;
+      const contexts = [pair.hostCtx, pair.guestCtx];
+      const ALONE = 'The other device wants to write and draw with you on one page. Nothing is sent until you open it, and nothing of it is kept.';
+      const SEEN = 'The other device wants to write and draw with you on one page. 1 more device sees it too. Nothing is sent until you open it, and nothing of it is kept.';
+      try {
+        const second = await joinRoom(host, contexts, 3, { hide: true });
+        const old = await joinRoom(host, contexts, 4, { extra: `&protoFeatures=${BEFORE_STAGE_52}` });
+        const all = [host, first, second];
+
+        console.log(`--- E2E (${label}): both are asked, and the one still asked hears of the other ---`);
+        await open(host);
+        for (const page of [first, second]) await waitRow(page, (r) => r.outcome === ALONE, 'Asked with nobody else there');
+        await draw(host, [[0.1, 0.2], [0.3, 0.5]]);
+        await answer(first, 'Open it');
+        await waitRow(second, (r) => r.outcome === SEEN && r.actions.length === 2, 'Told of the one that opened it');
+        if (await board(second)) throw new Error(`${label}: something came before the page was opened`);
+        await answer(second, 'Open it');
+        await same(all, 'Three with one page', 1);
+        for (const page of all) await waitState(page, 'With 2 devices', 'Who sees it');
+        const older = await old.evaluate(() => ({ off: document.getElementById('write-draw').disabled, why: document.getElementById('write-draw').title }));
+        if (!older.off || older.why !== 'To write and draw together, both devices need an up-to-date browser and Atonashi') throw new Error(`${label}: a device without it: ${JSON.stringify(older)}`);
+        if (await host.locator('#board-bring').isVisible()) throw new Error(`${label}: a device without it can be brought in`);
+
+        console.log(`--- E2E (${label}): each draws, and one is away for a while ---`);
+        await Promise.all([draw(host, [[0.1, 0.8], [0.3, 0.8]]), draw(first, [[0.4, 0.8], [0.6, 0.8]]), draw(second, [[0.7, 0.8], [0.9, 0.8]])]);
+        await same(all, 'Three lines at once', 4);
+        const letBack = await apart(second);
+        await waitState(second, 'Connecting to Linux PC · Chrome again…', 'The one that dropped');
+        await waitState(first, 'With Linux PC · Chrome', 'The one that stayed');
+        await draw(second, [[0.7, 0.2], [0.9, 0.2]]);
+        await draw(first, [[0.4, 0.2], [0.6, 0.2]]);
+        await letBack();
+        await same(all, 'All three again', 6);
+
+        console.log(`--- E2E (${label}): a screen is pointed at with nobody else looking on ---`);
+        await first.click('#board-hide');
+        await host.click('#board-hide');
+        await host.click('#show-screen');
+        await first.waitForFunction(() => Array.from(document.querySelectorAll('#transfers .transfer-action')).some((b) => b.textContent === 'Watch'), null, { timeout: 15_000 });
+        await first.evaluate(() => Array.from(document.querySelectorAll('#transfers .transfer-action')).filter((b) => b.textContent === 'Watch').pop().click());
+        await first.waitForFunction(() => document.getElementById('screen-view').classList.contains('has-picture'), null, { timeout: 20_000 });
+        if (!(await first.locator('#screen-point').isDisabled())) throw new Error(`${label}: what a screen shows would go to a device that was not shown it`);
+        await second.click('#board-close');
+        await first.waitForFunction(() => !document.getElementById('screen-point').disabled, null, { timeout: 5_000 });
+        await first.click('#screen-stop-watching');
+        await host.click('#show-screen');
+        await waitRow(host, (r) => r.outcome === 'They closed it.', 'The one that closed it');
+        await wiped(second, 'After it was closed');
+
+        console.log(`--- E2E (${label}): one that asks with a page of its own comes onto this one ---`);
+        await open(second);
+        await draw(second, [[0.45, 0.4], [0.55, 0.6]]);
+        await host.click('#write-draw');
+        await waitQuestion(host, /^Linux PC · Chrome \(2\) wants to write and draw with you\.$/, 'Asked over the page');
+        await host.click('#board-question .btn-primary');
+        await waitQuestion(second, /^Linux PC · Chrome wants to write and draw with you\. 1 more device sees it too\.$/, 'Told who else sees it');
+        await second.click('#board-question .btn:not(.btn-primary)');
+        await waitRow(host, (r) => r.outcome === 'They chose not to open it. Nothing was sent.', 'It would rather not');
+        await waitState(second, 'Nobody else has this page open', 'Once it would rather not');
+        if (await question(second) || (await board(second)).items.length !== 1) throw new Error(`${label}: its own page is not as it was`);
+        await second.click('#board-bring');
+        await waitQuestion(host, /wants to write and draw with you\.$/, 'Asked once more');
+        await host.click('#board-question .btn-primary');
+        await waitQuestion(second, /1 more device sees it too\.$/, 'Told once more');
+        await second.click('#board-question .btn-primary');
+        await same(all, 'With what it had drawn', 7);
+
+        console.log(`--- E2E (${label}): the one in the middle closes it, and the others keep theirs ---`);
+        await first.click('#write-draw');
+        await choose(first, 'write');
+        await host.click('#board-close');
+        await wiped(host, 'On the device that made the room');
+        for (const page of [first, second]) {
+          await waitState(page, 'Nobody else has this page open', 'Left with it');
+          await until(page, (b) => b.items.length === 7, 'What they keep');
+        }
+      } finally {
+        for (const ctx of contexts) await ctx.close().catch(() => {});
+      }
+      console.log(`--- E2E (${label}) PASS: three on one page, each told who sees it, and what is on it the same on all ---`);
+    }
+
+    async function runBoardCallScenario({ relayed }) {
+      const label = relayed ? 'board-call-relay' : 'board-call';
+      // Beside a call, which goes on and stays in reach, and over what the other device's screen
+      // shows: taken onto the page as a picture, it is pointed at and drawn on. Through the relay,
+      // beside a file as well.
+      const { until, same, draw, waitState, answer, open, wiped } = boardHelpers(label);
+      const { ready, role, over } = callHelpers(label);
+      const extra = relayed ? '&noDirect=1&relayFallbackMs=1500' : '';
+      const pair = await connectPair({ label, hostExtra: extra, guestExtra: `${extra}&autoReady=1`, initScript: FAKE_CALL, hostInit: FAKE_SCREEN, verify: !relayed });
+      const { host, guest } = pair;
+      const both = [host, guest];
+      try {
+        if (relayed) {
+          await waitOnAtonashiRelay(both);
+          console.log(`--- E2E (${label}): a file goes on while the page is opened and closed ---`);
+          // A device confirms there what came in bunches, and chunk by chunk while the page is open.
+          // Some of it is mostly not confirmed yet when the page is opened. After a pause no chunk
+          // comes that would bring that along, and the file would not go on.
+          await host.selectOption('#speed-limit', '2097152');
+          await host.setInputFiles('#file-input', [{ name: 'beside.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(40 * MIB) }]);
+          await host.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 15_000 });
+          await host.click('#send-file');
+          const goesOn = async (when) => {
+            const from = await guest.evaluate(() => window.__atonashiE2E.recvBytes || 0);
+            await guest.waitForFunction((bytes) => window.__atonashiE2E.recvBytes >= bytes, from + 256 * 1024, { timeout: 5_000 })
+              .catch(() => { throw new Error(`${label}: the file stands still ${when}`); });
+          };
+          for (let turn = 0; turn < 5; turn += 1) {
+            await goesOn('without a page');
+            await host.click('#pause-transfers');
+            const [asks, answers] = turn ? [guest, host] : [host, guest];
+            await open(asks);
+            await answer(answers, 'Open it');
+            await until(host, (b) => b.others === 1, 'Open beside a file');
+            await host.evaluate(() => document.getElementById('pause-transfers').click());
+            await goesOn('beside the open page');
+            await host.click('#board-close');
+            await waitState(guest, 'Nobody else has this page open', 'Closed beside a file');
+            await guest.click('#board-close');
+          }
+          await host.selectOption('#speed-limit', '0');
+          await waitRowText(host, 'out', 'Delivered', 20_000);
+        }
+        await ownMedia(both);
+
+        console.log(`--- E2E (${label}): during a call, which stays in reach ---`);
+        await ready(host);
+        await host.click('#talk-live');
+        await role(guest, 'ringing');
+        await guest.click('#call-answer');
+        await Promise.all(both.map((page) => role(page, 'live')));
+        await open(host);
+        await answer(guest, 'Open it');
+        await until(host, (b) => b.others === 1, 'Open on both');
+        await Promise.all([draw(host, [[0.1, 0.2], [0.4, 0.5]]), draw(guest, [[0.6, 0.2], [0.9, 0.5]])]);
+        await same(both, 'Drawn during a call', 2);
+        await hears(`${label}: the host, with the page open`, host, [700], { without: [500] });
+        await hears(`${label}: the guest, with the page open`, guest, [500], { without: [700] });
+        await guest.click('#call-camera');
+        await sees(`${label}: the host, with the page open`, host, [1]);
+        const beside = await host.evaluate(() => {
+          const box = (id) => document.getElementById(id).getBoundingClientRect();
+          const [call, page] = [box('call-view'), box('board-page')];
+          return page.right <= call.left || page.bottom <= call.top;
+        });
+        if (!beside) throw new Error(`${label}: the call lies on the page`);
+        await guest.click('#call-mute');
+        await says(host, 'Live, and never recorded · their microphone is off');
+        await guest.click('#call-mute');
+        for (const page of both) await page.click('#board-close');
+        await waitState(guest, 'Nobody else has this page open', 'The last to have it');
+        await guest.click('#board-close');
+        await wiped(guest, 'After both closed it');
+
+        console.log(`--- E2E (${label}): what the other's screen shows, pointed at ---`);
+        await host.click('#show-screen');
+        await guest.waitForFunction(() => Array.from(document.querySelectorAll('#transfers .transfer-action')).some((b) => b.textContent === 'Watch'), null, { timeout: 15_000 });
+        await guest.evaluate(() => Array.from(document.querySelectorAll('#transfers .transfer-action')).filter((b) => b.textContent === 'Watch').pop().click());
+        await guest.waitForFunction(() => !document.getElementById('screen-point').hidden && !document.getElementById('screen-point').disabled, null, { timeout: 20_000 });
+        await guest.click('#screen-point');
+        await answer(host, 'Open it');
+        await until(host, (b) => b.picture && b.picture[2] > 1000, 'The picture of the screen');
+        const size = await host.evaluate(async () => {
+          const image = new Image();
+          image.src = document.querySelector('.board-picture').getAttribute('href');
+          await image.decode();
+          return [image.naturalWidth, image.naturalHeight];
+        });
+        if (Math.abs(size[0] / size[1] - 16 / 9) > 0.02 || size[0] < 300) throw new Error(`${label}: the picture of the screen is ${size.join(' by ')}`);
+        const [x, y] = await guest.evaluate(() => { const box = document.getElementById('board-page').getBoundingClientRect(); return [box.left + box.width * 0.5, box.top + box.height * 0.5]; });
+        await guest.mouse.move(x - 60, y - 30);
+        await guest.mouse.move(x, y, { steps: 8 });
+        await host.waitForFunction(() => {
+          const dot = document.querySelector('.board-trails .board-dot');
+          if (!dot) return false;
+          const [d, p] = [dot.getBoundingClientRect(), document.getElementById('board-page').getBoundingClientRect()];
+          return Math.abs((d.left + d.width / 2 - p.left) / p.width - 0.5) < 0.01 && Math.abs((d.top + d.height / 2 - p.top) / p.height - 0.5) < 0.01;
+        }, null, { timeout: 5_000 });
+        const before = await same(both, 'Pointed at', 0);
+        if (before.length) throw new Error(`${label}: pointing left something: ${JSON.stringify(before)}`);
+        await guest.click('#board-hide');
+        await guest.waitForFunction(() => !document.getElementById('screen-view').hidden && document.getElementById('board-view').hidden, null, { timeout: 5_000 });
+        await guest.click('#screen-stop-watching');
+        await host.click('#board-hide');
+        await host.click('#call-end');
+        await over(both);
+        await host.click('#write-draw');
+        await host.click('#board-clear');
+        await until(guest, (b) => b.picture && b.picture[2] === 0, 'Cleared there too');
+      } finally {
+        await closePair(pair);
+      }
+      console.log(`--- E2E (${label}) PASS: beside a call that goes on, and over a shared screen, pointed at without a trace ---`);
     }
 
     // Stage 46: Tor Browser turns WebRTC off, as a few other browsers can. Such a page has no
@@ -9387,6 +10503,7 @@ async function run() {
           made: !el('note-made').hidden,
           link: el('note-link').textContent,
           words: el('note-words').textContent,
+          shares: Array.from(document.querySelectorAll('#note-shares .seal-words-value'), (e) => e.textContent),
           text: el('note-text').value,
           openCopy: el('note-open-copy').textContent,
           paste: !el('note-paste-box').hidden,
@@ -9415,7 +10532,7 @@ async function run() {
         s = await state(page);
         const { link, words } = s;
         if (!link.startsWith(`${appBaseUrl}/#note=`) || words.split(' ').length !== 7 || s.text !== '' || s.go !== 'hidden'
-          || s.says !== 'Sealed. Send the link any way you like, and the seven words another way.') {
+          || s.says !== 'Sealed. Send the link any way you like, and the words another way.') {
           throw new Error(`${label}: sealed: ${JSON.stringify(s)}`);
         }
         const token = link.slice(link.indexOf('#note=') + 6);
@@ -9424,6 +10541,13 @@ async function run() {
         if ((await page.evaluate(() => navigator.clipboard.readText())) !== link) throw new Error(`${label}: the link was not copied`);
         await page.click('#note-copy-words');
         if ((await page.evaluate(() => navigator.clipboard.readText())) !== words) throw new Error(`${label}: the words were not copied`);
+        // Stage 52: the same words split among three people, any two of whom can open it.
+        await page.check('#note-split');
+        const { shares, words: whole } = await state(page);
+        if (whole !== '' || shares.length !== 3 || shares.some((share) => share.split(' ').length !== 8)) throw new Error(`${label}: split among three: ${JSON.stringify({ whole, shares })}`);
+        await page.click('#note-shares li:nth-child(2) .btn');
+        await page.waitForFunction(() => document.querySelector('#note-shares li:nth-child(2) .btn').textContent === 'Copied', null, { timeout: 5_000 });
+        if ((await page.evaluate(() => navigator.clipboard.readText())) !== shares[1]) throw new Error(`${label}: the second person's words were not copied`);
 
         console.log(`--- E2E (${label}): opened from the link, which leaves the address at once ---`);
         const sent = [];
@@ -9433,7 +10557,7 @@ async function run() {
         await reader.goto(link.replace('/#note=', '/index.html?e2e=1#note='), { waitUntil: 'domcontentloaded' });
         await reader.waitForFunction(() => document.getElementById('note-view').open, null, { timeout: 10_000 });
         s = await state(reader);
-        if (s.mode !== 'open' || s.paste || s.openCopy !== 'A sealed note was sent to you. Type its seven words to read it.' || s.href.includes('note=') || s.openGo !== 'off') {
+        if (s.mode !== 'open' || s.paste || s.openCopy !== 'A sealed note was sent to you. Type its words to read it.' || s.href.includes('note=') || s.openGo !== 'off') {
           throw new Error(`${label}: the link opened: ${JSON.stringify(s)}`);
         }
         const others = words.split(' ').map((w) => (w === 'acid' ? 'acorn' : 'acid')).join(' ');
@@ -9450,6 +10574,13 @@ async function run() {
         await reader.waitForFunction(() => document.getElementById('note-state').textContent === 'Opened.', null, { timeout: 15_000 });
         s = await state(reader);
         if (s.shown !== note) throw new Error(`${label}: opened as ${JSON.stringify(s.shown)}`);
+        await reader.fill('#note-open-words', shares[2]);
+        s = await state(reader);
+        if (s.shown !== null || s.openGo !== 'off' || s.says !== 'These are the words of person 3 of 3. Add those of another.') throw new Error(`${label}: one person alone: ${JSON.stringify(s)}`);
+        await reader.fill('#note-open-second', shares[1]);
+        await reader.press('#note-open-second', 'Enter');
+        await reader.waitForFunction(() => document.getElementById('note-state').textContent === 'Opened.', null, { timeout: 15_000 });
+        if ((await state(reader)).shown !== note) throw new Error(`${label}: two people opened ${JSON.stringify((await state(reader)).shown)}`);
         if (sockets) throw new Error(`${label}: the page with a note went online while it was open (${sockets} sockets)`);
         if (sent.some((line) => line.includes(token) || line.includes(token.slice(0, 40)) || line.includes(words.split(' ')[0] + ' '))) throw new Error(`${label}: the note or its words left the page`);
         await reader.click('#note-close');
@@ -9459,7 +10590,7 @@ async function run() {
         console.log(`--- E2E (${label}): pasted, damaged, cut short and not a note ---`);
         await page.evaluate(() => { const r = document.querySelector('input[name="note-mode"][value="open"]'); r.checked = true; r.dispatchEvent(new Event('change')); });
         s = await state(page);
-        if (!s.paste || s.says !== '' || s.openCopy !== 'Paste the link you were sent, then type its seven words.') throw new Error(`${label}: paste mode: ${JSON.stringify(s)}`);
+        if (!s.paste || s.says !== '' || s.openCopy !== 'Paste the link you were sent, then type its words.') throw new Error(`${label}: paste mode: ${JSON.stringify(s)}`);
         await page.fill('#note-paste', 'https://example.org/#nothing=here');
         if ((await state(page)).says !== 'That is not a link to a sealed note.') throw new Error(`${label}: not a link to a note`);
         const flip = token.slice(0, 60) + (token[60] === 'A' ? 'B' : 'A') + token.slice(61);
@@ -9565,6 +10696,23 @@ async function run() {
         if (capture !== 'live') throw new Error(`${label}: the camera went on to '${capture}'`);
         await sender.keyboard.press('Escape');
         await sender.waitForFunction(() => window.__atonashiE2E.capture === 'closed', null, { timeout: 10_000 });
+
+        // On a shared page it writes and draws like any other, and shows the other's picture.
+        const { until, same, answer, open } = boardHelpers(label);
+        await open(sender);
+        await answer(receiver, 'Open it');
+        await until(sender, (b) => b.others === 1, 'Open on both');
+        if (await sender.locator('#board-add').isVisible() || await sender.locator('#board-save').isVisible()) throw new Error(`${label}: offers to add a picture, or to save one, that would be blank`);
+        await sender.evaluate((bytes) => {
+          const data = new DataTransfer();
+          data.items.add(new File([new Uint8Array(bytes)], 'dot.png', { type: 'image/png' }));
+          document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+        }, Array.from(DOT));
+        await sender.waitForFunction(() => document.getElementById('board-hint').textContent === 'This browser cannot open that picture.', null, { timeout: 5_000 });
+        if ((await until(sender, () => true, 'Its page')).picture) throw new Error(`${label}: put a blank picture onto the page`);
+        await receiver.setInputFiles('#board-picture', [{ name: 'map.jpg', mimeType: 'image/jpeg', buffer: await photoWithPlace(receiver, 400, 300) }]);
+        await until(sender, (b) => b.picture && b.picture[2] > 500, 'The picture of the other device');
+        await same([sender, receiver], 'With a picture', 0);
       } finally {
         try { await hostCtx.close(); } catch {}
         try { await guestCtx.close(); } catch {}
@@ -9584,6 +10732,8 @@ async function run() {
         open: document.getElementById('seal-view').open,
         text: document.getElementById('seal-state').textContent,
         words: document.getElementById('seal-words').textContent,
+        shares: Array.from(document.querySelectorAll('#seal-shares .seal-words-value'), (el) => el.textContent),
+        second: !document.getElementById('seal-open-second-box').hidden,
         chosen: document.getElementById('seal-chosen').textContent,
         save: document.getElementById('seal-result').hidden ? '' : document.getElementById('seal-save').textContent,
         go: !document.getElementById('seal-go').disabled,
@@ -9628,12 +10778,23 @@ async function run() {
         const again = await downloaded(() => page.click('#seal-save'));
         if (!again.bytes.equals(sealed.bytes)) throw new Error('Save again gave other bytes');
 
+        console.log(`--- E2E (${label}): the words split among three people, once for these words ---`);
+        await page.check('#seal-split');
+        s = await state();
+        const { shares } = s;
+        if (s.words !== '' || shares.length !== 3 || shares.some((share) => share.split(' ').length !== 8)) throw new Error(`Split: ${JSON.stringify(s)}`);
+        await page.uncheck('#seal-split');
+        s = await state();
+        if (s.words !== words || s.shares.some(Boolean)) throw new Error(`Whole again: ${JSON.stringify(s)}`);
+        await page.check('#seal-split');
+        if ((await state()).shares.join() !== shares.join()) throw new Error('Splitting the same words again gave shares that do not belong with the first');
+
         console.log(`--- E2E (${label}): closing lets go of everything ---`);
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => !document.getElementById('seal-view').open, null, { timeout: 5_000 });
         await page.click('#seal-start');
         s = await state();
-        if (s.words || s.go || s.text || s.save || s.chosen !== 'No files chosen yet.') throw new Error(`Opened again: ${JSON.stringify(s)}`);
+        if (s.words || s.shares.some(Boolean) || await page.isChecked('#seal-split') || s.go || s.text || s.save || s.chosen !== 'No files chosen yet.') throw new Error(`Opened again: ${JSON.stringify(s)}`);
 
         console.log(`--- E2E (${label}): opened with the words, and only with them ---`);
         await page.check('input[name="seal-mode"][value="open"]');
@@ -9658,6 +10819,30 @@ async function run() {
         if (zip.name !== 'files.zip' || zip.bytes.readUInt32LE(0) !== 0x04034b50 || !zip.bytes.includes(note) || !zip.bytes.includes(PNG_1PX)) {
           throw new Error(`The opened zip: ${zip.name}, ${zip.bytes.length} bytes`);
         }
+
+        console.log(`--- E2E (${label}): any two of the three people open it, and one alone does not ---`);
+        const says = async (what, first, second, text) => {
+          await page.fill('#seal-open-words', first);
+          if (second !== null) await page.fill('#seal-open-second', second);
+          s = await state();
+          if (s.text !== text || s.openGo !== (text === '') || s.second !== (second !== null)) throw new Error(`${what}: ${JSON.stringify(s)}`);
+        };
+        // Eight words have room for a check that lets about one slip in four hundred through
+        // (split-words.js): two are swapped here that it notices.
+        const { readShare } = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'client', 'split-words.js')).href);
+        const [front, ...rest] = shares[0].split(' ');
+        const swapped = rest.map((word, i) => [word, ...rest.slice(0, i), front, ...rest.slice(i + 1)]).find((all) => !readShare(all));
+        await says('Two of one person\'s words changed places', swapped.join(' '), null, 'These eight words do not fit together: check them. There are seven, or eight for each of three people.');
+        await says('One person alone', shares[0], '', 'These are the words of person 1 of 3. Add those of another.');
+        await says('The same person twice', shares[0], shares[0], 'Those are the same person’s words again. Add those of another.');
+        await says('A second person\'s slip', shares[0], shares[2].replace(/\w+$/, 'zzzz '), 'Word 8 of the other person’s is not one Atonashi uses: check it.');
+        for (const [one, other] of [[0, 1], [2, 0], [1, 2]]) {
+          await says(`Persons ${one + 1} and ${other + 1}`, shares[one].toUpperCase(), shares[other], '');
+          await page.press('#seal-open-second', 'Enter');
+          await page.waitForFunction(() => document.getElementById('seal-state').textContent.startsWith('Opened: “files.zip”'), null, { timeout: 15_000 });
+        }
+        const shared = await downloaded(() => page.click('#seal-save'));
+        if (!shared.bytes.equals(zip.bytes)) throw new Error('Two people opened other bytes than the seven words did');
 
         console.log(`--- E2E (${label}): a file that is not sealed, and one changed on the way ---`);
         await page.setInputFiles('#seal-open-input', [{ name: 'photo.atonashi', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(5000) }]);
@@ -9873,6 +11058,18 @@ async function run() {
         let s = await idleState(host);
         if (s.warning || s.shown || s.forgotten) throw new Error(`After Keep it open: ${JSON.stringify(s)}`);
 
+        console.log(`--- E2E (${label}): a page written on is cleared with the rest, and the warning lies over it ---`);
+        await host.click('#write-draw');
+        const spot = await host.evaluate(() => { const box = document.getElementById('board-page').getBoundingClientRect(); return [box.left + box.width / 2, box.top + box.height / 2]; });
+        await host.mouse.move(...spot);
+        await host.mouse.down();
+        await host.mouse.move(spot[0] + 90, spot[1] + 30, { steps: 4 });
+        await host.mouse.up();
+        if ((await host.evaluate(() => window.__atonashiE2E.board().items.length)) !== 1) throw new Error('Nothing on the shared page to clear');
+        await host.waitForFunction(() => window.__atonashiE2E.idleWarning === true, null, { timeout: 8_000 });
+        const reached = await host.evaluate(() => { const box = document.getElementById('idle-keep').getBoundingClientRect(); return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.id; });
+        if (reached !== 'idle-keep') throw new Error(`Over the shared page, Keep it open lies under ${reached}`);
+
         console.log(`--- E2E (${label}): left alone, it clears ---`);
         await host.waitForFunction(() => (window.__atonashiE2E.forgotten || 0) === 1, null, { timeout: 10_000 });
         const after = await host.evaluate(() => ({
@@ -9880,9 +11077,10 @@ async function run() {
           notice: window.__atonashiE2E.notice,
           signaling: window.__atonashiE2E.signalingConnected,
           activity: document.getElementById('activity-timeline').textContent,
+          page: window.__atonashiE2E.board() || !document.getElementById('board-view').hidden || document.querySelectorAll('#board-lines > *').length,
         }));
         const ledger = await readTransferLedgerSnapshot(host);
-        if (after.rows !== 0 || after.notice !== 'Cleared because nobody was using it' || after.signaling !== false
+        if (after.page || after.rows !== 0 || after.notice !== 'Cleared because nobody was using it' || after.signaling !== false
           || after.activity.includes('forget-me') || ledger.count !== 0) {
           throw new Error(`After clearing: ${JSON.stringify({ ...after, ledger })}`);
         }
@@ -9975,7 +11173,7 @@ async function run() {
           const tracks = [];
           if (want.video) tracks.push(...canvas.captureStream(25).getVideoTracks());
           if (want.audio) {
-            const audio = new AudioContext();
+            const audio = new AudioContext({ sinkId: { type: 'none' } });
             const tone = audio.createOscillator();
             const out = audio.createMediaStreamDestination();
             tone.connect(out);
@@ -10041,7 +11239,7 @@ async function run() {
 
     async function runCaptureAndPrivacyToolsScenario() {
       const label = 'capture-and-tools';
-      const pair = await connectPair({ label, guestCtxOptions: { acceptDownloads: true } });
+      const pair = await connectPair({ label, guestCtxOptions: { acceptDownloads: true }, hostInit: LOSES_OUTPUT });
       const { host: sender, guest: receiver } = pair;
       const downloads = [];
       receiver.on('download', (download) => downloads.push(download));
@@ -10086,6 +11284,13 @@ async function run() {
         await capture('live');
         await sender.click('#capture-shoot');
         await capture('recording');
+        // Its sound output breaks off: it ends with what it has, and the next one is whole.
+        await sender.waitForTimeout(700);
+        await sender.evaluate(() => window.__e2eLoseOutput());
+        await capture('review');
+        await sender.click('#capture-again');
+        await sender.click('#capture-shoot');
+        await capture('recording');
         await sender.waitForTimeout(1500);
         await sender.click('#capture-shoot');
         await capture('review');
@@ -10112,8 +11317,12 @@ async function run() {
         }
         const head = voice.bytes.subarray(0, 12);
         const recording = head.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])) || head.includes(Buffer.from('ftyp')) || head.subarray(0, 4).toString('latin1') === 'OggS';
-        if (!/^voice-1\.(webm|m4a|ogg)$/.test(voice.name) || !recording || voice.bytes.length < 500) {
-          throw new Error(`The voice note: ${voice.name}, ${voice.bytes.length} bytes`);
+        const loudest = await receiver.evaluate(async (b64) => {
+          const sound = await new OfflineAudioContext(1, 48_000, 48_000).decodeAudioData(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer);
+          return sound.getChannelData(0).reduce((most, sample) => Math.max(most, Math.abs(sample)), 0);
+        }, voice.bytes.toString('base64'));
+        if (!/^voice-2\.(webm|m4a|ogg)$/.test(voice.name) || !recording || loudest < 0.1) {
+          throw new Error(`The voice note: ${voice.name}, ${voice.bytes.length} bytes, ${loudest} at its loudest`);
         }
 
         console.log(`--- E2E (${label}): blacked out and cropped on the sending device, and a smaller copy ---`);
@@ -10923,8 +12132,12 @@ async function run() {
       await runNoWebRtcScenario();
       await runSealedNoteScenario();
       await runCallScenario();
+      await runCallTroubleScenario();
+      await runOwnDevicesScenario();
       await runRelayLiveScenario();
       await runGroupCallScenario();
+      await runBoardScenario();
+      await runBoardGroupScenario();
       await runHindiScenario();
       return;
     }
@@ -11022,8 +12235,15 @@ async function run() {
       await runSealedScenario();
       await runSealedNoteScenario();
       await runCallScenario();
+      await runCallTroubleScenario();
+      await runOwnDevicesScenario();
       await runRelayLiveScenario();
       await runGroupCallScenario();
+      await runBoardScenario();
+      await runBoardTouchScenario();
+      await runBoardGroupScenario();
+      await runBoardCallScenario({ relayed: false });
+      await runBoardCallScenario({ relayed: true });
       await runWayThereScenario();
       await runForgetScenario();
       await runDisguisedFilesScenario();
@@ -11190,8 +12410,15 @@ async function run() {
       await runSealedScenario();
       await runSealedNoteScenario();
       await runCallScenario();
+      await runCallTroubleScenario();
+      await runOwnDevicesScenario();
       await runRelayLiveScenario();
       await runGroupCallScenario();
+      await runBoardScenario();
+      await runBoardTouchScenario();
+      await runBoardGroupScenario();
+      await runBoardCallScenario({ relayed: false });
+      await runBoardCallScenario({ relayed: true });
       await runWayThereScenario();
       await runForgetScenario();
       await runDisguisedFilesScenario();
@@ -11437,8 +12664,15 @@ async function run() {
     await runSealedScenario();
     await runSealedNoteScenario();
     await runCallScenario();
+    await runCallTroubleScenario();
+    await runOwnDevicesScenario();
     await runRelayLiveScenario();
     await runGroupCallScenario();
+    await runBoardScenario();
+    await runBoardTouchScenario();
+    await runBoardGroupScenario();
+    await runBoardCallScenario({ relayed: false });
+    await runBoardCallScenario({ relayed: true });
     await runWayThereScenario();
     await runForgetScenario();
     await runDisguisedFilesScenario();

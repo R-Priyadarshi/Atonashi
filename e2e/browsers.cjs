@@ -249,6 +249,23 @@ function settled(page) {
   ]));
 }
 
+/**
+ * The page glides to whatever it scrolls to, Playwright's own scrolling included, and a press that
+ * falls into the glide can begin on a button and end beside it. In every context of `browser` the
+ * page scrolls at once. What the app itself asks to glide still does.
+ */
+function scrollAtOnce(browser) {
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (options) => {
+    const context = await newContext(options);
+    await context.addInitScript(() => {
+      document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.scrollBehavior = 'auto'; });
+    });
+    return context;
+  };
+  return browser;
+}
+
 // Brought into view at once first, as a person scrolls to a button before pressing it: when
 // Playwright has to scroll to it, it scrolls as the page does, smoothly.
 async function press(locator, options) {
@@ -265,7 +282,8 @@ async function press(locator, options) {
  */
 async function hears(what, page, tones, { without = [], channel = 0 } = {}) {
   const heard = await page.evaluate(async ([wanted, unwanted, side]) => {
-    const ctx = window.__ears || (window.__ears = new AudioContext());
+    // Without the device's output, where that can be asked for: a sound server lets only so many play.
+    const ctx = window.__ears || (window.__ears = new AudioContext({ sinkId: { type: 'none' } }));
     await ctx.resume();
     const sink = ctx.createMediaStreamDestination();
     const taps = new Map(); // stream → the nodes that listen to it
@@ -445,18 +463,133 @@ function watchRequests(page, baseUrl) {
 }
 
 
+// How loud the voices come to `page` in its call, over two seconds, however loud it plays them.
+function comesIn(page) {
+  return page.evaluate(async () => {
+    const ctx = window.__ears || (window.__ears = new AudioContext({ sinkId: { type: 'none' } }));
+    await ctx.resume();
+    const source = ctx.createMediaStreamSource(document.querySelector('#call-faces audio').srcObject);
+    const ear = new AnalyserNode(ctx, { fftSize: 8192 });
+    const samples = new Float32Array(ear.fftSize);
+    source.connect(ear);
+    let power = 0;
+    for (let i = 0; i < 20; i++) {
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      ear.getFloatTimeDomainData(samples);
+      power += samples.reduce((sum, sample) => sum + sample ** 2, 0) / samples.length;
+    }
+    source.disconnect();
+    return Math.sqrt(power / 20);
+  });
+}
+
+// Stage 52, an init script: the page cannot turn down what it plays, as on an iPhone, where what it
+// sets is taken back a moment later.
+function playsOn() {
+  const set = new WeakMap();
+  Object.defineProperty(HTMLMediaElement.prototype, 'volume', {
+    get() { return set.has(this) ? set.get(this) : 1; },
+    set(volume) {
+      set.set(this, volume);
+      setTimeout(() => set.delete(this));
+    },
+  });
+}
+
+// Stage 52: from here on the microphone of `page` hears somebody talk, and what a device in the
+// same room plays of that, a quarter of a second later (inOneRoom).
+function talksInARoom(page) {
+  return page.evaluate(() => {
+    // How loud the page sends it on, where it makes it louder or softer (client/microphone.js).
+    const { setTargetAtTime } = AudioParam.prototype;
+    window.__e2eSent = 1;
+    AudioParam.prototype.setTargetAtTime = function sends(times, ...when) {
+      window.__e2eSent = times;
+      return setTargetAtTime.call(this, times, ...when);
+    };
+    const room = async () => {
+      const ctx = new AudioContext({ sinkId: { type: 'none' } });
+      // Something like speech: hisses of all lengths and colours, with pauses in between.
+      const talk = ctx.createBuffer(1, ctx.sampleRate * 20, ctx.sampleRate);
+      const samples = talk.getChannelData(0);
+      for (let i = 0; i < samples.length; i += Math.floor(Math.random() ** 3 * 0.4 * ctx.sampleRate)) {
+        const length = Math.floor((0.08 + Math.random() * 0.2) * ctx.sampleRate);
+        const loud = 0.3 + Math.random();
+        const dull = 0.03 + Math.random() * 0.2;
+        let sample = 0;
+        for (let k = 0; k < length && i < samples.length; k += 1, i += 1) {
+          sample += (Math.random() - 0.5 - sample) * dull;
+          samples[i] = sample * loud * Math.sin((Math.PI * k) / length);
+        }
+      }
+      const voice = ctx.createBufferSource();
+      const hears = ctx.createWaveShaper();
+      const later = ctx.createDelay(1);
+      const back = ctx.createGain();
+      const out = ctx.createMediaStreamDestination();
+      voice.buffer = talk;
+      voice.loop = true;
+      hears.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 2) / 2);
+      later.delayTime.value = 0.25;
+      back.gain.value = 0;
+      window.__e2eRoom = back.gain;
+      voice.connect(hears).connect(out);
+      hears.connect(later).connect(back).connect(hears);
+      voice.start();
+      // And, low, the tone of this device's own, which sways a little as a voice does.
+      const tone = new OscillatorNode(ctx, { frequency: window.__e2eTone || 440 });
+      for (const [frequency, gain] of [[5.3, 10], [3.1, 8.4]]) {
+        const sway = new OscillatorNode(ctx, { frequency });
+        sway.connect(new GainNode(ctx, { gain })).connect(tone.frequency);
+        sway.start();
+      }
+      tone.connect(new GainNode(ctx, { gain: 0.05 })).connect(out);
+      tone.start();
+      return out.stream;
+    };
+    if (window.__e2eMic) window.__e2eMic = room;
+    else Object.getPrototypeOf(navigator.mediaDevices).getUserMedia = room;
+  });
+}
+
+/**
+ * The microphone of `talker`, who `talksInARoom`, hears what `player` plays of it, twice as loud as
+ * that is sent and played. Returns what takes the two apart again.
+ */
+function inOneRoom(talker, player) {
+  let together = true;
+  const room = (async () => {
+    while (together) {
+      const played = await player.evaluate(() => document.querySelector('#call-faces audio').volume);
+      await talker.evaluate((times) => { window.__e2eRoom.value = times * window.__e2eSent; }, 2 * played);
+      await player.waitForTimeout(100);
+    }
+    await talker.evaluate(() => { window.__e2eRoom.value = 0; });
+  })();
+  room.catch(() => {});
+  return () => {
+    together = false;
+    return room;
+  };
+}
+
 module.exports = {
+  comesIn,
   hears,
+  inOneRoom,
   launchEngines,
   letWorkletsRun,
   parseList,
+  playsOn,
   press,
+  scrollAtOnce,
   sendAndVerify,
   sha256,
   snapshot,
   speaksEvenly,
   startAppServer,
   stopProcess,
+  talksInARoom,
   watchErrors,
   watchRequests,
 };

@@ -21,7 +21,9 @@ const groups = [
       ['Clears itself', 'A page left unused for ten minutes warns you, then leaves the room and clears everything. Never during a transfer.'],
       ['Sealed from the server', 'It helps the two browsers find each other. Where a network blocks a direct route, it carries sealed pieces it cannot open, and it never learns a file name or the passphrase.'],
       ['Sealed files and notes', 'Lock files, or a short note, with seven words and send them any way you like, with no room and no server. A note goes inside the link itself, in the part browsers never send. Without the words, nothing that carries them can open them.'],
+      ['Split among three', 'The seven words can be split among three people. Any two of them can open what was sealed together, and the words of one alone tell nothing.'],
       ['Seen once', 'Send a photo, a video, a recording, a text or a message to be seen once: it is shown or played, never saved, and gone when it is closed.'],
+      ['A shared page', 'What you write and draw together is only on the screens that have the page open, and gone once the last one closes it. Save keeps a picture of it on your own device, and nowhere else.'],
       ['Quick exit', 'One press, or Esc twice, leaves the room and blanks the tab at once, and Back does not bring it back.']
     ]
   },
@@ -48,7 +50,7 @@ const limits = [
   'A sealed note\'s link cannot delete itself once read: anyone with the link and its seven words can open it again.',
   'In Tor Browser you can watch a screen, but not talk live or show your own: it gives no page the microphone, the camera or the screen.',
   'Atonashi\'s relay has a daily allowance that everyone shares, and a call or a screen uses it up much faster than a file. On a day that is used up, networks that need the relay cannot connect until midnight UTC.',
-  'Nothing can stop someone taking a screenshot of what they are shown.'
+  'Nothing can stop someone taking a screenshot of what they are shown, or keeping a picture of a page you share.'
 ];
 
 export default function PrivacySection() {

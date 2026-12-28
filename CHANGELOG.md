@@ -4,6 +4,60 @@ Entries before 27 December 2026 call the app by its first name, Ephera.
 
 ## 2026-12-27
 
+### Write and draw on one page, and words for three people (Stage 52)
+
+- **Write and draw.** Devices that are connected can open one page and write and draw on it together,
+  live, during a call or without one. The other device is asked first, and nothing is sent until the
+  person there opens it. There are four tools (draw, write, point and erase), five inks and Undo, a
+  picture can lie under it all, and the page can be saved as one. On a phone it is drawn on with a
+  finger or a pen, and two fingers make it larger.
+- **It leaves no trace.** The page is sealed on its way and in the memory of the devices that have it open,
+  and nowhere else. Closing it takes it out of that device at once. The last one to have it is asked
+  first, so that nothing is lost by accident. A photo loses its place and everything else that was hidden
+  in its file before it goes on the page, and not even the size of what is sent tells how long the words
+  are.
+- **Point at something.** On a screen that you are watching, this takes what it shows just then onto the
+  page, where both of you can point at it and draw on it.
+- **It stays the same for everybody.** All the devices in a room can have the page open. When a connection
+  drops, everybody can go on, and once it is back all of them have one page again.
+- **What is drawn does not wait behind a file.** Through Atonashi's relay a file has up to three
+  megabytes on its way, and on a slow line a stroke would have come seconds later. While a page is open
+  the file keeps to what the line carries.
+- **Words for three people.** Under the seven words of a sealed file or note, one tick splits them among
+  three people. Each gets eight words, any two of them open it together, and one alone learns nothing
+  about it. If one set is lost, the other two still open it.
+- **A call says what is wrong with it.** With the microphone muted in the device's settings, turned down
+  all the way or pulled out, a call said "Live" and nobody was heard. It now says so in its own window,
+  with what to do about it, and tells the other device that this microphone is off. The same goes for a
+  camera that is not there, in use by another app, or not allowed.
+- **Two devices in one room no longer howl.** What one of them plays, the microphone of the other hears
+  and sends back, and a call between a laptop and a phone on one table turned into a howl within a few
+  words. The call now notices that a sound comes round again, keeps just that sound low and says so,
+  with what helps: headphones, or another room. Once the devices are apart it is as loud as before
+  within seconds. Voices, music and other sounds that do not come from there are left alone.
+- **Chrome no longer turns a computer's microphone down.** Asked to keep a voice at one loudness, Chrome,
+  Edge and others built on it turn down the microphone of the whole computer, to a twelfth if need be,
+  never turn it up again, and leave it so for every app after the page is closed. They are no longer
+  asked. Atonashi evens the voice out itself, and nothing it does to a sound outlasts the page.
+- **The picture is whole from its first second.** A camera over a direct connection began 320 pixels wide
+  and took ten seconds to grow.
+- **A call goes on with what there is.** A device without a microphone can call and answer, to hear, to
+  show its camera or its screen. When a headset is pulled out, the call takes the microphone that is
+  left. When the sound output fails, the others still hear this device.
+- **The landing page shows both.** The example has a fifth scene, in which two people settle a clause and
+  sign, the row of pictures has a fourth, and the comparison asks a twelfth question, checked on 27
+  December 2026 against each service's own pages: none of the six has a page to draw on together.
+- **Files that were just accepted always go.** When the connection was lost in the instant after the
+  other device said yes, before the first file had started, the files were dropped and nothing said so.
+  They are sent once the devices are connected again, as every other file is.
+- **What was not sent says so.** Of several photos to see once, those after a lost connection were
+  dropped without a line of their own. In a room of several, a file for a device that had left for good
+  went on waiting for it, with a Cancel button that did nothing. Each now says that it was not sent, and
+  why.
+- **An offer goes to the device it was meant for only.** When a different device took the place of
+  another while the small pictures of a batch were still being made, the names and pictures of those
+  files were shown to it. No file was ever sent.
+
 ### Ephera is now Atonashi (Stage 51)
 
 - **A name of its own.** Other apps are called Ephera too. *Atonashi* is Japanese: *ato* means

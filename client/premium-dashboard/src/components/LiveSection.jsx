@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Person, TripMap, Voice } from './Drawings';
+import { Person, Plan, TripMap, Voice } from './Drawings';
 import usePlay from '../usePlay';
 
 // A message, in the words and the order of the app's own row for it: which way it went, what it
@@ -39,7 +39,8 @@ const PICTURES = {
       <TripMap />
       <div className="live-phone"><TripMap /></div>
     </>
-  )
+  ),
+  board: <Plan />
 };
 
 function Picture({ of }) {
@@ -53,14 +54,15 @@ function Picture({ of }) {
 const parts = [
   ['message', 'Messages', 'Type or paste text or a link, and it arrives at once, with Copy, and Open link for a web address. Tick Read once and it is gone from their screen when they close it.'],
   ['call', 'Talk live', 'Voice or video, on a phone or a computer, with one device or several at once. Each one rings, and nothing is sent to it until it answers. Mute, turn the camera on, or switch between two cameras.'],
-  ['screen', 'Show my screen', 'On a computer, a screen, a window or a tab, with its sound in Chrome and Edge. Nothing is sent until the other device presses Watch. A phone sends a recording of its screen instead, to be seen once.']
+  ['screen', 'Show my screen', 'On a computer, a screen, a window or a tab, with its sound in Chrome and Edge. Nothing is sent until the other device presses Watch. A phone sends a recording of its screen instead, to be seen once.'],
+  ['board', 'Write and draw', 'One page for all of you, empty or with a picture on it: draw, write and point on it together, during a call too. It is gone once the last one closes it.']
 ];
 
 const facts = [
   ['Straight between the two', 'Sound and picture go from one device to the other. Where a network blocks that, Atonashi\'s relay passes them on, sealed so that it can neither hear nor see them.'],
   ['Checked like the rest', 'Calls and screens travel inside the connection the security code checks, so nobody can sit in between.'],
   ['Your browser asks first', 'The microphone, the camera and the screen are used only once you allow it, and only while the call or the showing lasts.'],
-  ['Nothing recorded', 'No copy of a call, a screen or a message is made, on a server or in the browser.']
+  ['Nothing recorded', 'No copy of a call, a screen, a message or a page is made, on a server or in the browser.']
 ];
 
 export default function LiveSection() {
@@ -71,7 +73,7 @@ export default function LiveSection() {
           <p className="landing-kicker">Live</p>
           <h2 className="landing-title mt-4">More than files.</h2>
           <p className="landing-body mt-6 max-w-[40rem]">
-            Once two devices are connected, they can also write, talk and show a screen, encrypted all the way. Nothing of it is recorded or kept.
+            Two connected devices can also write, talk, show a screen and draw together, encrypted all the way. Nothing of it is recorded or kept.
           </p>
         </div>
 

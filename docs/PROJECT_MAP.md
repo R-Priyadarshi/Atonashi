@@ -139,12 +139,13 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
 - `client/premium-dashboard/`
   - React + Tailwind source of the public landing page (despite the folder name). Not served.
     `HeroScene` with `DeviceScene` (an example of the two real screens, one at each side of the
-    headline; its messages, call and shared screen are in `SceneLive`), `LiveSection`, `HowToUseSection` (three steps, `FactPictures`
-    of what is worth knowing, and the full guide folded away), `PrivacySection` with
-    `HowAFileTravels` (what happens when you press Send), `CompareSection` (Atonashi and the six
-    best-known services, and everything Atonashi does), `FinalCta`. The people, the map, the
-    photos and the page of a contract are in `Drawings`, the devices in `Devices`; `src/usePlay.js` says when a picture
-    may move (Stage 50).
+    headline; its messages, call, shared screen and shared page are in `SceneLive`), `LiveSection`,
+    `HowToUseSection` (three steps, `FactPictures` of what is worth knowing, and the full guide
+    folded away), `PrivacySection` with `HowAFileTravels` (what happens when you press Send),
+    `CompareSection` (Atonashi and the six best-known services, and everything Atonashi does),
+    `FinalCta`. The people, the map, the photos, the photo with marks on it and the page of a
+    contract are in `Drawings`, the devices in `Devices`; `src/usePlay.js` says when a picture may
+    move (Stage 50).
     `src/prerender.jsx` and `scripts/prerender.mjs` draw it into `client/index.html` at build
     time (Stage 30); `src/embed.jsx` takes that over in the browser. `src/installOffer.js`
     (Stage 31) draws "Install app" in `LandingNav` only while the browser offers it.
@@ -211,14 +212,28 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
   - Stage 49: calls and screens through the relay. `RelayMedia` packs sound and pictures with the
     browser's encoders, sends what has gathered ten times a second, measures what the way takes,
     and gives the page lines that work as WebRTC's transceivers do. The worker that keeps its beat
-    in a page behind others, and the audio worklet that takes the sound.
+    in a page behind others, and the audio worklet that takes the sound. Stage 52: the page's sound
+    (`holdSound`) is made anew without an output once Chrome has lost the device's.
 - `client/group-call.js`
   - Stage 49: a call of several, on the device that made the room: everybody's voice for each
     device without its own (`VoiceMix`), and their pictures side by side (`PictureWall`).
+- `client/microphone.js`
+  - Stage 52: what calls and recordings take from the microphone: how the browser is asked for it, so
+    that it leaves the device's own volume alone, how loud the voice goes on (`Loudness`), whether
+    anything comes from it, and what to tell the person when it, or the camera, cannot be had.
+- `client/howl.js`
+  - Stage 52: finds out whether what a device plays of another comes round again, because the two are in
+    one room (`cameRound`), and how loud it may then go on (`Howl`). `app.js` turns down what is played
+    with it, and `microphone.js` what is sent where the other device's page cannot.
 - `client/even-sound.js`
   - Stage 49: the worker that fills Firefox's packets of sound up to one size before they are
     sealed. The other browsers are asked for that in a connection's description (`evenSound` in
     `client/transport.js`).
+- `client/board.js`, `client/board-session.js`, `client/board-view.js`
+  - Stage 52: the page that connected devices write and draw on together. What is on it, and which
+    of two changes holds (`Board`); who has it open, what they are told, and Undo (`BoardSession`);
+    how it is shown, drawn on by hand and saved as a picture (`BoardView`). The first knows neither
+    screen nor connection, and the second has both from `app.js`.
 - `client/sha256.js`, `client/fingerprint-worker.js`
   - Stage 37: SHA-256 a slice at a time, and the worker that fingerprints files off the page.
 - `client/alerts.js`
@@ -241,6 +256,10 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
 - `client/note-sheet.js`
   - Stage 46: `NoteSheet`, the sheet that seals a note into a link and opens one, from the
     page's own address or a pasted link, and clears everything when it closes.
+- `client/split-words.js`, `client/words-box.js`
+  - Stage 52: the seven words of a sealed file or note split among three people, any two of whom
+    have them (Shamir); and what the two sheets share: the words shown, whole or split, and the words
+    typed, all seven or two people's eight.
 - `client/route.js`
   - Stage 28: whether a connection is direct or goes through a relay, from the candidate pair
     in use in the connection's own statistics. Candidate types only.
@@ -263,6 +282,9 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
       which cards are on screen
     - `setAwaited()` / `renderWayThere()` (Stage 50): the button at the foot of the screen that
       goes to an offer, an invitation or a message that has arrived out of view
+    - "Write and draw" (Stage 52): the shared page's rows, buttons and question, which connections
+      it may go over (`canShareBoard()`, `followBoardLinks()`), its sealed frames (`sendBoard()`,
+      `takeBoardFrame()`), and Point at something on a watched screen (`pointAtScreen()`)
     - `showNotice()`: plain-language explanation whenever a session ends or a join fails
     - Session recovery (Stage 24): `failBeforeRoom()`, `handleRoomMessage()`,
       `handleSignalingSocketClosed()`, `resetPeerLink()`, `handleTransportEnded()`
@@ -302,6 +324,8 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
     - Stage 51: `answer()` sends two beats, so that the other browser hears at once that what it
       sent has arrived; not from Firefox before version 146 (`answersAtOnce`). `expectWord()`
       asks a relayed connection for a word when its device was gone from the server
+    - Stage 52: `agreed()` is what every description goes through: sound that tells nothing
+      (`evenSound`) and pictures that begin whole (`quickPicture`)
 - `client/sender.js`
   - Protocol framing for outbound transfers:
     - `START -> META? -> CHUNK* -> END` (or `ABORT`)
@@ -318,12 +342,16 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
     due while an empty road fills. `Share`, one for each thing sent, keeps its chunks until they are
     confirmed: `room()`, `take()` (how many beats are to push it), `confirm()`, `close()`. Sizes and
     times only
+  - Stage 52: `through()` says whether the way goes through the relay, where a road is followed only
+    while a page is open beside the files
 - `client/receiver.js`
   - Binary protocol decoder:
     - Parses incoming framed messages
     - Emits session events (start/chunk/end/abort/meta/ack) without owning session lifecycle
     - `encodeAckFrame()` for Stage 22 flow-control acknowledgements
     - `MSG_ALIVE` and `encodeAliveFrame()` for the beats of Stages 33 and 51
+    - Up to 16 KiB in a META frame of the reserved domain for a screen, a call and the shared page
+      (Stages 45, 46 and 52), 4 KiB in any other
 - `client/session/SessionManager.js`
   - Routes decoded events to per-transfer sessions by `transferId`
   - Owns session creation/removal and channel-death semantics (abort all)
@@ -344,6 +372,8 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
     - Per-chunk nonces derived from `transferId || chunkIndex`
     - AAD binds ciphertext to protocol header fields
     - Stage 21 nonce domains: chunks, receipt (`encryptReceipt`) and META never share a nonce
+    - Stage 52: a key for the shared page alone, per connection and direction (`deriveBoardKey`),
+      and its numbered messages (`sealBoardMessage`, `openBoardMessage`)
 - `client/meaning.js`
   - “Meaning” advisory hints (category/size-range/mime-hint). Receive-only since 2026-11-27: the app
     no longer sends them, because they travelled through the signaling server. An older peer's hint
@@ -448,10 +478,28 @@ All tests here run against the real engine stack using loopback transports (fast
 - `client/test/live-relay.test.js`
   - Stage 49: two ends of `client/live-relay.js` joined by a line played in played time: a voice
     in time beside a camera on wide, narrow and changing lines, a file beside it, pictures given
-    up half way, what silence and a still screen cost, and messages that are refused.
+    up half way, what silence and a still screen cost, and messages that are refused. Stage 52: the
+    page's sound made anew once the device's output is lost.
+- `client/test/microphone.test.js`
+  - Stage 52: who is asked for one loudness, a voice brought to it from every volume, silence, mute
+    and a plug pulled out, a page that can have no sound, and the reasons told.
+- `client/test/howl.test.js`
+  - Stage 52: devices in one room, near and far, never howl for long, and are as loud as before once
+    apart; voices and an instrument are never turned down, and a beat or a held tone is left alone.
+- `client/test/board.test.js`
+  - Stage 52: rooms of four that draw, write, erase, undo and point at random over connections that
+    break always end with one page; nothing goes to a device that has not opened it; Undo beside
+    another's changes; everything a hostile device can say; pictures; and the sealed messages.
+- `client/test/split-words.test.js`
+  - Stage 52: any two of three sets give the seven words, one is spread evenly whatever they are, and
+    slips and sets of two splits are noticed.
+- `client/test/colors.test.js`
+  - Stage 48: every colour of text in `client/app.css` can be read on what it stands on, dark and
+    light. Stage 52: the inks on the shared page's paper.
 - `client/test/even-sound.test.js`
   - Stage 49: descriptions, in the order each browser writes them, ask for packets of one size and
-    leave the loudness out; a packet filled up holds the sound it had, by RFC 6716.
+    leave the loudness out; a packet filled up holds the sound it had, by RFC 6716. Stage 52: every
+    kind of picture is asked to begin whole.
 
 ## `server/` (Stateless Signaling)
 
@@ -634,6 +682,12 @@ All tests here run against the real engine stack using loopback transports (fast
       `receive-folder-names` (no overwrite, same-named files, portable names, no leftovers),
       `connect-deadline`, `reconnect-refused` (its own app server with a tiny room-op budget).
       Local runs only; they are not part of the remote lists.
+    - Stage 52 scenarios: `board`, `board-touch`, `board-group`, `board-call` and `board-call-relay`:
+      one page on two and three devices, by mouse, finger and pen, beside a file, a call and a watched
+      screen, through a lost connection and a changed passphrase, saved and closed. `call-trouble`: all
+      that can be wrong with a microphone, a camera and a sound output, said in the call, which goes on.
+      `own-devices`: the browser's own microphone and camera, a low voice that arrives loud and a first
+      picture that is whole.
     - When a channel never opens, the error carries both pages' state and activity log.
 - `e2e/mobile-layout.e2e.cjs`
   - Layout gate at 320, 360, 390, 430 and 768 px: no horizontal overflow, no overlapping or clipped
@@ -657,6 +711,9 @@ All tests here run against the real engine stack using loopback transports (fast
     only, every tap target full size, all of it in Hindi from the
     device or the switch, links that keep the language, and the app's links opening a tab of
     their own in the app's language.
+  - Stage 52: the shared page in sixteen windows, upright, sideways and on computers, in English and
+    Hindi: every button in reach, nothing on the page, its share of the window, and a call and a
+    watched screen beside it; what a call has to tell, at every width and beside the page.
 - `e2e/cross-browser.e2e.cjs`
   - Cross-browser gate (`npm run e2e:cross-browser`): Chromium, Firefox and WebKit on opposite ends in
     every pairing. Drives the real UI (create, open the invite link, wait for "Verified", download
@@ -666,6 +723,8 @@ All tests here run against the real engine stack using loopback transports (fast
     again after a failure, and the invite QR code drawn by a library fetched once the
     connect screen is up (Stage 36).
     Stage 30: in each engine the landing page's HTML is taken over, not drawn again.
+    Stage 52: both devices of every pairing draw and write on one page, and each engine is in one room
+    with another, as the one that plays what comes round and as the one that sends it.
   - Uses the full `playwright` package; engines that are not installed are reported as skipped.
 - `e2e/offline.e2e.cjs`
   - Stage 36 gate (`npm run e2e:offline`): two pages load, the server is stopped, and they

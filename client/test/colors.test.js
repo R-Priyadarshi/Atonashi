@@ -7,12 +7,14 @@
  *
  * - text, its softer and dimmer kinds, the accent and the colours of a state, on the page, a
  *   card, an inset, a card under the pointer and every tinted panel;
- * - the ink of a filled button, on its colour and on the colour it turns under a pointer.
+ * - the ink of a filled button, on its colour and on the colour it turns under a pointer;
+ * - the inks of the shared page on its paper, which are the same in both themes (Stage 52).
  *
  * The colours are read from app.css itself, so the test follows any change made to them.
  */
 
 import fs from 'node:fs';
+import { INKS as INKS_ON_PAPER } from '../board.js';
 
 const CSS = fs.readFileSync(new URL('../app.css', import.meta.url), 'utf8');
 
@@ -20,14 +22,14 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-// The custom properties of the first `:root { ... }` at or after `from`.
-function rootAfter(from) {
+// The custom properties of the first `selector { ... }` at or after `from`.
+function rootAfter(from, selector = ':root') {
   const at = CSS.indexOf(from);
   assert(at >= 0, `app.css has no ${from}`);
-  const open = CSS.indexOf('{', CSS.indexOf(':root', at));
+  const open = CSS.indexOf('{', CSS.indexOf(selector, at));
   const body = CSS.slice(open + 1, CSS.indexOf('}', open));
   const props = {};
-  for (const [, name, value] of body.matchAll(/--([a-z-]+):\s*([^;]+);/g)) props[name] = value.trim();
+  for (const [, name, value] of body.matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)) props[name] = value.trim();
   return props;
 }
 
@@ -90,6 +92,16 @@ function testTheme(name, props) {
   console.log(`   ${name}: every text colour at least ${lowest.toFixed(2)}:1`);
 }
 
+// What is written on the shared page is read on its paper, and saved so.
+function testPaper() {
+  const { paper, ...props } = rootAfter('\n.board-view {', '.board-view');
+  const inks = Object.keys(props).filter((name) => /^ink-\d$/.test(name));
+  assert(inks.length === INKS_ON_PAPER, `the shared page has ${inks.length} inks, not ${INKS_ON_PAPER}`);
+  const ratios = inks.map((name) => ratio(colour(props[name]), colour(paper)));
+  ratios.forEach((r, i) => assert(r >= 4.5, `the shared page: --${inks[i]} on its paper is ${r.toFixed(2)}:1`));
+  console.log(`   the shared page: every ink at least ${Math.min(...ratios).toFixed(2)}:1`);
+}
+
 export async function runColoursTest() {
   console.log('--- STARTING COLOURS TEST (STAGE 48) ---');
 
@@ -99,6 +111,7 @@ export async function runColoursTest() {
   // The light page is the warm alabaster under pure white cards.
   const light = rootAfter('@media (prefers-color-scheme: light) {');
   assert(light.bg === '#faf9f6' && light.surface === '#ffffff', `light: page ${light.bg}, cards ${light.surface}`);
+  testPaper();
 
   console.log('--- COLOURS TEST (STAGE 48) PASSED ---');
 }

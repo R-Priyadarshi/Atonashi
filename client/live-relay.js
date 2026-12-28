@@ -182,6 +182,7 @@ export function unbeat(fn) {
 // streams of different rates, so there it is at the rate of the device, which a microphone's
 // stream has too, and blocks are brought to 48 kHz (live-ear.js) and back (fitted).
 function openContext() {
+  if (outputLost) return new AudioContext({ latencyHint: 'interactive', sampleRate: RATE, sinkId: { type: 'none' } });
   const own = new AudioContext({ latencyHint: 'interactive' });
   if (own.sampleRate === RATE) return own;
   const even = new AudioContext({ latencyHint: 'interactive', sampleRate: RATE });
@@ -195,39 +196,70 @@ function openContext() {
   }
 }
 
-let sound = null;
+let sound = null; // { ctx, ear }
+let outputLost = false;
+let toldNew = () => {};
+const holds = new Set();
+
+function startSound() {
+  const ctx = openContext();
+  // A phone stops it for a call of its own; it goes on afterwards.
+  ctx.onstatechange = () => { if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {}); };
+  // Chrome, where the device's output cannot be opened or breaks off: this one never goes on
+  // again. One without an output does, and the others still hear this device: nothing here is
+  // played by it, elements of the page do that.
+  ctx.onerror = () => {
+    if (outputLost) return;
+    outputLost = true;
+    stopSound();
+    startSound();
+    for (const hold of [...holds]) {
+      hold.ctx = sound.ctx;
+      hold.renew();
+    }
+    toldNew();
+  };
+  ctx.resume().catch(() => {});
+  sound = { ctx, ear: null };
+}
+
+function stopSound() {
+  const { ctx } = sound;
+  sound = null;
+  ctx.onstatechange = null;
+  ctx.onerror = null;
+  ctx.close().catch(() => {});
+}
+
+/** `told` is called once the page's sound was lost and made anew, and all that hold it have the new one. */
+export function onNewSound(told) {
+  toldNew = told;
+}
 
 /**
  * Keeps the page's sound on until `release()`. Browsers start sound only from a press, so the
- * page asks for it as the person calls, answers or watches.
+ * page asks for it as the person calls, answers or watches. `renew` is called when it was made
+ * anew: what was made of `ctx` is of no use any more.
  */
-export function holdSound() {
-  if (!sound) {
-    const ctx = openContext();
-    sound = { ctx, holds: 0, ear: null };
-    // A phone stops it for a call of its own; it goes on afterwards.
-    ctx.onstatechange = () => { if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {}); };
-  }
-  const held = sound;
-  held.holds += 1;
-  held.ctx.resume().catch(() => {});
-  let open = true;
-  return {
-    ctx: held.ctx,
-    ear: () => (held.ear ||= held.ctx.audioWorklet.addModule(new URL('./live-ear.js', import.meta.url)).catch((err) => {
-      held.ear = null;
-      throw err;
-    })),
+export function holdSound(renew = () => {}) {
+  if (!sound) startSound();
+  else sound.ctx.resume().catch(() => {});
+  const hold = {
+    ctx: sound.ctx,
+    renew,
+    ear() {
+      const own = sound;
+      return own.ear ||= own.ctx.audioWorklet.addModule(new URL('./live-ear.js', import.meta.url)).catch((err) => {
+        own.ear = null;
+        throw err;
+      });
+    },
     release() {
-      if (!open) return;
-      open = false;
-      held.holds -= 1;
-      if (held.holds) return;
-      if (sound === held) sound = null;
-      held.ctx.onstatechange = null;
-      held.ctx.close().catch(() => {});
+      if (holds.delete(hold) && !holds.size) stopSound();
     },
   };
+  holds.add(hold);
+  return hold;
 }
 
 // Half the rate, and eight bits a sample, finer where it is quiet (mu-law). Two channels
@@ -369,11 +401,15 @@ class SoundSender {
     this._stop();
     this.track = track;
     if (!track) return;
-    const hold = holdSound();
+    const hold = holdSound(() => this.replaceTrack(track).catch(() => {}));
     const taking = { hold, source: null, node: null, encoder: null, t: null, loudAt: -Infinity, runUp: [] };
     this._taking = taking;
     this._media.sending(this, true);
-    await hold.ear();
+    try {
+      await hold.ear();
+    } catch (err) {
+      if (this._taking === taking) throw err;
+    }
     if (this._taking !== taking) return;
     const { ctx } = hold;
     taking.source = ctx.createMediaStreamSource(new MediaStream([track]));
@@ -461,15 +497,23 @@ class SoundReceiver {
   constructor(media, line) {
     this._media = media;
     this._line = line;
-    this._hold = holdSound();
-    this._out = this._hold.ctx.createMediaStreamDestination();
+    this._hold = holdSound(() => this._open());
     this._channels = LINES[line] === 'screen-sound' ? 2 : 1;
     this._decoder = null;
     this._times = [];
     this._last = [0, 0];
     this._left = null;
+    this._open();
+  }
+
+  _open() {
+    const { ctx } = this._hold;
+    const out = ctx.createMediaStreamDestination();
     this._until = 0;
-    this.track = this._out.stream.getAudioTracks()[0];
+    // Where the page listens to what it plays: WebKit adds noise to what is taken back out of a stream.
+    this.node = new GainNode(ctx);
+    this.node.connect(out);
+    this.track = out.stream.getAudioTracks()[0];
   }
 
   take(form, t, bytes) {
@@ -538,7 +582,7 @@ class SoundReceiver {
     });
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.connect(this._out);
+    source.connect(this.node);
     source.start(Math.round(at * ctx.sampleRate) / ctx.sampleRate);
   }
 }

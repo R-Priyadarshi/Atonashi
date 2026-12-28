@@ -1,16 +1,15 @@
 # Atonashi
 
-Atonashi sends files **directly from one browser to another**, and lets the two devices write, talk and
-share a screen. Nothing is uploaded and nothing is stored. In Japanese, *ato* means “trace” and
-*nashi* means “without”.
+Atonashi sends files **directly from one browser to another**, and lets the two devices write, talk,
+share a screen and draw on one page. Nothing is uploaded and nothing is stored. In Japanese, *ato*
+means “trace” and *nashi* means “without”.
 
 ## Live Website
 
 **Production URL:** https://atonashi.pages.dev
 
-Until December 2026 the app was called Ephera. Its old addresses, https://ephera.pages.dev and
-https://ephera.onrender.com, send every visitor on to the new one. What the site sees and keeps,
-and the terms of using it: https://atonashi.pages.dev/privacy and https://atonashi.pages.dev/terms.
+What the site sees and keeps, and the terms of using it: https://atonashi.pages.dev/privacy and
+https://atonashi.pages.dev/terms.
 
 - Files travel over a WebRTC DataChannel between the two devices
 - The server introduces the two browsers (signaling). Where they cannot reach each other directly, its relay passes on what they send, sealed on the devices so that it cannot read it, and keeps nothing
@@ -40,7 +39,7 @@ Every hour the public [`live-check`](https://github.com/R-Priyadarshi/Atonashi/a
 node scripts/verify-live.cjs https://atonashi.pages.dev
 ```
 
-It sees what any visitor is served. What the server runs cannot be seen from outside, which is why files, messages, calls and screens reach it only sealed, when its relay carries them, and the passphrase does not depend on it.
+It sees what any visitor is served. What the server runs cannot be seen from outside, which is why files, messages, calls, screens and shared pages reach it only sealed, when its relay carries them, and the passphrase does not depend on it.
 
 See `ZERO_MEMORY_MANIFESTO.md` for the non-negotiable constraints, and `docs/ARCHITECTURE_FREEZE_STAGE_23.0.md` for the one bounded exception to stream-only receiving.
 
@@ -61,7 +60,7 @@ On the same Wi-Fi, devices with Atonashi open find each other under **Nearby dev
 
 **Without internet.** When there is no internet, or Atonashi's server cannot be reached, the page says so and puts **Connect without internet** first. Device A presses **Show my code**; device B presses **Scan a code** and points its camera at it, then shows a code of its own, which A scans with **Scan their code** (a photo of a code works too, with **QR from a picture**). The two connect across the Wi-Fi or hotspot they share, encrypted with a passphrase that A's code carries, and both screens show the same security code. If the connection drops, swapping codes again continues the transfer from where it stopped. Both pages must have been opened while online, since nothing is stored on the device.
 
-**Sealed files and notes, a screen, and a call.** For someone who is not there now, **Seal files** on the first screen locks files with seven words made for them, into one `.atonashi` file to send any way you like; **Seal a note** locks a few lines of text the same way into a link, after the # that browsers never send to a server. **Open a sealed file**, or the link itself, opens them in Atonashi on any device, with the words. Both happen on the device, with no server. Once connected, the **Live** card holds messages, the screen and the call; before that it waits, greyed out. A computer can **Show my screen**, in Chrome and Edge with its sound: the other device is asked first and sees nothing until it presses **Watch**. A phone, whose browser cannot show its screen live, can **Send a screen recording** made with its own recorder, to be seen once. Connected devices can **Talk live**, by voice and with video, two or several at once: each one rings, and nothing is sent to it until it answers. Neither is recorded, and both go through Atonashi's relay, sealed like everything else, where no direct route exists. Every packet of a voice is of one size, so not even that hints at the words.
+**Sealed files and notes, a screen, a call, and one page for both.** For someone who is not there now, **Seal files** on the first screen locks files with seven words made for them, into one `.atonashi` file to send any way you like; **Seal a note** locks a few lines of text the same way into a link, after the # that browsers never send to a server. **Open a sealed file**, or the link itself, opens them in Atonashi on any device, with the words. The words can also be split among three people, of whom any two can open it together and one alone learns nothing. All of it happens on the device, with no server. Once connected, the **Live** card holds messages, the call, the screen and the page; before that it waits, greyed out. A computer can **Show my screen**, in Chrome and Edge with its sound: the other device is asked first and sees nothing until it presses **Watch**. A phone, whose browser cannot show its screen live, can **Send a screen recording** made with its own recorder, to be seen once. Connected devices can **Talk live**, by voice and with video, two or several at once: each one rings, and nothing is sent to it until it answers. A call leaves the volume of the microphone as it was, goes on without a microphone or a camera, and says what is wrong when somebody cannot be heard or seen. Two devices in one room do not howl: what comes round between them is kept low until they are apart. Neither is recorded, and both go through Atonashi's relay, sealed like everything else, where no direct route exists. Every packet of a voice is of one size, so not even that hints at the words. **Write and draw** opens one page that every device that opens it writes and draws on live, beside a call or without one: draw, write, point, erase, undo, and put a picture under it all. **Point at something** takes what the other's screen shows just then onto the page. The page is in the memory of the devices that have it open and nowhere else, and is gone once it is closed, unless somebody saves it as a picture.
 
 Atonashi can also be installed as an app (Chrome or Edge on a computer, Chrome on Android, Safari's Add to Home Screen or Add to Dock): it opens in a window of its own, on the dashboard, and is otherwise the website. Nothing is stored on the device. `npm run build:app-images` redraws its icons and the screenshots that `client/manifest.webmanifest` names.
 

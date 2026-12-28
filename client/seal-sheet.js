@@ -11,17 +11,16 @@
 
 import {
   HEADER_BYTES,
-  SEAL_WORDS,
   SealedError,
   looksSealed,
   makeSealWords,
   openSealed,
-  readSealWords,
   readSealed,
   sealFile,
   sealedHead,
 } from './sealed.js';
 import { DownloadBudgetExceededError, MemoryDownloadSink } from './download-sink.js';
+import { WordsMade, WordsTyped } from './words-box.js';
 import { makeZip, zipName } from './zip.js';
 
 const SEALED_NAME = 'sealed.atonashi';
@@ -48,7 +47,7 @@ export class SealSheet {
   constructor(root, { budget, copyText, formatBytes, safeName, warnFor, download, onState = () => {} }) {
     const $ = (id) => root.querySelector(`#${id}`);
     this.root = root;
-    this.deps = { budget, copyText, formatBytes, safeName, warnFor, download };
+    this.deps = { budget, formatBytes, safeName, warnFor, download };
     this.urls = new Set();
     this.onState = onState;
     this.modes = Array.from(root.querySelectorAll('input[name="seal-mode"]'));
@@ -57,13 +56,20 @@ export class SealSheet {
     this.input = $('seal-input');
     this.chosenEl = $('seal-chosen');
     this.wordsBox = $('seal-words-box');
-    this.wordsEl = $('seal-words');
-    this.copyBtn = $('seal-copy');
+    this.made = new WordsMade(root, 'seal', copyText);
     this.newWordsBtn = $('seal-new-words');
     this.goBtn = $('seal-go');
     this.openInput = $('seal-open-input');
     this.openChosenEl = $('seal-open-chosen');
-    this.openWordsInput = $('seal-open-words');
+    this.typed = new WordsTyped(root, 'seal', {
+      onChange: () => {
+        this.opened = null;
+        if (!this.held) this.result = null;
+        this.setState(this.typed.hint, this.typed.warns ? 'warn' : '');
+        this.render();
+      },
+      onEnter: () => { if (!this.openGoBtn.disabled) this.openSealedFile(); },
+    });
     this.openGoBtn = $('seal-open-go');
     this.progress = $('seal-progress');
     this.progressFill = $('seal-progress-fill');
@@ -76,28 +82,9 @@ export class SealSheet {
 
     for (const input of this.modes) input.onchange = () => { if (input.checked) this.render(); };
     this.input.onchange = () => this.chooseFiles(Array.from(this.input.files || []));
-    this.newWordsBtn.onclick = () => {
-      this.words = makeSealWords();
-      this.render();
-    };
-    this.copyBtn.onclick = () => {
-      this.deps.copyText(this.words.join(' ')).then((ok) => {
-        if (!ok) return;
-        this.copyBtn.textContent = 'Copied';
-        setTimeout(() => { this.copyBtn.textContent = 'Copy the words'; }, 2000);
-      }).catch(() => {});
-    };
+    this.newWordsBtn.onclick = () => this.made.set(makeSealWords());
     this.goBtn.onclick = () => { this.seal(); };
     this.openInput.onchange = () => { this.chooseSealed((this.openInput.files || [])[0] || null); };
-    this.openWordsInput.oninput = () => {
-      this.opened = null;
-      if (!this.held) this.result = null;
-      this.hintWords();
-      this.render();
-    };
-    this.openWordsInput.onkeydown = (event) => {
-      if (event.key === 'Enter' && !this.openGoBtn.disabled) this.openSealedFile();
-    };
     this.openGoBtn.onclick = () => { this.openSealedFile(); };
     this.saveBtn.onclick = () => { this.save(); };
     this.closeBtn.onclick = () => this.close();
@@ -143,7 +130,7 @@ export class SealSheet {
   reset() {
     this.turn = (this.turn || 0) + 1;
     this.files = [];
-    this.words = null;
+    this.made.set(null);
     this.sealed = null;
     this.opened = null;
     this.busy = false;
@@ -151,7 +138,7 @@ export class SealSheet {
     this.letGo();
     this.input.value = '';
     this.openInput.value = '';
-    this.openWordsInput.value = '';
+    this.typed.clear();
     this.setState('');
     this.setProgress(-1);
   }
@@ -177,7 +164,7 @@ export class SealSheet {
     this.letGo();
     this.files = files.filter((file) => file && Number.isFinite(file.size));
     // Words that sealed something are never used again.
-    if (this.files.length && (!this.words || this.sealedDone)) this.words = makeSealWords();
+    if (this.files.length && (!this.made.words || this.sealedDone)) this.made.set(makeSealWords());
     this.sealedDone = false;
     this.setState('');
     this.render();
@@ -210,8 +197,7 @@ export class SealSheet {
     this.chosenEl.textContent = this.files.length === 0
       ? 'No files chosen yet.'
       : `${this.files.length === 1 ? '1 file' : `${this.files.length} files`}, ${formatBytes(size)}${this.files.length > 1 ? ': sealed together, as one zip.' : '.'}`;
-    this.wordsBox.hidden = !this.words || this.files.length === 0;
-    this.wordsEl.textContent = this.words ? this.words.join(' ') : '';
+    this.wordsBox.hidden = !this.made.words || this.files.length === 0;
     this.newWordsBtn.disabled = this.busy || this.sealedDone;
     this.goBtn.disabled = this.busy || this.files.length === 0 || this.sealedDone;
     this.input.disabled = this.busy;
@@ -225,24 +211,13 @@ export class SealSheet {
     } else {
       this.openChosenEl.textContent = 'No sealed file chosen yet.';
     }
-    const typed = readSealWords(this.openWordsInput.value);
-    this.openGoBtn.disabled = this.busy || !this.sealed || typed.words.length !== SEAL_WORDS || typed.unknown.length > 0 || !!this.opened;
-    this.openWordsInput.disabled = this.busy;
+    this.openGoBtn.disabled = this.busy || !this.sealed || !this.typed.words || !!this.opened;
+    this.typed.setDisabled(this.busy);
     this.openInput.disabled = this.busy;
 
     this.resultEl.hidden = !this.result;
     if (this.result) this.saveBtn.textContent = this.result.label;
     this.closeBtn.textContent = this.busy ? 'Stop' : 'Close';
-  }
-
-  // While the words are typed: a word not on the list, once it is finished, or too many.
-  hintWords() {
-    const value = this.openWordsInput.value;
-    const typed = readSealWords(value);
-    const finished = /[^a-z]$/i.test(value) ? typed.unknown : typed.unknown.filter((place) => place < typed.words.length);
-    if (finished.length) this.setState(`Word ${finished[0]} is not one Atonashi uses: check it.`, 'warn');
-    else if (typed.words.length > SEAL_WORDS) this.setState(`That is ${typed.words.length} words: a sealed file has ${SEAL_WORDS}.`, 'warn');
-    else this.setState('');
   }
 
   setState(text, tone = '') {
@@ -329,10 +304,10 @@ export class SealSheet {
   }
 
   async seal() {
-    if (this.busy || this.files.length === 0 || !this.words) return;
+    const { words } = this.made;
+    if (this.busy || this.files.length === 0 || !words) return;
     const turn = this.turn;
     const files = this.files.slice();
-    const words = this.words.slice();
     const size = files.reduce((sum, file) => sum + file.size, 0);
     this.busy = true;
     this.render();
@@ -365,7 +340,7 @@ export class SealSheet {
       this.finished(done, SEALED_NAME);
       this.sealedDone = true;
       this.setProgress(-1);
-      this.setState(`Sealed: ${SEALED_NAME}, ${this.deps.formatBytes(sealedBytes)}. Send it any way you like, and the seven words another way.`, 'ok');
+      this.setState(`Sealed: ${SEALED_NAME}, ${this.deps.formatBytes(sealedBytes)}. Send it any way you like, and the words another way.`, 'ok');
       this.onState('sealed');
     } catch (err) {
       if (out) out.abort();
@@ -382,15 +357,15 @@ export class SealSheet {
   }
 
   async openSealedFile() {
-    const typed = readSealWords(this.openWordsInput.value);
-    if (this.busy || !this.sealed || typed.words.length !== SEAL_WORDS || typed.unknown.length) return;
+    const { words } = this.typed;
+    if (this.busy || !this.sealed || !words) return;
     const turn = this.turn;
     const file = this.sealed;
     this.busy = true;
     this.setState('Checking the words…');
     this.render();
     try {
-      const opened = await readSealed(file, typed.words);
+      const opened = await readSealed(file, words);
       const head = await sealedHead(file, opened, HEAD_BYTES);
       if (turn !== this.turn) return;
       const name = this.deps.safeName(opened.name) || 'opened-file';

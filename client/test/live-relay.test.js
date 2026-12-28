@@ -17,7 +17,8 @@
  *   answer is lost goes on;
  * - a message that is not one of these is refused.
  *
- * Also: how pictures are laid out side by side (client/group-call.js).
+ * Also: the page's sound, made anew once the browser has lost the device's output (Stage 52);
+ * how pictures are laid out side by side (client/group-call.js).
  */
 
 import { RelayMedia } from '../live-relay.js';
@@ -411,6 +412,112 @@ function testColumns() {
   assert(bestColumns(Array.from({ length: 7 }, () => camera), 960, 720) === 3, 'seven in three columns');
 }
 
+// Chrome tells a page that the device's sound output is refused, or broke off, and never runs
+// that sound again. The page's sound is made anew without an output, once, and all that was
+// under way goes on in it.
+async function testOutputLost() {
+  const made = [];
+  const listening = [];
+  class Context {
+    constructor(options) {
+      Object.assign(this, { options, sampleRate: 48_000, currentTime: 0, state: 'running', played: [] });
+      // As in Chrome, which gives up a script it is still loading for a sound that is closed.
+      this.audioWorklet = { addModule: () => new Promise((resolve, reject) => { Object.assign(this, { loaded: resolve, givenUp: reject }); }) };
+      made.push(this);
+    }
+
+    async resume() {}
+
+    async close() {
+      this.state = 'closed';
+      if (this.givenUp) this.givenUp(new Error('closed'));
+    }
+
+    createMediaStreamSource() { return { connect: (node) => node, disconnect() {} }; }
+
+    createMediaStreamDestination() {
+      const track = { stop() {} };
+      return { stream: { getAudioTracks: () => [track] } };
+    }
+
+    createBuffer() { return { copyToChannel() {} }; }
+
+    createBufferSource() { return { connect: (node) => { this.through = node; }, start: (at) => this.played.push(at) }; }
+  }
+  const standing = {
+    AudioContext: Context,
+    GainNode: class {
+      constructor(ctx) { this.ctx = ctx; }
+
+      connect(node) { [this.track] = node.stream.getAudioTracks(); }
+    },
+    AudioWorkletNode: class {
+      constructor(ctx) {
+        this.port = { postMessage() {} };
+        listening.push(ctx);
+      }
+
+      connect(node) { return node; }
+
+      disconnect() {}
+    },
+    MediaStream: class {},
+    Worker: class {
+      postMessage() {}
+
+      terminate() {}
+    },
+  };
+  const before = Object.keys(standing).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+  Object.assign(globalThis, standing);
+  try {
+    // One of its own, as it does without an output from then on.
+    const { RelayMedia: Media, holdSound, onNewSound } = await import('../live-relay.js?output-lost');
+    let renewed = 0;
+    let told = 0;
+    onNewSound(() => { told += renewed; });
+    const hold = holdSound(() => { renewed += 1; });
+    const line = new Media({ readyState: 'open', bufferedAmount: 0, maxLiveBytes: 131_000, sendLive() {} }).line('screen-sound');
+    const block = new Uint8Array(480);
+    const { receiver } = line;
+    const { track } = receiver;
+    const heardAt = (ctx) => ctx.through === receiver.node && receiver.node.ctx === ctx && receiver.node.track === receiver.track;
+    const [first] = made;
+    first.currentTime = 100;
+    receiver.take(2, 1000, block);
+    const sending = line.sender.replaceTrack({});
+    assert(made.length === 1 && !first.options.sinkId && first.played.length === 1 && first.played[0] > 100, 'one sound for all, with the output of the device');
+    assert(heardAt(first), 'what comes goes through where the page listens to it');
+
+    first.onerror();
+    const [, second] = made;
+    assert(first.state === 'closed' && second.options.sinkId.type === 'none', 'one without an output takes its place');
+    assert(hold.ctx === second && renewed === 1 && told === 1, 'whoever holds it has the new one, and the page is told after that');
+    await sending;
+    second.loaded();
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    assert(listening.length === 1 && listening[0] === second, 'what is sent is taken from the new one');
+    receiver.take(2, 1020, block);
+    assert(receiver.track !== track && second.played.length === 1 && second.played[0] < 1, 'what comes is heard from the new one, at once');
+    assert(heardAt(second), 'and is listened to there');
+    second.onerror();
+    assert(made.length === 2, 'it is made anew once');
+
+    line.release();
+    assert(second.state === 'running', 'it goes on for whoever still holds it');
+    hold.release();
+    hold.release();
+    assert(second.state === 'closed', 'and ends with the last of them');
+    holdSound().release();
+    assert(made[2].options.sinkId && made[2].state === 'closed', 'the page does without an output from then on');
+  } finally {
+    for (const [name, was] of before) {
+      delete globalThis[name];
+      if (was) Object.defineProperty(globalThis, name, was);
+    }
+  }
+}
+
 export async function runLiveRelayTest() {
   console.log('\n=== ATONASHI LIVE RELAY TEST (Stage 49) ===\n');
   played(() => {
@@ -427,6 +534,7 @@ export async function runLiveRelayTest() {
     testRefused();
   });
   testColumns();
+  await testOutputLost();
   console.log('PASS: entries whole and in order, voice before pictures, a line that narrows, a file beside a voice, pictures given up, costs, a busy page, no answer, a screen after a call, refusals, columns\n');
 }
 

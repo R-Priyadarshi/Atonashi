@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { Photo } from './Drawings';
-import { Call, Messages, Screen } from './SceneLive';
+import { Board, Call, Messages, Screen } from './SceneLive';
 import usePlay, { useEffectBeforePaint } from '../usePlay';
 
 // An example, shown the way the two real screens show it: the same words, the same line, the
@@ -18,7 +18,7 @@ const TICK_MS = 250;
 const RUN_TICKS = 40;
 const HOLD_TICKS = 14;
 
-// The four things two connected devices do, shown in turn: each for as many ticks as here.
+// The five things two connected devices do, shown in turn: each for as many ticks as here.
 const SCENES = [
   {
     id: 'files',
@@ -43,13 +43,19 @@ const SCENES = [
     name: 'Show my screen',
     ticks: 32,
     label: 'An example: a computer showing its screen to a phone. The phone sees the same picture at the same moment.'
+  },
+  {
+    id: 'board',
+    name: 'Write and draw',
+    ticks: 38,
+    label: 'An example: one page open on a computer and a phone. One person draws on it, the other writes, and both see every line as it is made.'
   }
 ];
 
 // The scenes take turns. One that a visitor picks plays once and stays. `starts` counts how
 // often each has begun: a scene is drawn afresh when it begins, so nothing runs backwards.
 // The first of all waits until the two devices have connected (`way-open` in index.css).
-const FIRST = { on: 0, tick: -5, picked: false, starts: [1, 0, 0, 0] };
+const FIRST = { on: 0, tick: -5, picked: false, starts: [1, 0, 0, 0, 0] };
 
 function advance(state, pick) {
   const { on, tick, picked, starts } = state;
@@ -189,7 +195,7 @@ export default function DeviceScene() {
     );
   };
   // Both screens are always in the same scene.
-  const screen = (first) => [files(first), <Messages first={first} />, <Call first={first} clock={clock} />, <Screen first={first} />].map((act, index) => (
+  const screen = (first) => [files(first), <Messages first={first} />, <Call first={first} clock={clock} />, <Screen first={first} />, <Board first={first} />].map((act, index) => (
     <div key={`${SCENES[index].id}-${starts[index]}`} className="scene-act" data-on={on === index ? '' : undefined}>{act}</div>
   ));
 

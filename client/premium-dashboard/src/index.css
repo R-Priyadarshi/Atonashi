@@ -354,7 +354,7 @@ button:disabled:where(.atonashi-premium-landing *) {
   }
   /* A line that draws itself: one dash as long as the path (pathLength 1). It starts a little
      further back than its own length, or a speck of it shows where the line begins. */
-  :is(.map-route, .fact-arc, .mech-line, .lane-half, .lane-ring) {
+  :is(.map-route, .ink, .fact-arc, .mech-line, .lane-half, .lane-ring) {
     stroke-dasharray: 1 2;
   }
   @keyframes draw {
@@ -376,11 +376,11 @@ button:disabled:where(.atonashi-premium-landing *) {
   /* What comes one after another counts from nought. Set here, not inline: the page's
      security policy refuses style attributes. */
   :is(.how-steps-three, .how-know-grid, .live-grid) > :nth-child(2),
-  :is(.mech-piece, .mech-taken, .mech-missing, .mech-code i, .fact-arc):nth-of-type(2) { --i: 1; }
+  :is(.mech-piece, .mech-taken, .mech-missing, .mech-code i, .fact-arc, .plan .ink):nth-of-type(2) { --i: 1; }
   :is(.how-steps-three, .how-know-grid, .live-grid) > :nth-child(3),
-  :is(.mech-piece, .mech-taken, .mech-missing, .mech-code i, .fact-arc):nth-of-type(3) { --i: 2; }
-  .how-know-grid > :nth-child(4),
-  :is(.mech-piece, .mech-taken, .mech-missing, .mech-code i, .fact-arc):nth-of-type(4) { --i: 3; }
+  :is(.mech-piece, .mech-taken, .mech-missing, .mech-code i, .fact-arc, .plan .ink):nth-of-type(3) { --i: 2; }
+  :is(.how-know-grid, .live-grid) > :nth-child(4),
+  :is(.mech-piece, .mech-taken, .mech-missing, .mech-code i, .fact-arc, .plan .ink):nth-of-type(4) { --i: 3; }
   :is(.mech-piece, .mech-taken, .mech-missing, .mech-code i, .fact-arc):nth-of-type(5) { --i: 4; }
   :is(.mech-piece, .mech-taken, .mech-missing, .mech-code i, .fact-arc):nth-of-type(6) { --i: 5; }
   :is(.mech-piece, .mech-taken, .mech-missing, .mech-code i):nth-of-type(7) { --i: 6; }
@@ -396,7 +396,7 @@ button:disabled:where(.atonashi-premium-landing *) {
     width: 0;
     height: 0;
   }
-  :is(.photo, .person, .map) {
+  :is(.photo, .person, .map, .plan) {
     display: block;
     width: 100%;
   }
@@ -1092,6 +1092,21 @@ button:disabled:where(.atonashi-premium-landing *) {
     animation-name: way-out-turn;
     animation-delay: calc(1300ms + var(--i, 0) * 1300ms);
   }
+  /* A shared page: she draws, he writes, and both sign it. */
+  .scene[data-play] [data-of="board"] > * {
+    animation: way-out 620ms ease-in-out calc(500ms + var(--i, 0) * 480ms);
+  }
+  .scene[data-play] [data-of="board"] > :nth-child(n + 3) {
+    animation-name: way-in;
+    animation-delay: calc(1.24s + var(--i, 0) * 480ms);
+  }
+  .scene[data-play] [data-of="board"] > :nth-child(5) {
+    animation-name: way-out;
+    animation-delay: 4.5s;
+  }
+  .scene[data-play] [data-of="board"] > :nth-child(6) {
+    animation-delay: 5.9s;
+  }
   :is(.scene-messages, .scene-way p) > :nth-child(2) { --i: 1; }
   :is(.scene-messages, .scene-way p) > :nth-child(3) { --i: 2; }
   :is(.scene-messages, .scene-way p) > :nth-child(4) { --i: 3; }
@@ -1401,11 +1416,11 @@ button:disabled:where(.atonashi-premium-landing *) {
     background: linear-gradient(#f7d774, #f7d774) no-repeat 0 0 / 100% 100%;
     color: inherit;
   }
-  .page span {
+  .page-pointer {
     position: relative;
     display: inline-block;
   }
-  .page svg {
+  .page-pointer svg {
     position: absolute;
     top: -0.45em;
     left: 0;
@@ -1419,7 +1434,7 @@ button:disabled:where(.atonashi-premium-landing *) {
   .scene[data-play] .page mark {
     animation: page-mark 480ms ease-in-out 2.1s backwards;
   }
-  .scene[data-play] .page svg {
+  .scene[data-play] .page-pointer svg {
     animation: page-point 1.7s cubic-bezier(0.45, 0, 0.2, 1) 300ms backwards;
   }
   @keyframes page-mark {
@@ -1428,6 +1443,103 @@ button:disabled:where(.atonashi-premium-landing *) {
   @keyframes page-point {
     from { opacity: 0; transform: translate(5rem, 9rem); }
     20% { opacity: 1; }
+  }
+
+  /* The same page once it is shared, on the app's own paper. The two sign at its foot. */
+  .page[data-shared] {
+    display: flex;
+    flex-direction: column;
+    background: #fdfcf8;
+    font-size: min(0.86rem, var(--device, 100rem) * 0.0458);
+  }
+  .page-clause {
+    position: relative;
+  }
+  .page-clause svg {
+    position: absolute;
+    inset: -0.7em calc(var(--margin) * -0.75);
+    width: calc(100% + var(--margin) * 1.5);
+    max-width: none;
+    height: calc(100% + 1.4em);
+    color: #c0262d;
+  }
+  .page-typed {
+    margin: 0.35em 0 1em 1.7em !important;
+    color: #0b5cad;
+    font-family: var(--font-sans, system-ui, sans-serif);
+    font-size: 1.06em;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .page-signed {
+    flex: none;
+    width: 100%;
+    margin-top: auto;
+    color: #0b5cad;
+  }
+  .page-signed .ink:nth-of-type(2) {
+    color: #c0262d;
+  }
+  .scene[data-play] .page-clause .ink {
+    animation: draw 1.1s cubic-bezier(0.4, 0, 0.3, 1) 600ms backwards;
+  }
+  .scene[data-play] .page-typed span {
+    animation: typed 1.7s steps(28) 2.3s backwards;
+  }
+  .scene[data-play] .page-signed .ink {
+    animation: draw 620ms cubic-bezier(0.4, 0, 0.3, 1) 6s backwards;
+  }
+  .scene[data-play] .page-signed .ink:nth-of-type(2) {
+    animation-delay: 4.6s;
+    animation-duration: 1.2s;
+  }
+  .scene[data-play] .page-signed .ink:last-child {
+    animation-delay: 6.6s;
+  }
+  .scene-tools {
+    display: flex;
+    margin: 0.75rem 0 0;
+    border: 1px solid rgba(160, 205, 235, 0.2);
+    border-radius: 999px;
+    padding: 0.18rem;
+    background: rgba(4, 10, 18, 0.5);
+    color: #9fb2c5;
+    font-size: 0.76rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .scene-tools span {
+    flex: 1 0 auto;
+    border-radius: inherit;
+    padding: 0.28rem 0.3rem;
+    text-align: center;
+  }
+  .scene-tools [data-on] {
+    background: rgba(98, 217, 255, 0.14);
+    box-shadow: inset 0 0 0 1px rgba(98, 217, 255, 0.5);
+    color: #eef6fc;
+  }
+  /* On the narrowest, only the two in use. */
+  @container (max-width: 10.2rem) {
+    .scene-tools span:nth-child(n + 3) {
+      display: none;
+    }
+  }
+  .scene-inks {
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    margin: 0.75rem 0 0.95rem;
+  }
+  .scene-inks i {
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid #fdfcf8;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .scene-inks [data-on] {
+    box-shadow: 0 0 0 2px #0a1523, 0 0 0 3.5px #62d9ff;
   }
 
   /* How the hero opens: the devices come in from their sides and the first reaches the second.
@@ -1464,6 +1576,10 @@ button:disabled:where(.atonashi-premium-landing *) {
       width: min(100%, 46rem);
       margin-inline: auto;
     }
+    /* The devices are lower here, and the page they share is one clause shorter. */
+    .page[data-shared] p:nth-child(2) {
+      display: none;
+    }
     .scene-picks {
       margin-top: 2.25rem;
     }
@@ -1481,6 +1597,15 @@ button:disabled:where(.atonashi-premium-landing *) {
     .scene-picks {
       gap: 0 min(1.1rem, 3.4vw);
       margin-top: 1.75rem;
+    }
+    /* Three over two */
+    .scene-picks::after {
+      content: "";
+      order: 1;
+      flex-basis: 100%;
+    }
+    .scene-picks button:nth-child(n + 4) {
+      order: 2;
     }
     .scene-picks button {
       font-size: min(0.86rem, 3.9vw);
@@ -1512,7 +1637,8 @@ button:disabled:where(.atonashi-premium-landing *) {
     .scene-address .scene-window,
     .scene-state,
     .scene-code span,
-    .scene-note {
+    .scene-note,
+    .scene-inks {
       display: none;
     }
     .scene-bar {
@@ -1607,7 +1733,18 @@ button:disabled:where(.atonashi-premium-landing *) {
     .page p {
       margin-bottom: 0.67em;
     }
-    .scene-act:last-child .scene-title {
+    .page[data-shared] {
+      font-size: 0.68rem;
+    }
+    .scene-tools {
+      margin: 0.45rem 0 0.6rem;
+      padding: 0.12rem;
+      font-size: 0.6rem;
+    }
+    .scene-tools span {
+      padding: 0.18rem 0.1rem;
+    }
+    .scene-act:nth-child(n + 4) .scene-title {
       display: none;
     }
   }
@@ -1672,7 +1809,8 @@ button:disabled:where(.atonashi-premium-landing *) {
     line-height: 1.6;
   }
   /* Four things worth knowing (FactPictures), each happening once */
-  .how-know-grid {
+  .how-know-grid,
+  .live-grid {
     display: grid;
     gap: 2.5rem 1.5rem;
     margin-top: var(--landing-block);
@@ -1696,12 +1834,19 @@ button:disabled:where(.atonashi-premium-landing *) {
     line-height: 1.65;
   }
   @media (min-width: 700px) {
-    .how-know-grid {
+    .how-know-grid,
+    .live-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   @media (min-width: 1100px) {
     .how-know-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  /* The rows of messages in the first of them need this much. */
+  @media (min-width: 1240px) {
+    .live-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
@@ -2170,11 +2315,6 @@ button:disabled:where(.atonashi-premium-landing *) {
 
   /* Live (LiveSection): what two connected devices can do besides files, then why it stays
      between them. */
-  .live-grid {
-    display: grid;
-    gap: 2.5rem 1.5rem;
-    margin-top: var(--landing-block);
-  }
   .live-picture {
     position: relative;
     container-type: inline-size;
@@ -2333,25 +2473,78 @@ button:disabled:where(.atonashi-premium-landing *) {
     border-radius: 13px;
     box-shadow: 0 0 0 1px rgba(190, 220, 240, 0.5), 0 14px 26px rgba(3, 10, 18, 0.55);
   }
-  /* Between a phone and a wide page, the picture stands beside the words. */
-  @media (min-width: 700px) and (max-width: 1023px) {
-    .live-part {
-      display: grid;
-      grid-template: auto 1fr / minmax(0, 5fr) minmax(0, 6fr);
-      column-gap: 1.75rem;
+
+  /* One page and two pens, in the app's own inks and on its paper (app.css). */
+  .live-picture[data-of="board"] {
+    background: #fdfcf8;
+    box-shadow: none;
+  }
+  .ink {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2.4;
+  }
+  [data-ink="black"] { color: #1f1b16; }
+  [data-ink="red"] { color: #c0262d; }
+  [data-ink="blue"] { color: #0b5cad; }
+  [data-ink="green"] { color: #0a7346; }
+  [data-ink="orange"] { color: #a15000; }
+  .plan .ink {
+    stroke-width: 3;
+  }
+  .plan-typed {
+    position: absolute;
+    top: 26%;
+    left: 5%;
+    width: 27%;
+    margin: 0;
+    font-size: 5.4cqi;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .plan-typed[data-ink="blue"] {
+    top: 62%;
+  }
+  /* He points out the way as well: a spot that is only there while he does. */
+  .plan-point {
+    fill: #0b5cad;
+    stroke: rgba(11, 92, 173, 0.28);
+    stroke-width: 9;
+    opacity: 0;
+    offset-path: path("M203 150c11-1 22-6 29-15 6-8 9-17 15-24 4-5 9-7 14-12");
+  }
+  .plan .ink:first-of-type {
+    --i: 0;
+  }
+  [data-play] .plan .ink {
+    animation: draw 800ms cubic-bezier(0.4, 0, 0.3, 1) calc(1.8s + var(--i) * 950ms) backwards;
+  }
+  [data-play] .plan-point {
+    animation: plan-point 1.9s cubic-bezier(0.4, 0, 0.3, 1) 6s;
+  }
+  @keyframes plan-point {
+    from { offset-distance: 0%; opacity: 0; }
+    12%, 82% { opacity: 1; }
+    82% { offset-distance: 100%; }
+    to { offset-distance: 100%; opacity: 0; }
+  }
+  /* What is typed comes letter by letter, over as many lines as it takes, in any language. */
+  @media (forced-colors: none) {
+    [data-play] :is(.plan-typed, .page-typed) span {
+      background: linear-gradient(currentColor, currentColor) no-repeat 0 0 / 100% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: typed 1s steps(14) 600ms backwards;
     }
-    .live-picture {
-      grid-row: 1 / -1;
-    }
-    .live-part h3 {
-      align-self: end;
-      margin: 0;
+    [data-play] .plan-typed[data-ink="blue"] span {
+      animation-delay: 4.7s;
     }
   }
-  @media (min-width: 1024px) {
-    .live-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
+  @keyframes typed {
+    from { background-size: 0 100%; }
   }
 
   /* Facts, each under a line of its own: a few words, then what they mean. */
@@ -2387,6 +2580,10 @@ button:disabled:where(.atonashi-premium-landing *) {
     .fact-lines {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    /* In line with the pictures above them */
+    .fact-lines-four {
+      column-gap: 1.5rem;
+    }
     /* A last one without a neighbour has the row to itself: its name, and beside it the rest. */
     .fact-lines:not(.fact-lines-four) > div:last-child:nth-child(odd) {
       display: grid;
@@ -2399,7 +2596,6 @@ button:disabled:where(.atonashi-premium-landing *) {
   @media (min-width: 1100px) {
     .fact-lines-four {
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      column-gap: 1.5rem;
     }
   }
 

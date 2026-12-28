@@ -9,9 +9,10 @@
  * can do better is noticed. A short line has little on its way, a long one megabytes after some
  * round trips, and a message or a pause never waits behind more than that.
  *
- * One Flow for each connection, and one Share for each thing that is sent. A Share without a
- * Flow keeps to a fixed number of chunks (Stage 22): towards a device that confirms only now
- * and then, and through the relay, where every confirmation counts as a message.
+ * One Flow for each connection, and one Share for each thing that is sent. Towards a device that
+ * confirms only now and then a Share has no Flow, and keeps to a fixed number of chunks (Stage 22).
+ * So it does through the relay, where every confirmation counts as a message, except while a page
+ * is drawn on beside the files (Stage 52): a line would wait behind megabytes.
  *
  * Numbers only: how many bytes each chunk on its way has, and when it left.
  */
@@ -56,6 +57,8 @@ class Flow {
     this._now = now;
     this._later = later;
     this._waiting = new Set();
+    this._relay = false;
+    this._follows = true;
     // While the road fills: when the next chunk is due, and what wakes those that wait for it.
     this._due = 0;
     this._timer = null;
@@ -84,6 +87,16 @@ class Flow {
     this._fills = false;
     // Whether frames that say nothing follow a chunk.
     this._pushes = false;
+  }
+
+  /** `beside`: a page is open on both devices, and the other one confirms every chunk meanwhile. */
+  through(relay, beside) {
+    this._relay = relay;
+    const follows = !relay || beside;
+    if (this._follows === follows) return;
+    this._follows = follows;
+    this.forget();
+    this._wake();
   }
 
   get _best() {
@@ -120,7 +133,7 @@ class Flow {
   // would wait in a router's queue, or be lost there. So it is after a break, after a page was busy
   // for longer than a round trip, and once the road was measured.
   _room(bytes) {
-    if (this._out === 0) return true;
+    if (this._out === 0 || !this._follows) return true;
     if (this._out + bytes > this.window) return false;
     const early = this._fills ? this._due - this._now() : 0;
     // Time alone brings its turn, and otherwise a confirmation does.
@@ -131,6 +144,10 @@ class Flow {
   }
 
   _took(bytes) {
+    if (!this._follows) {
+      this._out += bytes;
+      return { bytes };
+    }
     const at = this._now();
     // A busy page may not have confirmed yet what has arrived.
     const empty = this._out === 0 || at > this._emptyBy;
@@ -146,7 +163,7 @@ class Flow {
       this._fills = this._best > 0;
       // Whatever went before, nothing is ahead.
       this._due = -Infinity;
-      this._pushes = this._fills && this._trip >= PUSH_LEAST_MS;
+      this._pushes = !this._relay && this._fills && this._trip >= PUSH_LEAST_MS;
     }
     if (this._fills) this._due = Math.max(this._due, at - SPARE_BYTES / this._best) + bytes / this._best;
     this._since += bytes;
@@ -161,6 +178,9 @@ class Flow {
   }
 
   _confirmed(chunk) {
+    this._out -= chunk.bytes;
+    // What went while the road was not followed says nothing of it.
+    if (chunk.at === undefined) return;
     const now = this._now();
     const trip = now - chunk.at;
     const late = Math.max(SPEED_LEAST_MS, SPEED_TRIPS * Math.min(this._trip, MAX_TRIP_MS));
@@ -191,7 +211,6 @@ class Flow {
     this._lastTrip = trip;
     this._confirmedAt = now;
     if (chunk.at >= this._emptyAt) this._pushes = false;
-    this._out -= chunk.bytes;
   }
 
   /** Whoever has least on its way for its weight looks first whether there is room again. */

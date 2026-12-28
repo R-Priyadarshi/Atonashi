@@ -12,7 +12,7 @@
  */
 
 import { englishText, translate } from './i18n.js';
-import { AtonashiTransport, DEFAULT_ICE_SERVERS, evenSound, inStereo } from './transport.js';
+import { AtonashiTransport, DEFAULT_ICE_SERVERS, agreed, inStereo } from './transport.js';
 import { readRelayTicket, RELAY_CLOSE_LIMIT } from './relay.js';
 import { AtonashiSender, sanitizeMeta } from './sender.js';
 import { Flow } from './flow.js';
@@ -41,6 +41,9 @@ import {
   sealFingerprint,
   openFingerprint,
   SEALED_FINGERPRINT_BYTES,
+  deriveBoardKey,
+  sealBoardMessage,
+  openBoardMessage,
   decryptChunk,
   decryptMeta,
   encryptMeta,
@@ -68,6 +71,8 @@ import {
   FEATURE_CALL,
   FEATURE_LIVE_RELAY,
   FEATURE_GROUP,
+  FEATURE_BOARD,
+  FEATURE_HOWL,
 } from './capabilities.js';
 import { makePqOffer, answerPqOffer, finishPqOffer, PQ_OFFER_BYTES, PQ_ANSWER_BYTES } from './pq-link.js';
 import { digestBlob } from './sha256.js';
@@ -106,8 +111,12 @@ import { NoteSheet } from './note-sheet.js';
 import { NOTE_KEY, readNoteLink } from './sealed-note.js';
 import { PhotoEditor, editable, canvasReadsBack } from './photo-edit.js';
 import { Pace } from './pace.js';
-import { RelayMedia, canCarryLive, holdSound } from './live-relay.js';
+import { RelayMedia, canCarryLive, holdSound, onNewSound } from './live-relay.js';
+import { Howl, canTurnDown } from './howl.js';
+import { Microphone, MICROPHONE, whyNot } from './microphone.js';
 import { VoiceMix, PictureWall, bestColumns } from './group-call.js';
+import { BoardSession } from './board-session.js';
+import { BoardView } from './board-view.js';
 import { makeZip, zipName, MAX_ZIP_ENTRIES } from './zip.js';
 import { buildInviteQrPayload } from './invite-qr.js';
 import { CpaceRun, POINT_BYTES } from './cpace.js';
@@ -214,15 +223,17 @@ const BASE_CAPABILITIES = buildLocalCapabilities(localCapabilityOverrides);
 let localCapabilitiesUsed = null;
 
 // Stage 37: quantum-safe keys need X25519 in WebCrypto, as join codes do, and so do the
-// invite link checks of Stage 38. Decided once, when there is first another device to
-// tell, long after the browser has answered: a browser without it does not offer them, so
-// the two devices never disagree about using them. A browser that cannot carry sound and
-// pictures through the relay does not offer that either (Stage 49).
+// invite link checks of Stage 38 and the page of Stage 52, which is always sealed with such
+// keys. Decided once, when there is first another device to tell, long after the browser has
+// answered: a browser without it does not offer them, so the two devices never disagree about
+// using them. A browser that cannot carry sound and pictures through the relay does not offer
+// that either (Stage 49), nor one that cannot turn down what it plays (howl.js).
 function localCapabilities() {
   if (!localCapabilitiesUsed) {
     const missing = [
-      ...(joinCodesUsable === true ? [] : [FEATURE_PQ, FEATURE_LINK_KEY]),
+      ...(joinCodesUsable === true ? [] : [FEATURE_PQ, FEATURE_LINK_KEY, FEATURE_BOARD]),
       ...(canCarryLive ? [] : [FEATURE_LIVE_RELAY]),
+      ...(canTurnDown() ? [] : [FEATURE_HOWL]),
     ];
     localCapabilitiesUsed = missing.length
       ? buildLocalCapabilities({
@@ -798,6 +809,7 @@ const callSelfEl = document.getElementById('call-self');
 const callTitleEl = document.getElementById('call-title');
 const callClockEl = document.getElementById('call-clock');
 const callStateEl = document.getElementById('call-state');
+const callNoticeEl = document.getElementById('call-notice');
 const callAnswerBtn = document.getElementById('call-answer');
 const callDeclineBtn = document.getElementById('call-decline');
 const callMuteBtn = document.getElementById('call-mute');
@@ -820,9 +832,35 @@ let recordingSending = false;
 let call = null;
 // The microphone is being asked for, to call or to answer.
 let callStarting = false;
+// Why the last call this device wanted to make was not made.
+let callTrouble = '';
+// Whether the browser lost the sound output of this device, which it takes up again only for a page opened anew.
+let outputLost = false;
 // While it is asked for to call: each device to be called, and how many others were in its own
 // call to this one, should that come meanwhile; null until it does.
 let callWanted = null;
+// Stage 52: the page the devices write and draw on together ("Write and draw" below), and each
+// device's row about it. How it is shown is made when one is first opened.
+const boardBtn = document.getElementById('write-draw');
+const boardViewEl = document.getElementById('board-view');
+const screenPointBtn = document.getElementById('screen-point');
+const boardRows = new Map(); // link -> { row, state }
+let boardView = null;
+const board = new BoardSession({
+  send: (l, bytes) => l.sendBoard(bytes),
+  room: (l, size) => l.boardRoom(size),
+  maker: () => !givesWay(),
+  token: (l) => l.peerSessionToken,
+  relayed: (l) => !!l.transport && !!l.transport.relay,
+  asked: boardAsked,
+  opened: boardOpened,
+  ended: boardEnded,
+  paint: (change) => {
+    markUse();
+    shownBoard().paint(change);
+  },
+  render: renderBoard,
+});
 // Stage 46: a sealed note opened from this page's link keeps the page off the network
 // (nearby devices) until its sheet closes.
 let noteFromLink = !!PAGE_NOTE;
@@ -2855,8 +2893,8 @@ async function startQrCameraScan(target = JOIN_SCAN) {
       audio: false,
       video: { facingMode: 'environment' },
     });
-  } catch {
-    target.say('The camera was not allowed, or there is none.', false);
+  } catch (error) {
+    target.say(whyNot(error, 'camera'), false);
     target.report({ source: 'camera', status: 'denied' });
     return false;
   }
@@ -4322,6 +4360,7 @@ function updateSendButton() {
   renderScreenButton();
   renderTalkButton();
   renderRecordingButton();
+  followBoardLinks();
   const gate = seenOnceWanted() ? getPageSendGate(seenOnceGateOptions()) : getPageSendGate();
   sendFileBtn.disabled = !gate.enabled;
   setSendGateReason(gate);
@@ -4620,13 +4659,15 @@ function seeAwaited(entries) {
   for (const { target, intersectionRatio } of entries) {
     const it = awaited.get(target);
     if (!it) continue;
-    it.away = intersectionRatio < 0.9;
+    // Under the shared page nothing is in view.
+    it.away = intersectionRatio < 0.9 || !!boardView?.visible;
     if (!it.away && !it.answer) setAwaited(target);
   }
   renderWayThere();
 }
 
 function renderWayThere() {
+  if (boardView?.visible) renderBoard();
   const away = [...awaited].filter(([, it]) => it.away);
   const [el, it] = away.find(([, one]) => one.answer) || away[0] || [null];
   wayThereTo = el;
@@ -4636,14 +4677,16 @@ function renderWayThere() {
   if (englishText(wayThereBtn) !== it.words) wayThereBtn.textContent = it.words;
 }
 
+function goThere(el) {
+  const at = el.closest('.transfer') || el;
+  at.scrollIntoView({ block: 'start', behavior: motionAllowed() ? 'smooth' : 'instant' });
+  // To the row and not its first button: a key still held down would press that.
+  at.tabIndex = -1;
+  at.focus({ preventScroll: true });
+}
+
 if (wayThereBtn) {
-  wayThereBtn.onclick = () => {
-    const at = wayThereTo.closest('.transfer') || wayThereTo;
-    at.scrollIntoView({ block: 'start', behavior: motionAllowed() ? 'smooth' : 'instant' });
-    // To the row and not its first button: a key still held down would press that.
-    at.tabIndex = -1;
-    at.focus({ preventScroll: true });
-  };
+  wayThereBtn.onclick = () => goThere(wayThereTo);
   window.addEventListener('scroll', () => { if (wayThereTo) renderWayThere(); }, { passive: true });
 }
 
@@ -6039,6 +6082,11 @@ const META_FLAG_FINGERPRINT = 0x20;
 // the 4 KiB of the other frames.
 const META_FLAG_LIVE = 0x40;
 const LIVE_FRAME_MAX_BYTES = 16 * 1024;
+// Stage 52: what two devices tell each other about the page they share, sealed ("Write and
+// draw"), and as large at most.
+const META_FLAG_BOARD = 0x80;
+const BOARD_FRAME = META_FLAG_BOARD | META_FLAG_ENCRYPTED;
+const BOARD_EARLY_MOST = 32;
 // A file's id in a fingerprint: the 32 hex characters of client/resume.js, as bytes.
 const FILE_ID_BYTES = 16;
 const MAX_RECEIPT_PLAINTEXT_BYTES = 1024;
@@ -6132,6 +6180,10 @@ function createPeerLink() {
   let confirmedAt = 0;
   // Stage 51: how much of what this connection carries may be on its way at once.
   let flow = null;
+  // Stage 52: a page is open on both devices; and what tells the other one how much of each file
+  // coming in has been taken in.
+  let pageBeside = false;
+  const confirming = new Set();
 
   // Stage 26: transfers cut off by a dropped connection (client/resume.js). All of it
   // lives in this tab's memory and is let go of after RESUME_HOLD_MS or by cleanup().
@@ -6163,9 +6215,17 @@ function createPeerLink() {
   let pq = null;
   let earlyPqFrame = null;
   // Stage 37: fileId -> { own, peer, row, state }, the fingerprints of this device's files
-  // with this one; a fingerprint for any other file is dropped. Keys made for them.
+  // with this one; a fingerprint for any other file is dropped.
   const fingerprints = new Map();
-  let fingerprintKeys = null;
+  // Keys of this connection for one purpose and one direction, made once: { secret, made }.
+  let directionKeys = null;
+  // Stage 52: how many messages about the shared page have gone, and come; what is on its way out
+  // and in; and what came before this device had checked the connection.
+  let boardSent = 0;
+  let boardTaken = 0;
+  let boardOutbox = Promise.resolve();
+  let boardInbox = Promise.resolve();
+  let boardEarly = [];
 
   let handshakeRetryTimer = null;
   let handshakeRetryStep = 0;
@@ -6485,7 +6545,10 @@ function createPeerLink() {
     checkedBy = '';
     pq = null;
     earlyPqFrame = null;
-    fingerprintKeys = null;
+    directionKeys = null;
+    boardSent = 0;
+    boardTaken = 0;
+    boardEarly = [];
   }
 
   /* ---------- Quantum-safe keys (Stage 37, client/pq-link.js) ---------- */
@@ -6662,28 +6725,31 @@ function createPeerLink() {
     }
   }
 
-  // Sealed with this connection's keys, so only the other device can read or make one.
-  function fingerprintKey(direction) {
+  // The key that `derive` (crypto.js) makes for what goes 'out' or comes 'in' on this connection:
+  // only the other device can read or make what is sealed with it.
+  function directionKey(derive, direction) {
     const secret = getLinkSecret(linkKeying());
-    if (!fingerprintKeys || fingerprintKeys.secret !== secret) {
+    if (!directionKeys || directionKeys.secret !== secret) directionKeys = { secret, made: new Map() };
+    const { made } = directionKeys;
+    if (!made.has(derive)) {
       const local = localLinkNonce;
       const peer = peerLinkNonce;
-      fingerprintKeys = {
-        secret,
-        out: secret.then((s) => deriveFingerprintKey(s, local, peer)),
-        in: secret.then((s) => deriveFingerprintKey(s, peer, local)),
+      const keys = {
+        out: secret.then((s) => derive(s, local, peer)),
+        in: secret.then((s) => derive(s, peer, local)),
       };
-      fingerprintKeys.out.catch(() => {});
-      fingerprintKeys.in.catch(() => {});
+      keys.out.catch(() => {});
+      keys.in.catch(() => {});
+      made.set(derive, keys);
     }
-    return fingerprintKeys[direction];
+    return made.get(derive)[direction];
   }
 
   async function sendFingerprint(fileId, rec) {
     if (!rec.own || !transport || !transportOpen || !peerLinkNonce || !bothDo(FEATURE_FINGERPRINT)) return;
     try {
       const id = hexBytes(fileId);
-      const sealed = await sealFingerprint(await fingerprintKey('out'), id, rec.own);
+      const sealed = await sealFingerprint(await directionKey(deriveFingerprintKey, 'out'), id, rec.own);
       const frame = encodeMetaFrame(makeHandshakeTransferId(), META_FLAG_FINGERPRINT | META_FLAG_ENCRYPTED, concatBytes(id, sealed));
       if (frame && transport) await transport.send(frame);
     } catch {
@@ -6705,12 +6771,65 @@ function createPeerLink() {
     const rec = fingerprints.get(fileId);
     if (!rec) return;
     try {
-      rec.peer = await openFingerprint(await fingerprintKey('in'), id, payload.slice(FILE_ID_BYTES));
+      rec.peer = await openFingerprint(await directionKey(deriveFingerprintKey, 'in'), id, payload.slice(FILE_ID_BYTES));
     } catch {
       addActivity('warn', 'A fingerprint from the other device could not be opened');
       return;
     }
     showFingerprint(fileId, rec);
+  }
+
+  /* ---------- The shared page (Stage 52, client/board-session.js) ----------
+   *
+   * What this device tells the other about it goes at once, ahead of the files that wait to go. Each
+   * message is numbered and sealed with a key made for the page alone. No number is used twice with
+   * a key, as both last as long as the connection's greetings, and one that has come is not taken
+   * again.
+   */
+  function sendBoard(bytes) {
+    const greeting = localLinkNonce;
+    const number = boardSent;
+    boardSent += 1;
+    const sealed = directionKey(deriveBoardKey, 'out').then((key) => sealBoardMessage(key, number, bytes));
+    boardOutbox = Promise.all([sealed, boardOutbox]).then(([payload]) => {
+      if (localLinkNonce === greeting && transport) transport.sendAtOnce(encodeMetaFrame(makeHandshakeTransferId(), BOARD_FRAME, payload));
+    }).catch(() => {});
+  }
+
+  // What is drawn does not wait behind files. Through the relay they keep to what the road carries
+  // while a page is open (client/flow.js), and what came in is confirmed at once: the other device
+  // may be waiting for that already.
+  function setPageBeside(open) {
+    if (pageBeside === open) return;
+    pageBeside = open;
+    if (transport) flow.through(transport.relay, open);
+    for (const confirm of confirming) confirm();
+  }
+
+  // Beside a call through the relay a picture keeps to the pace that files do.
+  async function boardRoom(size) {
+    const wait = transport && relayPace(transport)?.delay(size);
+    if (wait) await new Promise((resolve) => { setTimeout(resolve, wait); });
+  }
+
+  function takeBoardFrame(payload) {
+    // The other device had checked the connection first: this waits until it is checked here.
+    if (!canShareBoard(api)) {
+      if (boardEarly.length < BOARD_EARLY_MOST) boardEarly.push(payload);
+      return;
+    }
+    const greeting = peerLinkNonce;
+    boardInbox = boardInbox.then(async () => {
+      if (peerLinkNonce !== greeting) return;
+      const { number, bytes } = await openBoardMessage(await directionKey(deriveBoardKey, 'in'), payload);
+      if (peerLinkNonce !== greeting || number < boardTaken) return;
+      boardTaken = number + 1;
+      board.take(api, bytes);
+    }).catch(() => {});
+  }
+
+  function takeEarlyBoardFrames() {
+    for (const payload of boardEarly.splice(0)) takeBoardFrame(payload);
   }
 
   function sendLinkHello() {
@@ -6926,7 +7045,7 @@ function createPeerLink() {
       ahead,
       // Only apply a window if the peer will actually acknowledge chunks.
       flowWindowChunks: peerSupportsFlowControl() ? FLOW_WINDOW_CHUNKS : 0,
-      flow: peerConfirmsAll() && !transport.relay ? flow : null,
+      flow: peerConfirmsAll() ? flow : null,
     };
   }
 
@@ -7038,7 +7157,7 @@ function createPeerLink() {
         cryptoCheckTimer = null;
         if (!needsPassphraseProof()) return;
         cryptoCheckSlow = true;
-        renderStateStrip();
+        updateSendButton();
       }, CRYPTO_CHECK_SLOW_MS);
     }
 
@@ -7113,11 +7232,17 @@ function createPeerLink() {
 
     const flags = frame[9] & 0xff;
     const metaLen = ((frame[10] << 8) | frame[11]) >>> 0;
-    if (metaLen > (flags === META_FLAG_LIVE ? LIVE_FRAME_MAX_BYTES : 4096)) return;
+    if (metaLen > (flags === META_FLAG_LIVE || flags === BOARD_FRAME ? LIVE_FRAME_MAX_BYTES : 4096)) return;
     if (12 + metaLen !== frame.byteLength) return;
 
     if (flags === META_FLAG_LIVE) {
       await handleLiveFrame(api, frame.subarray(12, 12 + metaLen));
+      return;
+    }
+
+    // In a line of their own, which holds up nothing else.
+    if (flags === BOARD_FRAME) {
+      takeBoardFrame(frame.slice(12));
       return;
     }
 
@@ -7541,6 +7666,7 @@ function createPeerLink() {
     }, 0);
     transport.onOpen = () => {
       transportOpen = true;
+      flow.through(transport.relay, pageBeside);
       if (transport.relay) relayLimitReached = false;
       if (E2E_STATE) E2E_STATE.atonashiRelay = transport.relay;
       if (E2E_STATE && transport.pc) {
@@ -7864,6 +7990,7 @@ function createPeerLink() {
   function handleTransportEnded() {
     screenLinkGone(api);
     callLinkGone(api);
+    board.linkGone(api);
     if (transport && transport.wentSilent) {
       addActivity('conn', `Nothing heard from the other device for ${Math.round(transport.silentMs / 1000)} seconds`);
       if (E2E_STATE) E2E_STATE.silentDrops = (E2E_STATE.silentDrops || 0) + 1;
@@ -8330,7 +8457,7 @@ function createPeerLink() {
 
   async function startOutboundTransfer(entry, { weight, keying, markE2E = false, ledgerTransfer = null, resume = null, text = null, view = false, once = false } = {}) {
     const file = entry && entry.file ? entry.file : entry;
-    if (!file || !transport) return false;
+    if (!file) return false;
     // A message, or since Stage 38 a photo to see once (Stage 45: or a video, a recording or
     // a text, `view` saying which): shown on the other device, never kept there, and never
     // continued after a drop.
@@ -8352,6 +8479,22 @@ function createPeerLink() {
     // The device this file is for: the one connected when it was sent.
     const peerToken = resume ? resume.peerToken : peerSessionToken;
     let paused = false;
+
+    const row = resume && resume.row ? resume.row : addTransferRow({
+      direction: 'out',
+      title: seenOnce === 'message' ? 'Message to read once' : displayName,
+      device: api,
+      ours: seenOnce === 'message',
+    });
+    // What is sent to be seen once is not shown here either.
+    if (text !== null && !once) row.setMessage(text);
+    // Things to see once go one after another, and the connection may be lost under the first.
+    if (!transportOpen) {
+      row.setStatus('Not sent');
+      row.setOutcome(LINK_LOST_TEXT, { warn: true });
+      if (ledgerTransfer) updateTransferLedgerTransfer(ledgerTransfer, { state: 'cancelled', detail: LINK_LOST_TEXT });
+      return false;
+    }
 
     liveTransferCount += 1;
     ownLiveTransfers += 1;
@@ -8381,15 +8524,7 @@ function createPeerLink() {
     let cancelled = false;
     let arrived = false;
 
-    const row = resume && resume.row ? resume.row : addTransferRow({
-      direction: 'out',
-      title: seenOnce === 'message' ? 'Message to read once' : displayName,
-      device: api,
-      ours: seenOnce === 'message',
-    });
-    // What is sent to be seen once is not shown here either.
-    if (text !== null && !once) row.setMessage(text);
-    else if (!inline && !resume && canPreview(file.type, totalBytes)) row.setThumbnail(file);
+    if (!inline && !resume && canPreview(file.type, totalBytes)) row.setThumbnail(file);
     if (!inline) watchFingerprint(fileId, row);
 
     // Reading a file runs ahead of a slow connection by megabytes. So the row, its speed and the
@@ -8688,7 +8823,9 @@ function createPeerLink() {
         return false;
       }
 
-      row.setStatus('Failed');
+      row.setStatus(localSender.linkLost ? 'Not sent' : 'Failed');
+      row.setSpeed('');
+      if (localSender.linkLost) row.setOutcome(LINK_LOST_TEXT, { warn: true });
       addActivity('warn', `Outbound aborted: ${displayName} (${err && err.message ? err.message : 'send failed'})`);
       if (ledgerTransfer) {
         updateTransferLedgerTransfer(ledgerTransfer, {
@@ -8853,10 +8990,10 @@ function createPeerLink() {
       }
       setTimeout(async () => {
         const slot = await acquireOutboundSlot();
-        if (slot === null || !transport || !transportOpen) {
+        if (slot === null) {
           // The link dropped again before this one started: it stays paused.
-          if (slot !== null) releaseOutboundSlot(slot);
-          if (activeRoomId) registerOutboundResumable(rec);
+          if (linkRecoveryActive && activeRoomId) registerOutboundResumable(rec);
+          else settleDroppedResumable(rec, 'gone');
           return;
         }
         try {
@@ -8878,6 +9015,7 @@ function createPeerLink() {
   // Resolves with a token once a slot is free, or with null if the connection the file
   // was queued for has gone in the meantime.
   function acquireOutboundSlot() {
+    if (!transportOpen) return Promise.resolve(null);
     const epoch = outboundQueueEpoch;
     if (outboundRunning < MAX_CONCURRENT_OUTBOUND) {
       outboundRunning += 1;
@@ -8941,7 +9079,7 @@ function createPeerLink() {
       setTimeout(async () => {
         const slot = await acquireOutboundSlot();
         if (slot === null && linkRecoveryActive && activeRoomId) {
-          // Queued when the link dropped: it starts once the connection is back.
+          // Queued or about to start when the link dropped: it starts once the connection is back.
           registerOutboundResumable({
             fileId: createFileId(),
             entry,
@@ -9056,7 +9194,10 @@ function createPeerLink() {
     offer.thumbs = thumbs;
     offer.body = writeOffer(entries.map(outboundOfferListing), thumbs);
     if (thumbs.length > 0) offer.row.setBody(buildOfferBody(outboundOfferView(offer)));
-    deliverOffer(offer);
+    // The pictures took a moment. If the connection was lost in it, the next one may be another
+    // device's, or not checked yet.
+    offer.resend = true;
+    resumeInterruptedNow();
   }
 
   function addOutboundOfferRow(offer) {
@@ -9483,7 +9624,7 @@ function createPeerLink() {
     if (!token) return;
     for (const rec of inboundOffers.values()) {
       if (rec.peerToken && rec.peerToken !== token) {
-        withdrawInboundOffer(rec, 'The device that offered these files is no longer connected.');
+        withdrawInboundOffer(rec, OFFER_FROM_GONE_TEXT);
       }
     }
   }
@@ -9510,10 +9651,10 @@ function createPeerLink() {
   }
 
   function clearOffers() {
-    for (const offer of outboundOffers.values()) {
-      if (offer.rowTimer) clearTimeout(offer.rowTimer);
+    for (const offer of outboundOffers.values()) settleOutboundOffer(offer, 'gone');
+    for (const rec of inboundOffers.values()) {
+      if (rec.row) withdrawInboundOffer(rec, OFFER_FROM_GONE_TEXT);
     }
-    outboundOffers.clear();
     inboundOffers.clear();
     inboundOfferByTransfer.clear();
     admittedFiles.clear();
@@ -9704,9 +9845,7 @@ function createPeerLink() {
   // The session is over: nothing interrupted outlives it.
   function clearResumeState() {
     endLinkRecovery({ quiet: true });
-    for (const rec of outboundResumables.values()) {
-      if (rec.expiryTimer) clearTimeout(rec.expiryTimer);
-    }
+    for (const rec of outboundResumables.values()) settleDroppedResumable(rec, 'gone');
     outboundResumables.clear();
     for (const partial of Array.from(inboundPartials.values())) {
       discardInboundPartial(partial, 'ended');
@@ -9815,7 +9954,7 @@ function createPeerLink() {
     // Stage 22: tell the sender how far this side has actually consumed, but
     // only if it advertised support (an older peer would reject the frame type).
     const ackFlow = peerSupportsFlowControl();
-    const ackEvery = transport.relay ? FLOW_ACK_EVERY_CHUNKS : 1;
+    const { relay } = transport;
     let consumedChunks = 0;
     let ackedChunks = 0;
     let lastAckTs = 0;
@@ -9824,6 +9963,8 @@ function createPeerLink() {
       lastAckTs = now;
       sendFlowAck(session.transferId, consumedChunks);
     };
+    const ackAll = () => { if (ackFlow && consumedChunks > ackedChunks) ackConsumed(performance.now()); };
+    confirming.add(ackAll);
 
     let abortSignaled = false;
     const signalAbortOnce = () => {
@@ -10311,6 +10452,7 @@ function createPeerLink() {
         }
 
         consumedChunks++;
+        const ackEvery = relay && !pageBeside ? FLOW_ACK_EVERY_CHUNKS : 1;
         if (ackFlow && (consumedChunks - ackedChunks >= ackEvery || now - lastAckTs >= FLOW_ACK_EVERY_MS)) {
           ackConsumed(now);
         }
@@ -10331,7 +10473,7 @@ function createPeerLink() {
         // eslint-disable-next-line no-await-in-loop
         next = await reader.read();
       }
-      if (ackFlow && consumedChunks > ackedChunks) ackConsumed(0);
+      ackAll();
       // Nothing more comes in: what the row says from here on is how it ended.
       if (showHold) holdWatchers.delete(showHold);
 
@@ -10643,6 +10785,7 @@ function createPeerLink() {
     } finally {
       // Whatever this attempt leaves behind is in place by now: a continuation may decide.
       releaseInboundAttempt(inboundAttempt);
+      confirming.delete(ackAll);
       if (showHold) holdWatchers.delete(showHold);
       if (seenOnceReserved && !seenOnceKept) releaseSeenOnce(seenOnceReserved);
       try { reader.releaseLock(); } catch {}
@@ -10659,6 +10802,7 @@ function createPeerLink() {
   function destroy() {
     screenLinkGone(api);
     callLinkGone(api);
+    board.linkGone(api);
     linkEpoch += 1;
     resetLinkBinding();
     resetOutboundQueue();
@@ -10787,6 +10931,10 @@ function createPeerLink() {
     resetPeerLink,
     schedulePassphraseHandshakeAfterTyping,
     scheduleRecoveryOffer,
+    sendBoard,
+    boardRoom,
+    setPageBeside,
+    takeEarlyBoardFrames,
     sendReadySignal,
     showSecurityCode,
     startConnection,
@@ -10892,6 +11040,7 @@ function endLink(l, gone, { keepSeat = false } = {}) {
     link = links[0];
     renderSecurityCode(link.securityCode);
   }
+  board.keep(links);
   if (!keepSeat && l.peerId) releaseSeat(l.peerId);
   addActivity('conn', 'One device left the session; the others stay connected');
   if (gone) showNotice(gone);
@@ -11157,7 +11306,8 @@ function receiptWaitMs() {
 // slows the sender down instead of overflowing. What the receiver has consumed it confirms
 // chunk by chunk (Stage 51): the sender shows it, and keeps no more on its way than the
 // connection carries (client/flow.js). Through the relay every confirmation counts as a
-// message, so there it comes after so many chunks or after so long, whichever is first.
+// message, so there it comes after so many chunks or after so long, whichever is first, unless
+// a page is drawn on beside the file (Stage 52).
 const FLOW_WINDOW_CHUNKS = 48;
 const FLOW_ACK_EVERY_CHUNKS = 8;
 const FLOW_ACK_EVERY_MS = 250;
@@ -11998,7 +12148,11 @@ const RESUME_DROP_TEXT = Object.freeze({
   unsupported: 'The other device runs a version of Atonashi that cannot continue a file. Send it again.',
   different: 'A different device connected, so this file was not continued. Send it again if that device should have it.',
   expired: 'The connection did not come back in time. Send the file again.',
+  gone: 'The other device is no longer connected. Send the file again if it comes back.',
 });
+
+// A message, or something to see once, is not continued after a drop.
+const LINK_LOST_TEXT = 'The connection was lost before this arrived. Send it again.';
 
 // A paused transfer that will not be continued: say why on its row.
 function settleDroppedResumable(rec, why) {
@@ -12042,8 +12196,19 @@ async function sendSelectedFile() {
     setStatus(gate.reason || 'Not ready to send');
     return;
   }
-  const shown = seenOnce ? await showKinds(pendingOutboundEntries) : null;
-  if (seenOnce && !shown) return;
+  let shown = null;
+  if (seenOnce) {
+    const chosen = pendingOutboundEntries;
+    const devices = targets.map((l) => l.peerSessionToken);
+    shown = await showKinds(chosen);
+    // Reading them takes a moment, in which the choice may change, or the connection.
+    if (!shown || pendingOutboundEntries !== chosen) return;
+    const now = getPageSendGate(seenOnceGateOptions());
+    if (!now.enabled || targets.some((l, i) => l.peerSessionToken !== devices[i])) {
+      setStatus(now.enabled ? OFFER_SETTLED_TEXT.different.outcome : now.reason);
+      return;
+    }
+  }
 
   const all = entriesToSend(pendingOutboundEntries.slice());
   const weight = sendWeight();
@@ -12473,9 +12638,10 @@ function renderScreenButton() {
 // to show a screen this browser cannot show live.
 function renderLiveCard() {
   if (!liveWhyEl) return;
-  const shown = [talkBtn, screenBtn, recordingBtn].filter((b) => b && !b.hidden);
+  const shown = [talkBtn, screenBtn, recordingBtn, boardBtn].filter((b) => b && !b.hidden);
   const off = shown.find((b) => b.disabled && b.title && !(b === talkBtn && callStarting));
-  const text = off ? off.title : shown.includes(recordingBtn) ? RECORDING_HOW : '';
+  if (talkBtn.disabled && !callStarting) callTrouble = '';
+  const text = callTrouble || (off ? off.title : shown.includes(recordingBtn) ? RECORDING_HOW : '');
   liveWhyEl.textContent = text;
   liveWhyEl.hidden = !text;
 }
@@ -12740,9 +12906,9 @@ function endShowing(l, st, outcome) {
 
 // The descriptions sent over the connection carry no addresses: the picture goes the way
 // the connection already does, and nothing new is learned about either network. Nor do they let
-// anybody on the way tell what is said (evenSound).
+// anybody on the way tell what is said (evenSound in transport.js).
 function overTheLink(sdp) {
-  return evenSound(sdp.replace(/^a=(?:candidate|end-of-candidates)\b.*\r?\n/gm, ''));
+  return agreed(sdp.replace(/^a=(?:candidate|end-of-candidates)\b.*\r?\n/gm, ''));
 }
 
 // This device's own description of the connection, set, and as it goes to the other device. A
@@ -13105,6 +13271,8 @@ function openScreenView(l, { picture, sound }) {
     playScreenSound();
   }
   renderScreenSound();
+  renderScreenPoint();
+  syncCallRoom();
   if (screenStopWatchingBtn) screenStopWatchingBtn.focus();
   if (E2E_STATE) E2E_STATE.screenWatching = true;
 }
@@ -13112,6 +13280,7 @@ function openScreenView(l, { picture, sound }) {
 // The first picture of a screen is there, or one of another size.
 function screenPictureCame(width, height) {
   screenViewEl.classList.add('has-picture');
+  renderScreenPoint();
   if (screenViewStateEl) screenViewStateEl.textContent = '';
   if (E2E_STATE) E2E_STATE.screenPicture = { width, height };
 }
@@ -13139,6 +13308,7 @@ function closeScreenView(l) {
   screenAudioEl.srcObject = null;
   renderScreenSound();
   screenViewEl.hidden = true;
+  syncCallRoom();
   if (screenViewStateEl) screenViewStateEl.textContent = '';
   if (E2E_STATE) E2E_STATE.screenWatching = false;
 }
@@ -13241,7 +13411,7 @@ if (screenVideoEl) {
   screenVideoEl.addEventListener('contextmenu', (event) => event.preventDefault());
 }
 document.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape' || !screenViewLink || document.fullscreenElement) return;
+  if (event.key !== 'Escape' || !screenViewLink || document.fullscreenElement || boardView?.visible) return;
   // This Esc was for the screen, not for a quick exit.
   event.preventDefault();
   stopWatching(screenViewLink);
@@ -13268,6 +13438,13 @@ document.addEventListener('keydown', (event) => {
  * turned on or off, or switched, changes what one of them sends; the connection is not
  * described again.
  */
+const CALL_IS_LIVE = 'Live, and never recorded';
+// What keeps this device from being heard, as the call itself says it (renderCallNotice).
+const MIC_MUTED = 'Your microphone is muted in this device’s settings, so nobody hears you.';
+const MIC_SILENT = 'Nothing is heard from your microphone. If you are speaking, turn it up in this device’s sound settings.';
+const MIC_SILENT_AFTER_MS = 6 * 1000;
+const OUTPUT_LOST = 'The sound output of this device failed, so you may hear nobody. Check it in this device’s sound settings, then open this page again.';
+const NEAR_EACH_OTHER = 'These devices hear each other, so the sound is kept low. Use headphones, or take one to another room.';
 const CALL_MESSAGES = new Set(['ring', 'pickup', 'connect', 'decline', 'engaged', 'hangup', 'mic', 'cam', 'group']);
 const CALL_RING_MS = 45 * 1000;
 // The device called gives up a little later than the one calling, which says when it does.
@@ -13364,17 +13541,17 @@ function talkWhyNot() {
   return 'Once the two devices are connected and checked';
 }
 
-function stopTracks(stream) {
-  for (const track of stream ? stream.getTracks() : []) track.stop();
-}
-
-// Asked for at once, while the press still counts as the person's own.
-function getMicrophone() {
-  if (IS_E2E && typeof window.__e2eMic === 'function') return window.__e2eMic();
-  return navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    video: false,
-  });
+// Asked for at once, while the press still counts as the person's own. Where there is none to be
+// had the call goes on all the same: the person hears and sees the others.
+async function getMicrophone() {
+  const ask = IS_E2E && typeof window.__e2eMic === 'function' ? window.__e2eMic
+    : () => navigator.mediaDevices.getUserMedia({ audio: MICROPHONE, video: false });
+  try {
+    return await Microphone.open(ask, micChanged, () => Math.max(0, ...liveLegs().map((leg) => leg.howl.peak)));
+  } catch (error) {
+    if (error && error.name === 'NotFoundError') return Microphone.none(whyNot(error, 'microphone'));
+    throw error;
+  }
 }
 
 function getCamera(facing) {
@@ -13398,6 +13575,7 @@ function callClock(ms) {
 // several in it.
 function newCall(mic = null, sound = null) {
   loadEvenSound();
+  callTrouble = '';
   return {
     legs: [],
     wanting: new Set(), // devices that called during it
@@ -13407,9 +13585,15 @@ function newCall(mic = null, sound = null) {
     cameras: 0,
     cameraBusy: false,
     muted: false,
+    // Since when this device's microphone has been on in the call.
+    openSince: 0,
+    // What the person last asked for and could not have, and why.
+    trouble: '',
     startedAt: 0,
     clock: null,
     sound,
+    // This device's voice as it was last shared out.
+    voice: null,
     mix: null,
     wall: null,
   };
@@ -13429,8 +13613,12 @@ function newLeg(l, role) {
     // How many others are in the call, as that device says and as it has been told.
     others: 0,
     told: 0,
+    // Whether nothing comes from this device's microphone, as it was last told.
+    toldOff: false,
     peerMuted: false,
     peerCamera: false,
+    // The browser holds the voice of this device back.
+    held: false,
     // What carries it, what it is given to send, and what plays and shows it.
     audio: null,
     video: null,
@@ -13454,6 +13642,19 @@ function callRingMs() {
   return Number.isFinite(t) && t > 0 ? t : CALL_RING_MS;
 }
 
+// The page's sound, which browsers start only from a press: a call through the relay or with several
+// others is played by it. One with a single other only listens by it for what comes round (howl.js),
+// and does without where it cannot be had.
+function soundForCall(needed) {
+  if (!needed && !canTurnDown()) return null;
+  try {
+    return holdSound();
+  } catch (error) {
+    if (needed) throw error;
+    return null;
+  }
+}
+
 async function startCall() {
   if (call) {
     hangUp();
@@ -13462,15 +13663,16 @@ async function startCall() {
   const targets = callTargets();
   if (callStarting || !targets.length) return;
   callStarting = true;
+  callTrouble = '';
   callWanted = new Map(targets.map((l) => [l, null]));
-  // Browsers start a page's sound only from a press: this one.
-  const sound = targets.length > 1 || targets[0].transport.relay ? holdSound() : null;
+  const sound = soundForCall(targets.length > 1 || targets[0].transport.relay);
   renderTalkButton();
   let mic = null;
   try {
     mic = await getMicrophone();
-  } catch {
-    setStatus('The microphone was not allowed, so no call was made');
+  } catch (error) {
+    callTrouble = `No call was made. ${whyNot(error, 'microphone')}`;
+    setStatus(callTrouble);
   } finally {
     callStarting = false;
   }
@@ -13479,8 +13681,8 @@ async function startCall() {
   callWanted = null;
   const ready = targets.filter((l) => links.includes(l) && canCall(l));
   // One with others in it is for the person to answer.
-  if (!mic || !mic.getAudioTracks()[0] || call || !ready.length || others) {
-    stopTracks(mic);
+  if (!mic || call || !ready.length || others) {
+    if (mic) mic.close();
     if (sound) sound.release();
     renderTalkButton();
     if (rung && !call && rung.transportOpen) ringIn(rung, others);
@@ -13570,25 +13772,23 @@ async function answerCall() {
   const c = call;
   const leg = c && c.legs[0];
   if (!leg || leg.role !== 'ringing' || callStarting) return;
-  if (leg.transport.relay) c.sound ||= holdSound();
+  c.sound ||= soundForCall(leg.transport.relay);
   if (!c.mic) {
     callStarting = true;
+    c.trouble = '';
     renderCall();
     let mic = null;
     try {
       mic = await getMicrophone();
-    } catch {} finally {
+    } catch (error) {
+      // It goes on ringing: once the microphone is allowed the person can answer.
+      c.trouble = whyNot(error, 'microphone');
+    } finally {
       callStarting = false;
     }
-    if (legOf(leg.link) !== leg || leg.role !== 'ringing') {
-      stopTracks(mic);
+    if (!mic || legOf(leg.link) !== leg || leg.role !== 'ringing') {
+      if (mic) mic.close();
       renderCall();
-      return;
-    }
-    if (!mic || !mic.getAudioTracks()[0]) {
-      stopTracks(mic);
-      sendLiveMessage(leg.link, { t: 'hangup' });
-      endLeg(leg, 'The microphone was not allowed, so the call could not start.');
       return;
     }
     c.mic = mic;
@@ -13758,6 +13958,7 @@ function goLive(leg) {
   leg.startedAt = Date.now();
   if (!call.startedAt) {
     call.startedAt = leg.startedAt;
+    call.openSince = leg.startedAt;
     call.clock = setInterval(renderCallClock, 1000);
   }
   const speaker = new Audio();
@@ -13775,18 +13976,71 @@ function goLive(leg) {
   face.setAttribute('aria-label', 'The other device’s camera');
   face.hidden = true;
   callFacesEl.append(face, speaker);
-  speaker.play().catch(() => {});
+  Object.assign(leg, { speaker, face, howl: new Howl((times) => { speaker.volume = times; }) });
+  listenTo(leg);
+  hearThem(leg);
   if (!canvas) face.play().catch(() => {});
-  Object.assign(leg, { speaker, face });
   leg.row.setStatus('Talking');
   leg.row.setOutcome('Live, and never recorded.', { ok: true });
   addActivity('transfer', 'Talking live with the other device');
   shareOut();
-  if (call.muted) sendLiveMessage(leg.link, { t: 'mic', on: false });
+  tellMic();
   if (leg.peerCamera) expectFace(leg);
   syncTransferWakeLock();
   renderCall();
 }
+
+// Plays the voice of one device. A browser may hold a page's sound back until the person presses
+// something on it: the call says so, and every press tries again.
+async function hearThem(leg) {
+  let held = false;
+  try {
+    await leg.speaker.play();
+  } catch (error) {
+    held = error.name === 'NotAllowedError';
+  }
+  if (leg.held === held || legOf(leg.link) !== leg) return;
+  leg.held = held;
+  renderCall();
+}
+
+// Two devices in one room would howl (howl.js): each turns down what it plays when it comes round.
+function listenTo({ howl, audio: { receiver } }) {
+  if (!canTurnDown() || !call.sound) return;
+  const { ctx } = call.sound;
+  try {
+    howl.listen(ctx, receiver.node || ctx.createMediaStreamSource(new MediaStream([receiver.track])));
+  } catch {
+    // It is heard all the same.
+  }
+}
+
+for (const press of ['click', 'keydown']) {
+  document.addEventListener(press, () => {
+    for (const leg of liveLegs()) if (leg.held) hearThem(leg);
+  }, true);
+}
+
+// The sound output of this device failed, and the page's sound goes on without it: what plays
+// that sound or mixes it takes the new one, so that the others still hear this device.
+onNewSound(() => {
+  outputLost = true;
+  const watched = screenLinks.get(screenViewLink);
+  if (watched && watched.sound && watched.transport.relay) {
+    screenAudioEl.srcObject = new MediaStream([watched.sound.receiver.track]);
+    if (!screenAudioEl.muted) playScreenSound();
+  }
+  if (!call || !call.mic) return;
+  for (const leg of liveLegs()) {
+    listenTo(leg);
+    if (!leg.transport.relay) continue;
+    leg.speaker.srcObject = new MediaStream([leg.audio.receiver.track]);
+    hearThem(leg);
+  }
+  endMix();
+  shareOut();
+  renderCall();
+});
 
 // Tells each device how many others hear it: one in the call, those in it with it; one still
 // asked, everyone asked, as any of them may be in the call by the time it answers.
@@ -13807,9 +14061,10 @@ function shareOut() {
   tellCounts();
   const legs = call.legs.filter((leg) => leg.audio);
   const others = legs.length - 1;
-  const [voice] = call.mic.getAudioTracks();
+  call.voice = call.mic.track;
+  call.mic.guard(legs.some((leg) => !peerSupportsFeature(leg.link.peerCapabilities, FEATURE_HOWL)));
   if (others > 0 && !call.mix) {
-    call.mix = new VoiceMix(call.sound.ctx, voice);
+    call.mix = new VoiceMix(call.sound.ctx, call.voice);
     // A browser that scrambles what a page reads off a canvas passes no pictures on: each device
     // is sent this one's camera alone.
     call.wall = canvasReadsBack() ? new PictureWall() : null;
@@ -13820,7 +14075,7 @@ function shareOut() {
     call.wall.show(pictures);
   }
   for (const leg of legs) {
-    give(leg, 'voice', leg.audio, others > 0 ? call.mix.without(leg, leg.audio.receiver.track) : voice);
+    give(leg, 'voice', leg.audio, others > 0 ? call.mix.without(leg, leg.audio.receiver.track) : call.voice);
     const picture = others > 0 && call.wall ? call.wall.without(leg) : call.camera;
     if (!!picture !== !!leg.picture) sendLiveMessage(leg.link, { t: 'cam', on: !!picture });
     give(leg, 'picture', leg.video, picture);
@@ -13885,6 +14140,7 @@ function endLeg(leg, outcome) {
 
 function closeLeg(leg, outcome) {
   clearTimeout(leg.timer);
+  if (leg.howl) leg.howl.stop();
   if (call.mix) call.mix.remove(leg);
   if (call.wall) call.wall.remove(leg);
   // A request for the call still unanswered waits for its answer (askSettled).
@@ -13904,7 +14160,7 @@ function closeLeg(leg, outcome) {
 function finishCall() {
   endMix();
   clearInterval(call.clock);
-  stopTracks(call.mic);
+  if (call.mic) call.mic.close();
   if (call.camera) call.camera.stop();
   if (call.sound) call.sound.release();
   callSelfEl.srcObject = null;
@@ -13917,8 +14173,47 @@ function toggleMute() {
   const live = liveLegs();
   if (!live.length) return;
   call.muted = !call.muted;
-  for (const track of call.mic.getAudioTracks()) track.enabled = !call.muted;
-  for (const leg of live) sendLiveMessage(leg.link, { t: 'mic', on: !call.muted });
+  call.mic.turn(!call.muted);
+  call.openSince = Date.now();
+  tellMic();
+  renderCall();
+}
+
+// Each device is told when nothing comes from this one's microphone, turned off here or in the
+// device's settings, and when it is on again.
+function tellMic() {
+  const { mic } = call;
+  const off = call.muted || mic.muted || !mic.track;
+  for (const leg of liveLegs()) {
+    if (leg.toldOff === off) continue;
+    leg.toldOff = off;
+    sendLiveMessage(leg.link, { t: 'mic', on: !off });
+  }
+}
+
+// The microphone was muted in the device's settings, or is on again; something came from it for
+// the first time; it goes through the page from now on (howl.js); or it was unplugged, and the call
+// takes the one there is now.
+async function micChanged() {
+  const c = call;
+  if (!c || !c.mic) return;
+  if (c.mic.gone) {
+    c.mic.close();
+    const mic = await getMicrophone().catch((error) => Microphone.none(whyNot(error, 'microphone')));
+    if (call !== c) {
+      mic.close();
+      return;
+    }
+    c.mic = mic;
+    mic.turn(!c.muted);
+    c.openSince = Date.now();
+  }
+  // The voices are mixed anew, with the new one among them.
+  if (c.voice !== c.mic.track) {
+    endMix();
+    shareOut();
+  }
+  tellMic();
   renderCall();
 }
 
@@ -13928,6 +14223,7 @@ async function setCamera(facing) {
   const c = call;
   if (!callIsLive() || c.cameraBusy) return;
   c.cameraBusy = true;
+  c.trouble = '';
   const last = c.camera;
   if (last) last.stop();
   try {
@@ -13940,10 +14236,17 @@ async function setCamera(facing) {
     const [track] = stream.getVideoTracks();
     // The call ended while the camera was being turned on: it goes off at once.
     if (call !== c || !track) {
-      stopTracks(stream);
+      for (const one of stream.getTracks()) one.stop();
       return;
     }
     try { track.contentHint = 'motion'; } catch {}
+    track.onended = () => {
+      if (call !== c || c.camera !== track) return;
+      c.camera = null;
+      c.trouble = 'Your camera was unplugged or turned off.';
+      shareOut();
+      renderCall();
+    };
     c.camera = track;
     c.facing = facing;
     // A phone's front and back cameras: offered to switch between once there is more than one.
@@ -13951,8 +14254,8 @@ async function setCamera(facing) {
       c.cameras = devices.filter((d) => d.kind === 'videoinput').length;
       if (call === c) renderCall();
     }).catch(() => {});
-  } catch {
-    if (!last) setStatus('The camera was not allowed');
+  } catch (error) {
+    c.trouble = whyNot(error, 'camera');
     c.camera = null;
   } finally {
     c.cameraBusy = false;
@@ -13968,6 +14271,28 @@ function renderCallClock() {
   const live = callIsLive();
   callClockEl.hidden = !live;
   callClockEl.textContent = live ? callClock(Date.now() - call.startedAt) : '';
+  renderCallNotice();
+}
+
+// What keeps this device from being heard or seen, or the others from being heard, and what the
+// person can do about it.
+function renderCallNotice() {
+  const says = [];
+  if (call) {
+    const { mic, muted, openSince } = call;
+    if (mic && !mic.track) says.push(`${mic.why} You hear them, and they cannot hear you.`);
+    else if (mic && mic.muted) says.push(MIC_MUTED);
+    else if (mic && !mic.heard && !muted && openSince && Date.now() - openSince > MIC_SILENT_AFTER_MS) says.push(MIC_SILENT);
+    if ((mic && mic.near) || liveLegs().some((leg) => leg.howl.near)) says.push(NEAR_EACH_OTHER);
+    if (outputLost) says.push(OUTPUT_LOST);
+    if (call.legs.some((leg) => leg.held)) says.push('The browser holds their voice back until you press something here.');
+    if (call.trouble) says.push(call.trouble);
+  }
+  if (says.join() === callNoticeEl.dataset.says) return;
+  callNoticeEl.dataset.says = says.join();
+  callNoticeEl.replaceChildren(...says.map((text) => Object.assign(document.createElement('p'), { textContent: text })));
+  callNoticeEl.hidden = !says.length;
+  syncCallRoom();
 }
 
 function renderCall() {
@@ -14004,7 +14329,7 @@ function renderCall() {
   else if (role === 'ringing') state = `${othersText(leg)}Nothing is sent until you answer, and nothing of it is kept.`;
   else if (role === 'answering') state = 'Connecting…';
   else {
-    const parts = ['Live, and never recorded'];
+    const parts = [CALL_IS_LIVE];
     if (call.muted) parts.push('your microphone is off');
     if (leg.peerMuted && !several && !leg.others) parts.push('their microphone is off');
     state = othersText(leg) + parts.join(' · ');
@@ -14014,7 +14339,7 @@ function renderCall() {
   callAnswerBtn.hidden = role !== 'ringing';
   callAnswerBtn.disabled = callStarting;
   callDeclineBtn.hidden = role !== 'ringing';
-  callMuteBtn.hidden = !live.length;
+  callMuteBtn.hidden = !live.length || !call.mic.track;
   callMuteBtn.textContent = call.muted ? 'Unmute' : 'Mute';
   callMuteBtn.setAttribute('aria-pressed', String(call.muted));
   callCameraBtn.hidden = !live.length;
@@ -14117,9 +14442,14 @@ function renderPeople() {
   }
 }
 
-// The page keeps room at its foot for the call, so that nothing stays under it.
+// The page keeps room at its foot for the call, so that nothing stays under it. Beside the shared
+// page or a screen being watched the call makes itself small.
 function syncCallRoom() {
-  const room = callViewEl && !callViewEl.hidden ? callViewEl.offsetHeight + 24 : 0;
+  if (!callViewEl) return;
+  callViewEl.classList.toggle('is-telling', callStateEl.textContent !== CALL_IS_LIVE || !callNoticeEl.hidden);
+  callViewEl.classList.toggle('is-beside', call?.legs.length > 0 && !callViewEl.classList.contains('is-ringing')
+    && (!!boardView?.visible || !!screenViewLink));
+  const room = callViewEl.hidden ? 0 : callViewEl.offsetHeight + 24;
   document.documentElement.style.setProperty('--call-room', `${room}px`);
 }
 
@@ -14303,7 +14633,9 @@ const OFFER_SETTLED_TEXT = Object.freeze({
   different: { status: 'Not sent', outcome: 'A different device connected, so these files were not offered to it. Send them again if it should have them.' },
   failed: { status: 'Not sent', outcome: 'The other device could not take the offer. Send the files again.' },
   changed: { status: 'Not sent', outcome: 'The connection changed before the other device answered, so nothing was sent. Send the files again.' },
+  gone: { status: 'Not sent', outcome: 'The other device is no longer connected. Nothing was sent.' },
 });
+const OFFER_FROM_GONE_TEXT = 'The device that offered these files is no longer connected.';
 
 // The name this device gives an incoming file: its folder path, or else its name. Applied
 // alike to a file's metadata and to the list in an offer, so that the two compare.
@@ -14926,6 +15258,292 @@ window.addEventListener('online', () => {
 });
 window.addEventListener('offline', () => renderExperience());
 
+/* ---------- Write and draw (Stage 52) ----------
+ *
+ * One page that this device and those it is connected to write and draw on together, beside a call
+ * or without one, and point at things on: a picture, or what the other device's screen shows. A
+ * device is asked first, and nothing is sent until it opens the page. board-session.js knows who
+ * has it open and what they are told, board-view.js shows it. It is in the memory of the devices
+ * that have it open and nowhere else: closing it wipes it, and so does the end of the session,
+ * unless somebody is looking at it, who may still save it.
+ */
+const BOARD_WHY = 'To write and draw together, both devices need an up-to-date browser and Atonashi';
+const BOARD_STATES = Object.freeze({
+  asked: ['Asked to open it', 'Nothing is sent until they open it.'],
+  in: ['Has it open', 'What is written and drawn on it shows on every device that has it open, live. Nothing of it is kept.'],
+  away: ['Reconnecting…', 'The page goes on where it was once the connection is back.'],
+  held: ['Waiting', 'The page goes on where it was once the passphrases match.'],
+});
+const BOARD_ENDED = Object.freeze({
+  no: 'They chose not to open it. Nothing was sent.',
+  left: 'They closed it.',
+  gone: 'The connection to this device ended.',
+  closed: 'You closed it. Nothing of it was kept.',
+});
+// The ink a device begins with, by how many have joined the one that made the room before it.
+const BOARD_INKS = Object.freeze([2, 1, 3, 4]);
+
+// Whether what is on a page can go to this device now: over a connection that is checked.
+function canShareBoard(l) {
+  return !!l.peerSessionToken && l.getSendGateState({ text: true }).enabled
+    && peerSupportsFeature(l.peerCapabilities, FEATURE_BOARD) && peerSupportsFeature(localCapabilities(), FEATURE_BOARD);
+}
+
+// The connection is there, and the passphrase was changed on one of the two devices.
+const passphrasesDiffer = (l) => ['peer-missing', 'mismatch', 'needed'].includes(l.getSecurityState().key);
+
+// Each connection that is ready for the page, or no longer is: a page both still have goes on.
+function followBoardLinks() {
+  for (const l of links) {
+    if (canShareBoard(l)) {
+      l.takeEarlyBoardFrames();
+      board.linkReady(l);
+    } else {
+      board.linkGone(l);
+    }
+  }
+  renderBoard();
+}
+
+// Whether this browser gives back what is drawn, as pictures need (Tor Browser does not).
+let picturesRead = null;
+function readsPictures() {
+  picturesRead ??= canvasReadsBack();
+  return picturesRead;
+}
+
+const isPicture = (file) => file.type.startsWith('image/');
+
+function shownBoard() {
+  boardView ||= new BoardView(boardViewEl, board, {
+    // A call, and the warning before the page forgets, stay in reach.
+    apart: [callViewEl, idleWarningEl],
+    pictures: readsPictures(),
+    save: (blob) => {
+      const url = URL.createObjectURL(blob);
+      triggerBrowserDownload(url, 'page.png');
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    },
+    onShown: () => {
+      renderBoard();
+      syncCallRoom();
+      // What is in view and what is not is found out anew.
+      for (const el of awaited.keys()) {
+        awaitedSight.unobserve(el);
+        awaitedSight.observe(el);
+      }
+    },
+  });
+  return boardView;
+}
+
+function writeAndDraw() {
+  const [asking] = board.asks.keys();
+  if (board.board) {
+    shownBoard().show(boardBtn);
+  } else if (asking) {
+    answerBoard(asking, true);
+  } else {
+    const able = sendTargets().filter(canShareBoard);
+    if (able.length) openBoard(window.matchMedia('(max-width: 760px) and (orientation: portrait)').matches, able, boardBtn);
+  }
+}
+
+function openBoard(tall, asked, opener) {
+  board.open(tall);
+  shownBoard().chooseInk(givesWay() ? BOARD_INKS[0] : 0);
+  for (const l of asked) askToBoard(l);
+  shownBoard().show(opener);
+  addActivity('transfer', 'Opened a page to write and draw on');
+}
+
+function askToBoard(l) {
+  boardRows.set(l, { row: screenRow(l, 'out', 'Shared page'), state: '' });
+  board.ask(l);
+}
+
+// Whoever is asked to a page is told first who else sees it.
+function seenToo({ others }) {
+  if (!others) return '';
+  return others === 1 ? '1 more device sees it too. ' : `${others} more devices see it too. `;
+}
+
+// Another device asks this one to open its page; `ask` is null once it no longer does.
+function boardAsked(l, ask) {
+  if (!ask) {
+    endBoardRow(l, 'Ended', 'The other device no longer asks. Nothing was sent.');
+    return;
+  }
+  const it = boardRows.get(l);
+  const outcome = `The other device wants to write and draw with you on one page. ${seenToo(ask)}Nothing is sent until you open it, and nothing of it is kept.`;
+  // Asked again: to a page that has replaced the one before, or that more or fewer see by now.
+  if (it && !it.state) {
+    it.row.setOutcome(outcome);
+    return;
+  }
+  // Asked from here before, it answers with a question of its own: to a page that others see.
+  const row = it ? it.row : screenRow(l, 'in', 'A page to write and draw on');
+  boardRows.set(l, { row, state: '' });
+  row.setStatus('Waiting for you');
+  row.setOutcome(outcome);
+  row.setActions([
+    { label: 'Open it', title: 'Open the page: both of you can write and draw on it', primary: true, onClick: () => { answerBoard(l, true); } },
+    { label: 'No thanks', title: 'Do not open the page', onClick: () => { answerBoard(l, false); } },
+  ]);
+  row.setAwaited('A page to write and draw on', { answer: true });
+  tellArrival('board');
+}
+
+function answerBoard(l, yes) {
+  const ask = board.asks.get(l);
+  if (!ask) return;
+  const { row } = boardRows.get(l);
+  row.setActions([]);
+  row.setAwaited();
+  if (!yes) endBoardRow(l, 'Declined', 'Not opened. Nothing was sent.');
+  board.answer(l, yes);
+  if (!yes) return;
+  shownBoard().chooseInk(givesWay() ? BOARD_INKS[ask.others % BOARD_INKS.length] : 0);
+  shownBoard().show(boardBtn);
+}
+
+function boardOpened(l) {
+  addActivity('transfer', `${deviceLabel(l)} has the shared page open`);
+}
+
+function boardEnded(l, why) {
+  endBoardRow(l, 'Ended', BOARD_ENDED[why]);
+}
+
+function endBoardRow(l, status, outcome) {
+  const { row } = boardRows.get(l) || {};
+  boardRows.delete(l);
+  if (!row) return;
+  row.setActions([]);
+  row.setAwaited();
+  row.setStatus(status);
+  row.setOutcome(outcome);
+}
+
+function boardWho() {
+  const here = board.with('in');
+  const [asked, away] = [board.with('asked'), board.with('away')];
+  if (here.some((l) => board.peers.get(l).coming)) return 'A picture is coming…';
+  const name = deviceLabel(here[0] || away[0] || asked[0], 'the other device');
+  if (here.length) return board.others > 1 ? `With ${board.others} devices` : `With ${name}`;
+  if (away.length) return passphrasesDiffer(away[0]) ? 'The passphrases do not match' : `Connecting to ${name} again…`;
+  if (asked.length) return asked.length > 1 ? `Waiting for ${asked.length} devices to open it` : `Waiting for ${name} to open it`;
+  return 'Nobody else has this page open';
+}
+
+// Over the page: a device that asks to share one, or else whatever arrived under it.
+function boardQuestion() {
+  const [[l, ask] = []] = board.asks;
+  if (l) {
+    // The device comes onto this page, or this one goes along to the other's (BoardSession.answer).
+    const stays = !board.met || (!givesWay() && board.others > 0);
+    const name = deviceLabel(l);
+    return {
+      text: (stays ? `${name} wants to write and draw with you. ${seenToo(ask)}` : `${name} asks you to a new page. ${seenToo(ask)}Opening it closes this one.`).trim(),
+      yes: 'Open it',
+      no: 'No thanks',
+      onYes: () => answerBoard(l, true),
+      onNo: () => answerBoard(l, false),
+    };
+  }
+  const there = [...awaited].filter(([, it]) => !it.later);
+  const [el, it] = there.find(([, one]) => one.answer) || there[0] || [];
+  if (!el) return null;
+  return {
+    text: it.words,
+    yes: 'Go there',
+    no: 'Later',
+    onYes: () => {
+      shownBoard().hide();
+      goThere(el);
+    },
+    onNo: () => {
+      it.later = true;
+      renderBoard();
+    },
+  };
+}
+
+function renderBoard() {
+  for (const l of links) l.setPageBeside(board.peers.get(l)?.state === 'in');
+  for (const [l, peer] of board.peers) {
+    const state = peer.state === 'away' && passphrasesDiffer(l) ? 'held' : peer.state;
+    const it = boardRows.get(l);
+    if (!it || it.state === state) continue;
+    it.state = state;
+    const [status, outcome] = BOARD_STATES[state];
+    it.row.setStatus(status);
+    it.row.setOutcome(outcome, { ok: state === 'in' });
+  }
+  const able = links.filter((l) => canShareBoard(l) && !board.asks.has(l));
+  if (boardBtn) {
+    const ready = !!board.board || board.asks.size > 0 || sendTargets().some((l) => able.includes(l));
+    boardBtn.hidden = !board.board && !anyLinkOpen();
+    boardBtn.disabled = !ready;
+    boardBtn.textContent = board.board ? 'Back to the page' : 'Write and draw';
+    boardBtn.title = ready ? 'One page for all of you, live: nothing is sent until they open it' : boardWhyNot();
+    renderLiveCard();
+  }
+  renderScreenPoint();
+  if (!boardView) return;
+  const left = able.find((l) => !board.peers.has(l));
+  boardView.render({
+    who: boardWho(),
+    question: boardQuestion(),
+    bring: left ? { text: `Bring in ${deviceLabel(left, 'the other device')}`, onClick: () => askToBoard(left) } : null,
+  });
+}
+
+function boardWhyNot() {
+  const open = sendTargets().filter((l) => l.transportOpen && l.peerCapabilities);
+  const cannot = open.length && open.every((l) => ![l.peerCapabilities, localCapabilities()].every((caps) => peerSupportsFeature(caps, FEATURE_BOARD)));
+  return cannot ? BOARD_WHY : 'Once the two devices are connected and checked';
+}
+
+// What a screen shows just now is taken onto the page, to be pointed at and drawn on there: only
+// when nobody but the device whose screen it is sees the page.
+function renderScreenPoint() {
+  if (!screenPointBtn) return;
+  const l = screenViewLink;
+  screenPointBtn.hidden = !l || !canShareBoard(l) || !readsPictures();
+  screenPointBtn.disabled = !screenViewEl.classList.contains('has-picture')
+    || board.others > 1 || board.with('in').some((other) => other !== l) || board.with('asked').some((other) => other !== l);
+}
+
+function pointAtScreen() {
+  const l = screenViewLink;
+  const st = screenLinks.get(l);
+  if (!st || !st.picture) return;
+  const picture = st.picture.receiver.canvas || screenVideoEl;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (!board.board) openBoard((picture.videoHeight || picture.height) > (picture.videoWidth || picture.width), [l], screenPointBtn);
+  else if (!board.peers.has(l)) askToBoard(l);
+  shownBoard().show(screenPointBtn);
+  shownBoard().addPicture(picture, { anew: true });
+  shownBoard().choose('point');
+}
+
+if (boardBtn) boardBtn.onclick = writeAndDraw;
+if (screenPointBtn) screenPointBtn.onclick = pointAtScreen;
+// Tests compare the page of one device with another's.
+if (E2E_STATE) {
+  E2E_STATE.board = () => {
+    const page = board.board;
+    return page && {
+      id: page.id,
+      items: [...page.items.values()].sort((a, b) => (a.id < b.id ? -1 : 1)).map(({ id, i, n, p, x, y, s }) => ({ id, i, n, p, x, y, s })),
+      picture: page.picture && [page.picture.at, page.picture.id, page.picture.bytes ? page.picture.bytes.length : 0],
+      others: board.others,
+      visible: shownBoard().visible,
+    };
+  };
+}
+
 /* ---------- Cleanup ---------- */
 
 function cleanup() {
@@ -14969,6 +15587,9 @@ function cleanup() {
   for (const l of links) l.destroy();
   link = createPeerLink();
   links = [link];
+  // Stage 52: whoever is looking at the shared page may still save it.
+  board.keep(links);
+  if (!boardView?.visible || board.board.empty) board.close();
   roomSeats = DEFAULT_ROOM_SEATS;
   hostKey = null;
   renderDevices();
@@ -15283,6 +15904,12 @@ async function handleSendDrop(event) {
   if (!isFileDragEvent(event)) return;
   event.preventDefault();
   endFileDrag();
+  if (boardView?.visible) {
+    const picture = [...event.dataTransfer.files].find(isPicture);
+    if (picture) boardView.addPicture(picture);
+    else boardView.say('Only pictures go onto the page. Press Hide to send any other file.');
+    return;
+  }
   if (!canTakeDroppedFiles()) return;
 
   let entries = [];
@@ -15404,10 +16031,20 @@ function showReceivedMessage(row, text) {
 // Pasted files (a screenshot, files copied in a file manager) are chosen as if dropped;
 // pasted text outside a text field goes into the message box.
 function handlePaste(event) {
-  if (!anyLinkOpen() || !event.clipboardData) return;
+  if (!event.clipboardData) return;
   const target = event.target instanceof Element ? event.target : null;
   const inField = !!(target && target.closest('input, textarea, [contenteditable]'));
   const files = Array.from(event.clipboardData.files || []);
+  // On the shared page, while it is on the screen, pictures and words go there (Stage 52).
+  if (boardView?.visible) {
+    const picture = files.find(isPicture);
+    if (!picture && inField) return;
+    event.preventDefault();
+    if (picture) boardView.addPicture(picture);
+    else boardView.paste(event.clipboardData.getData('text/plain'));
+    return;
+  }
+  if (!anyLinkOpen()) return;
   if (files.length > 0) {
     if (inField && target !== messageInputEl) return;
     event.preventDefault();
@@ -15928,7 +16565,7 @@ document.addEventListener('keydown', (event) => {
 // the page really goes.
 window.addEventListener('beforeunload', (event) => {
   if (quickExiting) return;
-  if (!hasLiveTransfers() && !(sealSheet && sealSheet.busy) && !callIsLive()
+  if (!hasLiveTransfers() && !(sealSheet && sealSheet.busy) && !callIsLive() && !boardView?.onlyHere
     && !links.some((l) => l.outboundResumables.size > 0 || l.inboundPartials.size > 0)) return;
   event.preventDefault();
   // Legacy browsers need a return value to show their own generic prompt.
@@ -15944,10 +16581,12 @@ window.addEventListener('pagehide', () => {
 });
 
 // Stage 45: a sealed file's words, and whatever the sheet held, go with the page. They do not
-// belong to a session, so a session ending leaves them be. So do a sealed note's (Stage 46).
+// belong to a session, so a session ending leaves them be. So do a sealed note's (Stage 46), and
+// the shared page somebody was looking at when its session ended (Stage 52).
 function forgetSealed() {
   if (sealSheet) sealSheet.close();
   if (noteSheet) noteSheet.close();
+  board.close();
 }
 
 /* ---------- Forgets on its own (Stage 38) ----------
@@ -15978,7 +16617,7 @@ function idleBusy() {
 
 // A page that never had a session or a file has nothing to forget.
 function somethingToForget() {
-  if (activeRoomId || offline || messageInputEl.value || (sealSheet && sealSheet.isOpen) || (noteSheet && noteSheet.isOpen)
+  if (activeRoomId || offline || messageInputEl.value || board.board || (sealSheet && sealSheet.isOpen) || (noteSheet && noteSheet.isOpen)
     || (Array.isArray(pendingOutboundEntries) && pendingOutboundEntries.length > 0)) idleTouched = true;
   return idleTouched;
 }

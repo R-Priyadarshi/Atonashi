@@ -73,6 +73,9 @@ const KEY_INFO_LABEL = _enc.encode('ephera/key/v1');
 const FINGERPRINT_LABEL = _enc.encode('ephera/fingerprint/v1');
 const PQ_SECRET_BYTES = 32;
 const FINGERPRINT_BYTES = 32;
+// Agreed on since the app has its present name.
+const BOARD_LABEL = _enc.encode('atonashi/board/v1');
+const BOARD_HEAD_BYTES = 4;
 const GCM_NONCE_BYTES = 12;
 // A fingerprint as sent: its nonce, the 32 bytes encrypted, and the tag.
 const SEALED_FINGERPRINT_BYTES = GCM_NONCE_BYTES + FINGERPRINT_BYTES + GCM_TAG_BYTES;
@@ -326,7 +329,11 @@ async function deriveTransferKey(linkSecret, senderNonce, receiverNonce, transfe
  * and connection. A fingerprint may be told again after a reconnection, so each note has
  * a random nonce rather than a counter.
  */
-async function deriveFingerprintKey(linkSecret, senderNonce, receiverNonce) {
+function deriveFingerprintKey(linkSecret, senderNonce, receiverNonce) {
+  return deriveDirectionKey(FINGERPRINT_LABEL, linkSecret, senderNonce, receiverNonce);
+}
+
+async function deriveDirectionKey(label, linkSecret, senderNonce, receiverNonce) {
   _requireWebCrypto();
 
   if (!linkSecret) throw new Error('Link secret required');
@@ -338,7 +345,7 @@ async function deriveFingerprintKey(linkSecret, senderNonce, receiverNonce) {
       name: 'HKDF',
       hash: 'SHA-256',
       salt: HKDF_SALT,
-      info: concatBytes(FINGERPRINT_LABEL, senderNonce, receiverNonce),
+      info: concatBytes(label, senderNonce, receiverNonce),
     },
     linkSecret,
     { name: 'AES-GCM', length: 256 },
@@ -371,6 +378,39 @@ async function openFingerprint(key, fileId, sealed) {
     sealed.subarray(GCM_NONCE_BYTES)
   );
   return new Uint8Array(digest);
+}
+
+/**
+ * Stage 52: the key for what one device tells the other about the page they share, one per
+ * direction and connection.
+ */
+function deriveBoardKey(linkSecret, senderNonce, receiverNonce) {
+  return deriveDirectionKey(BOARD_LABEL, linkSecret, senderNonce, receiverNonce);
+}
+
+/**
+ * A message carries its number, which makes up the nonce: none may ever be used twice with one key,
+ * and the one who opens it takes each once, in order.
+ */
+function boardNonce(head) {
+  const nonce = new Uint8Array(GCM_NONCE_BYTES);
+  nonce.set(head, GCM_NONCE_BYTES - BOARD_HEAD_BYTES);
+  return nonce;
+}
+
+async function sealBoardMessage(key, number, bytes) {
+  _requireWebCrypto();
+  if (!Number.isInteger(number) || number < 0 || number > 0xffffffff) throw new Error('Invalid board message');
+  const head = new Uint8Array([number >>> 24, number >>> 16, number >>> 8, number]);
+  return concatBytes(head, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: boardNonce(head), tagLength: 128 }, key, bytes)));
+}
+
+async function openBoardMessage(key, sealed) {
+  _requireWebCrypto();
+  if (!(sealed instanceof Uint8Array) || sealed.byteLength < BOARD_HEAD_BYTES + GCM_TAG_BYTES) throw new Error('Invalid board message');
+  const head = sealed.subarray(0, BOARD_HEAD_BYTES);
+  const bytes = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: boardNonce(head), tagLength: 128 }, key, sealed.subarray(BOARD_HEAD_BYTES));
+  return { number: new DataView(head.buffer, head.byteOffset).getUint32(0), bytes: new Uint8Array(bytes) };
 }
 
 async function encryptChunk(key, transferId, chunkIndex, plaintextU8) {
@@ -514,6 +554,9 @@ export {
   deriveFingerprintKey,
   sealFingerprint,
   openFingerprint,
+  deriveBoardKey,
+  sealBoardMessage,
+  openBoardMessage,
   PQ_SECRET_BYTES,
   FINGERPRINT_BYTES,
   SEALED_FINGERPRINT_BYTES,

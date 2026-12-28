@@ -598,6 +598,38 @@ body.body-shell-dashboard {
   -webkit-user-select: all;
 }
 
+/* The words split among three people (Stage 52): a line for each, their words under their number
+   and the button beside both. */
+.seal-shares {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seal-shares li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 14px;
+  padding: 12px 0;
+  border-top: var(--hairline) solid var(--line);
+}
+
+.seal-shares li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.seal-shares .btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.seal-shares .seal-words-value {
+  font-size: 1.05rem;
+}
+
 .status-line.seal-state-warn {
   color: var(--warn);
 }
@@ -627,9 +659,22 @@ body.body-shell-dashboard {
 }
 
 .screen-view-title {
-  flex: 1 1 12rem;
+  flex: 1 1 8rem;
   margin: 0;
   font-weight: 600;
+}
+
+/* In a narrow window the buttons share the lines below its name. */
+@media (max-width: 519.98px) {
+  .screen-view-title {
+    flex-basis: 100%;
+  }
+
+  .screen-view-bar .btn {
+    flex: 1 1 auto;
+    padding: 0 8px;
+    font-size: 0.88rem;
+  }
 }
 
 .screen-video {
@@ -663,6 +708,719 @@ body.body-shell-dashboard {
 .screen-view-state:empty,
 .screen-view.has-picture .screen-view-state {
   display: none;
+}
+
+/* ---------- The shared page (Stage 52) ----------
+   A sheet of paper with the same inks on every device, whatever its theme: "the red line" is red
+   for everybody. Its tools take the room there is: beside a call in a wide window, above it in any
+   other. */
+
+.board-view {
+  --paper: #fdfcf8;
+  --ink-0: #1f1b16;
+  --ink-1: #c0262d;
+  --ink-2: #0b5cad;
+  --ink-3: #0a7346;
+  --ink-4: #a15000;
+  position: fixed;
+  inset: 0;
+  z-index: 61;
+  padding: 14px 16px 10px;
+  background: var(--bg);
+  container-type: inline-size;
+}
+
+.board-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* A call lies beside the page, and beside a screen being watched, and covers neither: at the side
+   of a wide window, at the foot of any other. */
+@media (min-width: 1000px) and (min-aspect-ratio: 8/5) {
+  .board-view:has(~ .call-view:not([hidden])),
+  .screen-view:not(:fullscreen):has(~ .call-view:not([hidden])) {
+    padding-right: 452px;
+  }
+}
+
+@media (max-width: 999.98px), not all and (min-aspect-ratio: 8/5) {
+  .board-view {
+    padding-bottom: calc(10px + var(--call-room, 0px));
+  }
+
+  .screen-view:not(:fullscreen) {
+    padding-bottom: calc(16px + var(--call-room, 0px));
+  }
+}
+
+/* What may be hidden leaves no gap: each row brings its own. */
+.board-frame {
+  --gap: 10px;
+  display: grid;
+  grid-template:
+    'copy bring extra ways' auto
+    'tools tools tools tools' auto
+    'stage stage stage stage' minmax(0, 1fr) / minmax(0, 1fr) auto auto auto;
+  column-gap: var(--gap);
+  height: 100%;
+}
+
+#board-bring {
+  grid-area: bring;
+  align-self: center;
+}
+
+.board-copy {
+  grid-area: copy;
+  align-self: center;
+  min-width: 0;
+}
+
+.board-state {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 0.92rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-extra,
+.board-ways,
+.board-tools,
+.board-question {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.board-extra {
+  grid-area: extra;
+  margin-right: var(--gap);
+}
+
+.board-ways {
+  grid-area: ways;
+}
+
+.board-tools {
+  grid-area: tools;
+  gap: 10px;
+  margin-top: var(--gap);
+}
+
+/* Over the top of the page, which does not move under a hand that is drawing. */
+.board-question {
+  grid-area: stage;
+  z-index: 1;
+  flex-wrap: wrap;
+  place-self: start center;
+  width: min(100% - 16px, 560px);
+  margin-top: calc(var(--gap) + 8px);
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-top);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.board-question p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.board-answers {
+  display: flex;
+  gap: 8px;
+}
+
+.board-inks {
+  display: flex;
+}
+
+.board-inks label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: var(--tap);
+}
+
+.board-inks input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Each ink on the paper it is for. */
+.board-inks span {
+  width: 26px;
+  height: 26px;
+  border: 5px solid var(--paper);
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+
+.board-inks input:checked + span {
+  border-width: 3px;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.board-inks input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+@media (forced-colors: active) {
+  .board-inks span {
+    forced-color-adjust: none;
+  }
+
+  .board-inks input:checked + span {
+    outline: 3px solid Highlight;
+  }
+}
+
+.board-ink-0 { --ink: var(--ink-0); }
+.board-ink-1 { --ink: var(--ink-1); }
+.board-ink-2 { --ink: var(--ink-2); }
+.board-ink-3 { --ink: var(--ink-3); }
+.board-ink-4 { --ink: var(--ink-4); }
+
+#board-more {
+  display: none;
+}
+
+.board-stage {
+  position: relative;
+  grid-area: stage;
+  min-height: 0;
+  margin-top: var(--gap);
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.board-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  transform-origin: 0 0;
+  border-radius: 4px;
+  /* One pixel of the screen, however large the sheet is shown (--px, board-view.js). */
+  box-shadow: 0 0 0 calc(var(--px, 1) * 1px) var(--line-bright), 0 calc(var(--px, 1) * 1px) calc(var(--px, 1) * 7px) rgba(40, 30, 15, 0.14);
+  color-scheme: light;
+  color: var(--ink-0);
+  background: var(--paper);
+  forced-color-adjust: none;
+  cursor: crosshair;
+}
+
+.board-page:focus-visible {
+  outline: calc(var(--px, 1) * 2px) solid var(--accent);
+  outline-offset: calc(var(--px, 1) * 2px);
+}
+
+[data-tool='write'] .board-page {
+  cursor: text;
+}
+
+[data-tool='point'] .board-page {
+  cursor: none;
+}
+
+#board-drawing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.board-line,
+.board-way {
+  fill: none;
+  stroke: var(--edge, var(--ink));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.board-edges {
+  --edge: var(--paper);
+  display: none;
+}
+
+.has-picture .board-edges {
+  display: inline;
+}
+
+.board-way {
+  opacity: 0.35;
+}
+
+.board-dot {
+  fill: var(--ink);
+  stroke: var(--paper);
+}
+
+.board-text {
+  position: absolute;
+  display: grid;
+  border-radius: 2px;
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 38px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.board-text > * {
+  grid-area: 1 / 1;
+}
+
+.has-picture .board-text {
+  background: color-mix(in srgb, var(--paper) 86%, transparent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--paper) 86%, transparent);
+}
+
+.board-text.is-written {
+  min-width: 120px;
+  outline: 2px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  outline-offset: 5px;
+}
+
+.board-text.is-written > span {
+  visibility: hidden;
+}
+
+.board-text.is-held {
+  outline: 2px dashed color-mix(in srgb, var(--ink) 45%, transparent);
+  outline-offset: 5px;
+  cursor: default;
+}
+
+.board-text .board-field {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  color: inherit;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  letter-spacing: inherit;
+  overflow-wrap: inherit;
+  white-space: inherit;
+  resize: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.board-hint {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  margin: 0;
+  padding: 8px 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  background: var(--surface-top);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  font-size: 0.92rem;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.board-hint:empty,
+.board-question:not([hidden]) ~ .board-stage .board-hint {
+  display: none;
+}
+
+/* Where they do not fit beside its name, the page's own buttons wait behind More. */
+@container (max-width: 859.98px) {
+  .board-frame {
+    grid-template:
+      'copy ways' auto
+      'bring bring' auto
+      'tools tools' auto
+      'extra extra' auto
+      'stage stage' minmax(0, 1fr) / minmax(0, 1fr) auto;
+  }
+
+  #board-bring {
+    justify-self: start;
+    margin-top: var(--gap);
+  }
+
+  #board-more {
+    display: inline-flex;
+  }
+
+  .board-extra {
+    display: none;
+    flex-wrap: wrap;
+    margin: var(--gap) 0 0;
+  }
+
+  .is-more .board-extra {
+    display: flex;
+  }
+}
+
+/* As narrow as a phone, the tools are where the thumb is. */
+@container (max-width: 639.98px) {
+  .board-frame {
+    grid-template:
+      'copy ways' auto
+      'bring bring' auto
+      'stage stage' minmax(0, 1fr)
+      'extra extra' auto
+      'tools tools' auto / minmax(0, 1fr) auto;
+  }
+
+  #board-bring {
+    justify-self: stretch;
+  }
+
+  .board-stage {
+    margin-inline: -8px;
+  }
+
+  .board-tools {
+    flex-wrap: wrap;
+  }
+
+  .board-tools .segmented {
+    display: flex;
+    flex: 1 1 100%;
+  }
+
+  .board-tools .segmented label {
+    flex: 1;
+  }
+
+  .board-tools .segmented span {
+    display: flex;
+    justify-content: center;
+    padding: 0 6px;
+  }
+
+  .board-inks {
+    flex: 1;
+    margin-left: -7px;
+  }
+
+  .board-inks label {
+    flex: 0 1 40px;
+  }
+
+  .board-extra .btn {
+    flex: 1 1 auto;
+  }
+
+  .is-typing .board-tools,
+  .is-typing .board-extra {
+    display: none;
+  }
+}
+
+/* On the smallest phones the inks need their room beside the two buttons, and the title one line. */
+@container (max-width: 319.98px) {
+  .board-tools .btn {
+    padding: 0 8px;
+  }
+
+  .board-ways .btn {
+    padding: 0 12px;
+  }
+
+  .board-copy .card-title {
+    font-size: 1.1rem;
+  }
+}
+
+/* A phone held sideways has no height to give: everything stands beside the page, in a column that
+   is wider where the text is larger. */
+@media (max-height: 500px) and (min-width: 530px) and (max-width: 999.98px) {
+  .board-view {
+    padding-block: 10px;
+  }
+
+  .board-frame {
+    --gap: 8px;
+    grid-template:
+      'copy stage' auto
+      'ways stage' auto
+      'bring stage' auto
+      'tools stage' minmax(0, 1fr) / 14.5rem minmax(0, 1fr);
+    column-gap: 12px;
+  }
+
+  .board-view:has(~ .call-view:not([hidden])) .board-copy,
+  .board-copy .card-title {
+    display: none;
+  }
+
+  .board-view:not(:has(~ .call-view:not([hidden]))) .board-ways {
+    margin-top: var(--gap);
+  }
+
+  #board-bring {
+    justify-self: stretch;
+  }
+
+  .board-ways .btn {
+    flex: 1 1 auto;
+    padding: 0 8px;
+  }
+
+  .board-tools {
+    flex-wrap: wrap;
+    align-content: start;
+    gap: 8px;
+  }
+
+  .board-tools .segmented {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+
+  .board-tools .segmented label {
+    flex: 1 1 auto;
+  }
+
+  .board-tools .segmented span {
+    display: flex;
+    justify-content: center;
+    padding: 0 4px;
+    font-size: 0.92rem;
+  }
+
+  .board-inks {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    margin: 0;
+  }
+
+  .board-tools .btn {
+    display: inline-flex;
+    flex: 1 1 auto;
+  }
+
+  .board-stage {
+    margin: 0;
+  }
+
+  .is-typing .board-tools {
+    display: flex;
+  }
+
+  .board-extra {
+    display: none;
+  }
+
+  /* Over the foot of the page while it is open. */
+  .is-more .board-extra {
+    grid-area: stage;
+    z-index: 1;
+    display: flex;
+    place-self: end center;
+    margin: 0 0 8px;
+    padding: 6px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface-top);
+  }
+}
+
+/* With the keyboard of a phone open, a call lies under that. */
+.board-view.is-lifted {
+  padding-bottom: 10px;
+}
+
+/* At the foot a call beside them makes itself small (syncCallRoom): the other's face, the time and
+   its buttons, and what it has to tell. */
+@media (max-width: 999.98px), not all and (min-aspect-ratio: 8/5) {
+  .call-view.is-beside {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .is-beside .call-media {
+    flex: 0 0 clamp(80px, min(24.6vw, 15.6vh), 160px);
+    max-height: none;
+  }
+
+  .is-beside .call-media:not(.is-self-only) .call-self,
+  .is-beside:not(.is-telling) .call-state,
+  .is-beside .call-people {
+    display: none;
+  }
+
+  .is-beside .call-bar {
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .is-beside .call-copy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
+    font-size: 0.88rem;
+  }
+
+  .is-beside .call-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .is-beside .call-says {
+    grid-column: 1 / -1;
+    font-size: 0.8rem;
+  }
+
+  .is-beside .call-says:has(.call-notice:not([hidden])) .call-state {
+    display: none;
+  }
+
+  .is-beside .call-notice {
+    margin-top: 0;
+  }
+
+  .is-beside .call-actions {
+    gap: 6px;
+  }
+
+  .is-beside .call-actions .btn {
+    padding: 0 4px;
+    font-size: 0.88rem;
+  }
+}
+
+/* On a low screen what it has to tell comes before whom it is with: beside the time, and each of it
+   in few lines. */
+@media (max-height: 640px) and (max-width: 529.98px), (max-height: 500px) and (max-width: 999.98px) {
+  .is-telling.is-beside .call-title {
+    display: none;
+  }
+
+  .is-telling.is-beside .call-says {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .is-beside .call-says p {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+/* On the smallest phones the page, or the screen, needs the room a face would take. */
+@media (max-width: 349.98px) and (max-height: 620px) {
+  .is-beside .call-media {
+    display: none;
+  }
+}
+
+/* With the phone held sideways its buttons lie under the page's tools, and the face, where there
+   is room for one, at the other side. Beside a screen it has the right side to itself. */
+@media (max-height: 500px) and (min-width: 530px) and (max-width: 999.98px) {
+  .board-view,
+  .screen-view:not(:fullscreen) {
+    padding-block: 10px;
+  }
+
+  .screen-view:not(:fullscreen) {
+    gap: 8px;
+  }
+
+  .screen-view:not(:fullscreen):has(~ .call-view:not([hidden])) > :not(.screen-view-bar) {
+    width: calc(100% - 14.5rem - 12px);
+  }
+
+  .call-view.is-beside {
+    bottom: 10px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    width: 14.5rem;
+    padding: 6px;
+  }
+
+  .is-beside .call-actions .btn {
+    padding: 0 3px;
+    font-size: 0.82rem;
+  }
+
+  .is-beside .call-media {
+    flex: none;
+    align-self: center;
+    width: min(100%, 44vh, 100vh - 210px);
+  }
+
+  .is-beside .call-says p {
+    -webkit-line-clamp: 1;
+  }
+
+  .is-beside .call-notice p + p {
+    display: none;
+  }
+
+  .board-view:not([hidden]) ~ .is-beside {
+    right: auto;
+    left: 16px;
+  }
+
+  .board-view:not([hidden]) ~ .is-beside .call-media {
+    display: none;
+  }
+}
+
+/* Between the tools and the call there is room for two lines more on all but the lowest screens. */
+@media (max-height: 500px) and (min-height: 350px) and (min-width: 530px) and (max-width: 999.98px) {
+  .is-beside .call-notice p {
+    -webkit-line-clamp: 3;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 760px) and (max-width: 999.98px) {
+  .board-view:has(~ .call-view:not([hidden]) .call-media:not([hidden])) {
+    padding-right: 156px;
+  }
+
+  .board-view:not([hidden]) ~ .is-beside .call-media:not([hidden]) {
+    position: fixed;
+    right: 16px;
+    bottom: 10px;
+    display: block;
+    width: 128px;
+  }
 }
 
 /* ---------- Talk live (Stage 46) ---------- */
@@ -761,10 +1519,25 @@ body.body-shell-dashboard {
   color: var(--text-soft);
 }
 
+.call-says {
+  font-size: 0.875rem;
+}
+
 .call-state {
   margin: 0;
-  font-size: 0.875rem;
   color: var(--text-soft);
+}
+
+/* What keeps this device from being heard or seen, one line each. */
+.call-notice {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--warn);
+}
+
+.call-notice p {
+  margin: 0;
 }
 
 /* Who is in the call, on the device that joins several (Stage 49). */
@@ -1000,7 +1773,8 @@ body.body-shell-dashboard {
   justify-self: start;
   padding: 4px;
   border: var(--hairline) solid var(--line);
-  border-radius: 999px;
+  /* Round at one row, and the corners of its choices at two. */
+  border-radius: calc(var(--tap) / 2 + 5px);
   background: var(--inset);
 }
 

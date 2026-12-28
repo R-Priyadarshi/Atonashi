@@ -495,5 +495,47 @@
     device without `flow-v2` they count what was handed over, as they always did, and its files keep
     to the 48 chunks alone; so do files through the relay, where every confirmation counts as a
     message
+- The Shared Page (Stage 52):
+  - It is in the memory of the devices that have it open and nowhere else. Closing it takes it out of
+    that device at once, and the last device to close it ends it
+  - Nothing on it goes to a device before the person there opens it, and nothing is taken from a
+    device that has not opened it. Whoever is asked is told first how many others see it
+  - It goes only to a device that offers `board-v1`, over a connection that is checked, sealed with
+    AES-256-GCM under a key made for the page alone, for that connection and that direction. No number
+    is used twice with a key, and a message whose number has passed is not taken
+  - The length of a message is a multiple of 256 bytes, whatever is written; only a piece of a picture
+    is as long as it is
+  - In whatever order the same changes arrive, and however often, every device ends with the same page
+  - A picture is drawn anew before it goes on the page: nothing that was hidden in its file goes along
+  - A device puts at most 4,000 lines and texts and 300,000 places on a page and takes at most twice
+    that. A line has at most 1,000 places, a text 1,000 characters, a picture 4 MiB and 4,096 px on a
+    side
+  - Where somebody points is told and not kept
+  - Undo takes back what its own device did, and nothing that another has changed since
+  - The last copy of a page is not closed without asking, unless it has just been saved. The quick
+    exit asks nothing
+  - Files through the relay follow what the line carries only while a page is open on both devices
+- Words Among Three People (Stage 52):
+  - Any two of three sets of eight words give the seven, and one alone says nothing about them: each
+    is a point of a line modulo a prime, whose slope the device draws anew with every seven words, each
+    as likely as the next
+  - A sealed file or note is the same whether its words are split or not
+  - The sets are on the screen and nowhere else, and go with the sheet
+
+- Calls That Work, or Say Why Not (Stage 52):
+  - Nothing the page does to a sound outlasts it: a browser that would turn the device's own
+    microphone down for one loudness is not asked for it, and the page evens out what it sends
+  - What keeps this device from being heard or seen is said in the call, and the other device is
+    told whenever nothing comes from this one's microphone
+  - A call needs neither a microphone, a camera nor a sound output of this device: it goes on with
+    what there is
+  - What comes round between two devices in one room is turned down by the one that plays it, or by
+    the one that sends it where the other's page cannot, never by both; and the call says so. Nothing
+    of the sound is kept for that but its last two seconds, in the browser, while the call lasts
+- Nothing Dropped Without a Word (Stage 52):
+  - A file starts only while the connection is open. One that was accepted and has not started when it
+    goes is kept as one that waits in line is, and goes on with the same device only
+  - Whatever will not go on has a line that says it was not sent, and why
+  - An offer goes to the device it was made for, and once the connection has passed every check
 
 If a behavior is not listed here, it is forbidden.

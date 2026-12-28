@@ -22,6 +22,9 @@
  * 8. A transfer that is over leaves the room it had, and of a road that became another one nothing
  *    counts any more.
  * 9. Without a Flow a transfer keeps to its number of chunks, or to nothing at all.
+ * 10. Through the relay it does the same, and follows the road only while a page is open beside it:
+ *    from then on little waits in front of the line, which stays full, and nothing goes that says
+ *    nothing.
  */
 
 import { AtonashiSender, MSG_CHUNK } from '../sender.js';
@@ -548,6 +551,40 @@ async function testWithoutFlow() {
   assert(unlimited.room(CHUNK) && unlimited.bytes === 0, 'a device that confirms nothing was waited for');
 }
 
+async function testPageBesideTheRelay() {
+  // 16 Mbit/s, by way of the relay.
+  const line = new Line({ rate: 2000, trip: 90 });
+  const waits = () => (line.free - line.now) * line.rate;
+  line.flow.through(true, false);
+  const file = line.send(60 * MB);
+  await line.run(3000);
+  assert(file.bytes === 48 * CHUNK && waits() > 40 * CHUNK, `${file.bytes / CHUNK} chunks were on their way through the relay, not 48`);
+  // The page is opened. What waits already goes first, then no more than on any other road.
+  line.flow.through(true, true);
+  await line.run(3000 + (48 * CHUNK) / line.rate);
+  line.queued = 0;
+  const [from, before] = [line.now, file.confirmedBytes];
+  await line.run(from + 10_000);
+  const queue = 12 * line.rate + 3 * CHUNK;
+  assert(line.queued <= queue, `beside a page ${Math.round(line.queued / KB)} KB waited in front of the line, more than ${Math.round(queue / KB)}`);
+  const share = (file.confirmedBytes - before) / (10_000 * line.rate);
+  assert(share > 0.95, `beside a page a file took ${Math.round(100 * share)} % of what the line carries`);
+  // It is closed: what waits for room hears of it at once, and not when something is confirmed.
+  line.flow.through(true, false);
+  await settled();
+  assert(file.bytes === 48 * CHUNK, `once the page was closed ${file.bytes / CHUNK} chunks were on their way, not 48`);
+  // Once more, and to the end.
+  line.flow.through(true, true);
+  await line.run();
+  assert(file.confirmedBytes === 60 * MB && line.flow._out === 0, 'what went before the page was opened was counted twice, or not at all');
+  // A chunk on an empty road, of which the speed is known: on a direct one frames would follow.
+  const next = new Share({ flow: line.flow, most: 48 });
+  assert(next.take(CHUNK) === 0, 'frames that say nothing went through the relay');
+  next.close();
+  line.flow.through(false, false);
+  assert(new Share({ flow: line.flow, most: 48 }).take(CHUNK) === 14, 'and none went on the same road without it');
+}
+
 export async function runFlowTest() {
   console.log('--- STARTING WHAT IS ON ITS WAY TEST (STAGE 51) ---');
 
@@ -570,6 +607,7 @@ export async function runFlowTest() {
   testSpeedIsRemembered();
   await testRoomIsGivenBack();
   await testWithoutFlow();
+  await testPageBesideTheRelay();
 
   console.log('--- WHAT IS ON ITS WAY TEST (STAGE 51) PASSED ---');
 }

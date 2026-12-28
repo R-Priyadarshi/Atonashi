@@ -6,6 +6,8 @@ import {
   FEATURE_CALL,
   FEATURE_LIVE_RELAY,
   FEATURE_GROUP,
+  FEATURE_BOARD,
+  FEATURE_HOWL,
 } from '../capabilities.js';
 
 function assert(condition, message) {
@@ -45,14 +47,16 @@ export async function runCapabilitiesNegotiationTest() {
 
   // Stage 49: calls through the relay and calls of several are extras. A build from before them
   // is met as before, and is called, but not in those two ways.
+  // So are the page for everybody and the guard against a howl (Stage 52).
+  const extras = [FEATURE_LIVE_RELAY, FEATURE_GROUP, FEATURE_BOARD, FEATURE_HOWL];
   const before49 = sanitizeCapabilities({
     ...local,
-    features: local.features.filter((name) => name !== FEATURE_LIVE_RELAY && name !== FEATURE_GROUP),
+    features: local.features.filter((name) => !extras.includes(name)),
   });
   assert(evaluateCapabilityCompatibility(local, before49).ok && evaluateCapabilityCompatibility(before49, local).ok,
     'Expected a build without calls through the relay to be met as before');
   assert(peerSupportsFeature(before49, FEATURE_CALL), 'Expected it to be called');
-  for (const extra of [FEATURE_LIVE_RELAY, FEATURE_GROUP]) {
+  for (const extra of extras) {
     assert(peerSupportsFeature(peer, extra), `Expected ${extra} to be advertised`);
     assert(!peerSupportsFeature(before49, extra), `Expected ${extra} to be missing from the older build`);
   }

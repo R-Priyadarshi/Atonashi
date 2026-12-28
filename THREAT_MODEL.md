@@ -242,7 +242,8 @@ it, so the two devices are never on different routes.
 **What it can observe:**
 - Both devices' IP addresses, as the rooms already do
 - How many messages pass, how large they are, and when. Of a call or a screen (Stage 49) that
-  tells when somebody speaks while no camera is on, and how much a picture moves
+  tells when somebody speaks while no camera is on, and how much a picture moves; of a shared page
+  (Stage 52), when somebody draws or writes, and not how long the words are
 - That two devices of one room are connected through it
 
 **What it cannot do:**
@@ -501,6 +502,9 @@ everything sealed end to end.
 | Call a device that did not ask | It rings first; nothing is sent until it presses Answer, and Decline or 45 seconds send nothing |
 | Answer a call nobody made | A `pickup` is taken only for the call this device is making to that one; anything else gets `hangup` |
 | Turn on a microphone or camera from the other device | Only a press on this device turns either on; the other device can only ring |
+| Tell from a microphone's volume that there was a call | Chrome's way to one loudness turns down the microphone of the whole computer and leaves it so; it is not asked for, and the page evens the voice out on its own copy (Stage 52) |
+| Learn more from the guard against a howl than that it is there | It works on this device alone, on the last two seconds of the call, which the browser holds for the page while it lasts. The other device is told one thing: whether this page can set how loud it plays, which on an iPhone it cannot (Stage 52) |
+| Be taken to have heard somebody whose microphone was off | Each device is told when nothing comes from the other's: turned off in the call or in the device's settings, or missing (Stage 52) |
 | Learn an address from a call's descriptions | They carry no candidates: the call goes the way the connection already does |
 | Talk through Atonashi's relay | Sealed like all that goes through it (Stage 49, 2.14) |
 | Read a sealed note from a server, a proxy or a link preview | The note is only the fragment, which browsers never send; the page makes no request with it, and a preview fetches the page without it |
@@ -531,6 +535,30 @@ and gives each of them the voices and the pictures of the rest (`client/group-ca
 | Listen in from the middle of a call of several | The device that made the room hears and sees everyone, as all in the call do, and could keep it or pass it on, as any of them could. Every other device has checked its connection to it by the security code |
 | Give away a screen's sound unasked | The browser's own window for choosing a screen decides whether its sound goes along; the other device hears it only after it presses Watch |
 
+### 2.15 One page for several devices, words among three people (Stage 52)
+
+What devices tell each other about the page they share goes over their connection's data channel,
+sealed once more with AES-256-GCM under a key made for the page alone, from the secret that the
+quantum-safe exchange (2.10) and the passphrase give, for each direction and connection. In a room of
+several the device that made it passes on what each of the others changes. The seven words of a sealed
+file or note can be split among three people by Shamir's way: each set of eight words is one point of a
+line modulo a prime, and two points give the line back.
+
+| Attack | Outcome |
+|--------|---------|
+| Put a page in front of somebody who did not ask | The device is asked first, and shows and sends nothing until the person there presses Open it |
+| Read a page from the relay or the network | Sealed under the page's own key, inside what WebRTC or the relay's channel seals already |
+| Tell from the size of what passes how long the words are | Every message is filled up to a multiple of 256 bytes. When somebody writes or draws can be seen |
+| Change, repeat, reorder or send back a message | Its number is in its nonce, one that has passed is not taken again, and each direction and connection has a key of its own |
+| Join a page late to learn what was erased from it | A device is told how many times something was taken off, by its id, and nothing of what it was. The device that erased it keeps it for its own Undo until it closes the page |
+| Fill a device's memory with a page | Every field is checked and every id, number and place kept within limits: 8,000 lines and texts, 600,000 places, and one picture of at most 4 MiB and 4,096 px on a side |
+| Write something that runs, or send something else as a picture | Words are set as text and never read as HTML, and control characters are taken out of them. A picture has to say that it is a JPEG of a size within the limits, and is only ever shown as an image |
+| Learn from a photo on the page where it was taken | It is drawn anew before it leaves, and nothing else that was in its file is in it |
+| Take somebody's words off the page, or change them | Whoever has a page open can do that; it is one page for all of them. Undo brings back what the device itself took off |
+| Say falsely how many others see the page | Only the device in the middle of a room could, as it could in a call (2.14). It could also pass the page on or keep it, as anybody who has it open can |
+| Find the seven words from one person's eight | Every seven words there are fit them, each as likely as the next, so nothing can be computed or ruled out: 72 bits are left, as without them |
+| Take part in opening a sealed file with a set made up for it | The words come out wrong and the file does not open. Which of the two sets was wrong cannot be told |
+
 ---
 
 ## 3. Memory Safety Analysis
@@ -547,6 +575,7 @@ and gives each of them the voices and the pictures of the rest (`client/group-ca
 | Discard receive | — | Chunk verified, then released |
 | **Download receive** (`MemoryDownloadSink`) | Blob owned by the tab | **Whole file**, until removed, session end, or unload |
 | `app.js` | File reference | Released after the stream is taken |
+| `Board` and `BoardSession` (Stage 52) | What is on the shared page, and what this device took off it, for Undo | Until the page is closed here or the session ends |
 | **Interrupted transfers** (Stage 26, see 3.5) | Sender: the file reference and an offset. Receiver: the half-received file, still open | Until continued, discarded, 10 minutes, or session end |
 
 ### 3.2 Download mode is the exception
@@ -767,7 +796,8 @@ connect by swapping QR codes (Stage 36)
 | That something seen once cannot be kept | A screenshot, a camera, or a receiving page that is not Atonashi's own can keep it (Stage 38) |
 | That a screen shown cannot be recorded | The watching device can record its own screen; Atonashi records nothing (Stage 45) |
 | That a screen is quantum-safe | Directly it has WebRTC's own encryption, not Atonashi's layer: frame-level encryption is not in every browser yet (Stage 45). Through Atonashi's relay it is under that connection's quantum-safe keys (Stage 49) |
-| That lost words for a sealed file can be found | Nobody holds them, Atonashi included |
+| That lost words for a sealed file can be found | Nobody holds them, Atonashi included. Split among three people, one set may be lost and not two (Stage 52) |
+| That a shared page cannot be kept | Whoever has it open can save it, or take a picture of their screen (Stage 52) |
 | That a call cannot be recorded | Either device can record what it plays; Atonashi records nothing (Stage 46) |
 | That a call is quantum-safe | As a screen: through Atonashi's relay it is, directly it has WebRTC's own encryption (Stages 46 and 49) |
 | That the relay cannot tell when somebody speaks | It carries no silence, so while no camera is on it can; it never learns what is said (Stage 49) |

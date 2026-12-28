@@ -27,9 +27,15 @@
  * screen once more: a second picture on a connection can stay blank where the first did not
  * (Stage 48), and a screen after a call must not take the call's place on it (Stage 49).
  *
+ * Then both have one page open (Stage 52): each draws and writes on it, one puts a picture there
+ * and saves it, the other points. It is the same in both, and gone once it is closed.
+ *
  * Then each engine connects once more as the host with its address hidden, so through
  * Atonashi's relay (Stage 43), to the next engine: the same files, screens and calls both ways,
  * packed, sealed and played by the page itself (Stage 49), and WebKit's pictures among them.
+ * There the two also call each other in one room (Stage 52): what the other engine plays of the
+ * voice comes round again, which it notices, turns down and says; and apart it is loud again. Then
+ * each engine calls one whose page cannot turn anything down, as on an iPhone, and does it itself.
  *
  * Then a Firefox set up as Tor Browser is at its Safer level (WebRTC, the camera and the
  * microphone off; fingerprinting resisted, which gives pages blank pictures; no JIT) connects
@@ -61,11 +67,16 @@
 
 const assert = require('assert');
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const {
+  comesIn,
   hears,
+  inOneRoom,
   launchEngines,
   letWorkletsRun,
   parseList,
+  playsOn,
   press,
   sendAndVerify,
   sha256,
@@ -73,6 +84,7 @@ const {
   speaksEvenly,
   startAppServer,
   stopProcess,
+  talksInARoom,
   watchErrors,
   watchRequests,
 } = require('./browsers.cjs');
@@ -347,7 +359,7 @@ function fakeDevices({ tone, ears }) {
     return stream;
   };
   const sounding = (left, right) => {
-    const ctx = new AudioContext();
+    const ctx = new AudioContext({ sinkId: { type: 'none' } });
     const both = ctx.createChannelMerger(2);
     for (const [side, hz] of [left, right].entries()) {
       const source = ctx.createOscillator();
@@ -520,6 +532,31 @@ async function callBothWays(label, a, b, relayed) {
   }
 }
 
+// One side calls the other in the same room, where its microphone hears what that one plays of it.
+// The side that `acts` turns that down, and says so for as long as it does.
+async function oneRoom(what, talker, player, acts) {
+  await talksInARoom(talker.page);
+  await ring(talker);
+  await answer(what, player);
+  const says = ({ page }) => page.evaluate(() => /hear each other/.test(document.querySelector('#call-notice:not([hidden])')?.textContent));
+  const until = async (near) => {
+    for (const end = Date.now() + 25_000; (await says(acts)) !== near; await acts.page.waitForTimeout(100)) {
+      if (Date.now() > end) throw new Error(`${what}: ${near ? 'nothing' : 'still'} said of it on ${acts.engine.name}`);
+    }
+  };
+  const loud = () => (acts === player ? player.page.evaluate(() => document.querySelector('#call-faces audio').volume) : comesIn(player.page));
+  const apart = inOneRoom(talker.page, player.page);
+  await until(true);
+  assert.ok(!(await says(acts === player ? talker : player)), `${what}: both sides turn it down`);
+  const near = await loud();
+  await apart();
+  await until(false);
+  const far = await loud();
+  assert.ok(near < far * 0.6 && (acts !== player || far === 1), `${what}: ${near} times as loud then and ${far} apart`);
+  await press(talker.page.locator('#call-end'));
+  await player.page.waitForFunction(() => document.getElementById('call-view').hidden, null, { timeout: 10_000 });
+}
+
 // One side shows its screen and the other watches it move, and hears it where the browser takes
 // its sound, then stops. Then the other way, from a side that can show one.
 async function screenBothWays(label, a, b, relayed) {
@@ -571,8 +608,102 @@ async function cannotTalk(label, { page, engine }, other) {
   await letGoOf(`${label}, a call it cannot take`, other);
 }
 
-async function openSide(engine, tone, errors) {
+// One opens the page and the other is asked. Both draw at once and each writes, one points, and one
+// whose browser gives back what it draws puts a picture on it and saves it all. Both show the same,
+// and once it is closed neither has any of it.
+async function onePage(label, a, b) {
+  const what = `${label}, the shared page`;
+  const sides = [a, b];
+  const until = (which, { page, engine }, test, arg = null) => page.waitForFunction(test, arg, { timeout: 10_000 })
+    .catch((err) => { throw new Error(`${what}: ${which} in ${engine.name} (${String(err && err.message ? err.message : err).split('\n')[0]})`); });
+  const at = ({ page }, place) => page.evaluate(([x, y]) => {
+    const box = document.getElementById('board-page').getBoundingClientRect();
+    return [box.left + box.width * x, box.top + box.height * y];
+  }, place);
+  const choose = ({ page }, tool) => press(page.locator(`.board-tools label:has(input[value="${tool}"])`));
+  const draw = async (side, places) => {
+    const [first, ...rest] = await Promise.all(places.map((place) => at(side, place)));
+    await side.page.mouse.move(...first);
+    await side.page.mouse.down();
+    for (const place of rest) await side.page.mouse.move(...place, { steps: 6 });
+    await side.page.mouse.up();
+  };
+  const write = async (side, place, words) => {
+    await choose(side, 'write');
+    await side.page.mouse.click(...await at(side, place));
+    await side.page.keyboard.type(words);
+    await side.page.keyboard.press('Control+Enter');
+  };
+  // What is drawn, in the order it lies in, and what is written.
+  const read = ({ page }) => page.evaluate(() => [
+    Array.from(document.querySelectorAll('#board-lines > *'), (line) => `${line.getAttribute('class')} ${line.getAttribute('d')}`),
+    Array.from(document.querySelectorAll('#board-texts > *'), (text) => [text.className, text.style.left, text.style.top, text.textContent].join(' ')).sort(),
+  ]);
+  const same = async (which, lines, texts) => {
+    for (const from = Date.now(); ;) {
+      const [one, other] = await Promise.all(sides.map(read));
+      if (JSON.stringify(one) === JSON.stringify(other) && one[0].length === lines && one[1].length === texts) return;
+      if (Date.now() - from > 10_000) throw new Error(`${what}: ${which}: ${JSON.stringify(one).slice(0, 700)}\nand in ${b.engine.name} ${JSON.stringify(other).slice(0, 700)}`);
+      await a.page.waitForTimeout(50);
+    }
+  };
+  const alone = (side) => until('it was closed by the other, and not said', side, () => document.getElementById('board-state').textContent === 'Nobody else has this page open');
+
+  await until('it cannot be opened', a, () => document.getElementById('write-draw').disabled === false);
+  await press(a.page.locator('#write-draw'));
+  await press(b.page.locator('#transfers .transfer-action', { hasText: 'Open it' }));
+  await until('not open on both', a, () => /^With /.test(document.getElementById('board-state').textContent));
+  await Promise.all([draw(a, [[0.1, 0.2], [0.25, 0.5], [0.4, 0.2]]), draw(b, [[0.6, 0.2], [0.75, 0.5], [0.9, 0.2]])]);
+  await Promise.all([write(a, [0.1, 0.65], 'Platform 9, 10:45'), write(b, [0.6, 0.65], 'ठीक है ✓')]);
+  await same('drawn and written by both', 2, 2);
+
+  const [able, other] = a.engine.caps.red === false ? [b, a] : [a, b];
+  for (const side of sides) {
+    const offered = await side.page.locator('#board-save').isVisible();
+    assert.strictEqual(offered, side.engine.caps.red !== false, `${what}: saving it is ${offered ? '' : 'not '}offered in ${side.engine.name}`);
+  }
+  await able.page.locator('#board-picture').setInputFiles(path.join(__dirname, '../client/icon-192.png'));
+  await until('the picture did not come', other, async () => {
+    const href = document.querySelector('.board-picture').getAttribute('href');
+    if (!href) return false;
+    const image = new Image();
+    image.src = href;
+    await image.decode();
+    return image.naturalWidth === 192 && image.naturalHeight === 192;
+  });
+  const [download] = await Promise.all([able.page.waitForEvent('download', { timeout: 10_000 }), press(able.page.locator('#board-save'))]);
+  const saved = fs.readFileSync(await download.path());
+  assert.ok(saved.toString('latin1', 1, 4) === 'PNG' && saved.readUInt32BE(16) === 1600 && saved.readUInt32BE(20) === 1200 && saved.length > 10_000,
+    `${what}: saved from ${able.engine.name} it is ${saved.length} bytes beginning ${saved.toString('hex', 0, 24)}`);
+
+  await choose(b, 'point');
+  await b.page.mouse.move(...await at(b, [0.4, 0.4]));
+  await b.page.mouse.move(...await at(b, [0.5, 0.8]), { steps: 6 });
+  await until('where the other points does not show', a, () => {
+    const dot = document.querySelector('.board-trails .board-dot');
+    if (!dot) return false;
+    const [d, page] = [dot.getBoundingClientRect(), document.getElementById('board-page').getBoundingClientRect()];
+    return Math.abs((d.left + d.width / 2 - page.left) / page.width - 0.5) < 0.01 && Math.abs((d.top + d.height / 2 - page.top) / page.height - 0.8) < 0.01;
+  });
+  await same('after pointing', 2, 2);
+
+  await press(a.page.locator('#board-close'));
+  await alone(b);
+  // The last to have it is asked once more, unless it has just been saved there.
+  await press(b.page.locator('#board-close'));
+  if (b !== able) {
+    assert.strictEqual(await b.page.locator('#board-close').textContent(), 'Close anyway', `${what}: the last of it was closed at once in ${b.engine.name}`);
+    await press(b.page.locator('#board-close'));
+  }
+  for (const side of sides) {
+    await until('something of it was left', side, () => document.getElementById('board-view').hidden
+      && !document.querySelector('#board-lines > *, #board-texts > *, .board-picture[href]'));
+  }
+}
+
+async function openSide(engine, tone, errors, script = null) {
   const context = await engine.browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
+  if (script) await context.addInitScript(script);
   const page = await context.newPage();
   watchErrors(page, errors);
   await letWorkletsRun(page);
@@ -685,9 +816,9 @@ async function runPair({ baseUrl, host, joiner, byCode, hideAddress = false }) {
       ];
       backward = await sendAndVerify({ label: `${label} (joiner sends)`, from: joinPage, to: hostPage, files: backwardFiles });
 
-      // 5. A screen and a call, both ways, and a screen once more. The stand-ins are put in place
-      //    on the pages themselves: WebKit under Playwright skips init scripts on a page opened by
-      //    a link that ends in a fragment.
+      // 5. A screen and a call, both ways, a screen once more, and a page. The stand-ins are put
+      //    in place on the pages themselves: WebKit under Playwright skips init scripts on a page
+      //    opened by a link that ends in a fragment.
       const sides = [hostSide, joinSide];
       for (const { page, tone, ears } of sides) {
         await page.evaluate(fakeDevices, { tone, ears });
@@ -697,8 +828,10 @@ async function runPair({ baseUrl, host, joiner, byCode, hideAddress = false }) {
       await screenBothWays(label, ...sides, relayed);
       if (unable) await cannotTalk(label, unable, sides.find((side) => side !== unable));
       else await callBothWays(label, ...sides, relayed);
+      if (hideAddress) await oneRoom(`${label}: in one room`, ...sides, joinSide);
       await screenBothWays(`${label}, after a call`, ...sides, relayed);
-      live = unable ? `its screen watched in ${unable.engine.name}` : 'screens and calls both ways';
+      await onePage(label, ...sides);
+      live = `${unable ? `its screen watched in ${unable.engine.name}` : 'screens and calls both ways'}, one page for both`;
     } catch (err) {
       throw await explained(err, [hostSide, joinSide]);
     }
@@ -716,6 +849,28 @@ async function runPair({ baseUrl, host, joiner, byCode, hideAddress = false }) {
   } finally {
     await hostSide.context.close().catch(() => {});
     await joinSide.context.close().catch(() => {});
+  }
+}
+
+// Through Atonashi's relay, a device calls one in the same room whose page cannot turn down what it
+// plays: it sends its own voice softer.
+async function runOneRoom({ baseUrl, talker, player }) {
+  const label = `in one room: ${talker.name}, and ${player.name} as on an iPhone`;
+  const errors = [[], []];
+  const sides = [];
+  try {
+    sides.push(await openSide(talker, 500, errors[0]), await openSide(player, 700, errors[1], playsOn));
+    await makeRoom(baseUrl, sides[0], true);
+    await joinByCode(baseUrl, ...sides);
+    await Promise.all(sides.map(untilVerified));
+    for (const { page, tone, ears } of sides) await page.evaluate(fakeDevices, { tone, ears });
+    await oneRoom(label, ...sides, sides[0]);
+    for (const [i, side] of sides.entries()) assert.deepStrictEqual(errors[i], [], `${label}: errors in the ${side.engine.name} console`);
+    console.log(`PASS ${label}`);
+  } catch (err) {
+    throw await explained(err, sides);
+  } finally {
+    for (const { context } of sides) await context.close().catch(() => {});
   }
 }
 
@@ -849,7 +1004,8 @@ async function launchTorLike(playwright, baseUrl) {
   }
 }
 
-// A note sealed in one engine opens in every other: the same words, the same bytes.
+// A note sealed in one engine opens in every other: the same words, the same bytes, and any two
+// people's words where its seven were split among three.
 async function sealedNotesAcross(baseUrl, engines) {
   const NOTE = 'Account 0123 4567 8901, IFSC SBIN0000001\nखाता — 🔐 and a second line';
   const pages = new Map();
@@ -868,6 +1024,8 @@ async function sealedNotesAcross(baseUrl, engines) {
       await page.locator('#note-made').waitFor({ state: 'visible', timeout: 20_000 });
       const link = await page.locator('#note-link').textContent();
       const words = await page.locator('#note-words').textContent();
+      await press(page.locator('#note-split'));
+      const shares = await page.locator('#note-shares .seal-words-value').allTextContents();
       await page.close();
       for (const opener of engines) {
         if (opener === sealer) continue;
@@ -877,16 +1035,20 @@ async function sealedNotesAcross(baseUrl, engines) {
         await reader.goto(link, { waitUntil: 'domcontentloaded' });
         await reader.locator('#note-open-words').waitFor({ state: 'visible', timeout: 15_000 });
         assert.ok(!/note=/.test(await reader.evaluate(() => location.href)), `${what}: the note stayed in the address bar`);
-        await reader.locator('#note-open-words').fill(words);
-        await press(reader.locator('#note-open-go'));
-        await reader.locator('#note-shown-box').waitFor({ state: 'visible', timeout: 20_000 })
-          .catch(async () => { throw new Error(`${what}: not opened (${await reader.locator('#note-state').textContent()})`); });
-        assert.strictEqual(await reader.locator('#note-shown').textContent(), NOTE, `${what}: the note changed`);
+        for (const [who, first, second] of [['with its seven words', words], ['by two of three people', shares[2], shares[0]]]) {
+          await reader.locator('#note-open-words').fill(first);
+          if (second) await reader.locator('#note-open-second').fill(second);
+          assert.ok(!await reader.locator('#note-shown-box').isVisible(), `${what}: shown before it was opened ${who}`);
+          await press(reader.locator('#note-open-go'));
+          await reader.locator('#note-shown-box').waitFor({ state: 'visible', timeout: 20_000 })
+            .catch(async () => { throw new Error(`${what} ${who}: not opened (${await reader.locator('#note-state').textContent()})`); });
+          assert.strictEqual(await reader.locator('#note-shown').textContent(), NOTE, `${what} ${who}: the note changed`);
+        }
         await reader.close();
       }
     }
     for (const [engine, { errors }] of pages) assert.deepStrictEqual(errors, [], `sealed notes: errors in the ${engine.name} console`);
-    console.log(`PASS sealed notes: each sealed in ${engines.map((e) => e.name).join(', ')} and opened in every other`);
+    console.log(`PASS sealed notes: each sealed in ${engines.map((e) => e.name).join(', ')} and opened in every other, whole and by two of three people`);
   } finally {
     for (const { context } of pages.values()) await context.close().catch(() => {});
   }
@@ -948,9 +1110,11 @@ async function main() {
         ran += 2;
       }
     }
-    // Each engine in the middle of a call of three.
+    // Each engine in the middle of a call of three, and in one room with one that cannot turn down
+    // what it plays.
     for (const [index, host] of engines.entries()) {
       const others = [1, 2].map((step) => engines[(index + step) % engines.length]);
+      await runOneRoom({ baseUrl, talker: host, player: others[0] });
       await runGroup({ baseUrl, host, direct: others[0], relayed: others[1] });
     }
 

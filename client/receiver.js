@@ -33,10 +33,11 @@ const ALIVE_FRAME_BYTES = 9;
 const MAX_META_BYTES = 4096;
 // Stage 45: what two devices say to each other about a screen, and since Stage 46 about a
 // call, carries a description of the connection, larger than any other control frame (app.js
-// META_FLAG_LIVE). Only in the control domain (transfer id with its high bit set), and only
-// this flag.
-const META_FLAG_LIVE = 0x40;
-const MAX_LIVE_META_BYTES = 16 * 1024;
+// META_FLAG_LIVE); and since Stage 52 what they tell each other about the page they share, which
+// is always sealed (META_FLAG_BOARD, with the flag for that). Only in the control domain
+// (transfer id with its high bit set), and only these flags.
+const LARGE_META_FLAGS = new Set([0x40, 0x81]);
+const MAX_LARGE_META_BYTES = 16 * 1024;
 
 /* ---------- Decode helpers ---------- */
 
@@ -237,9 +238,9 @@ class AtonashiReceiver {
 
         const flags = decodeMetaFlags(frame);
         const metaLen = decodeMetaLength(frame);
-        const live = flags === META_FLAG_LIVE && (transferId[0] & 0x80) !== 0;
+        const large = LARGE_META_FLAGS.has(flags) && (transferId[0] & 0x80) !== 0;
 
-        if (metaLen > (live ? MAX_LIVE_META_BYTES : MAX_META_BYTES)) {
+        if (metaLen > (large ? MAX_LARGE_META_BYTES : MAX_META_BYTES)) {
           this._fail('meta frame too large');
           return;
         }

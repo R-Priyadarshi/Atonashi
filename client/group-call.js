@@ -9,10 +9,10 @@ import { beat, unbeat } from './live-relay.js';
 
 /** Everybody's voice for each device, without its own. */
 export class VoiceMix {
-  /** `ctx`: the page's sound (holdSound); `voice`: this device's microphone track. */
+  /** `ctx`: the page's sound (holdSound); `voice`: this device's microphone track, or null. */
   constructor(ctx, voice) {
     this._ctx = ctx;
-    this._own = ctx.createMediaStreamSource(new MediaStream([voice]));
+    this._own = voice ? ctx.createMediaStreamSource(new MediaStream([voice])) : new GainNode(ctx);
     this._devices = new Map(); // device → { voice, others }
   }
 

@@ -1,8 +1,8 @@
 import { Page, Person, Voice } from './Drawings';
 
-// Three of the hero picture's four scenes (DeviceScene) on its two screens: a few messages, a
-// video call and a screen being shown, in the words the app uses for them. Each is drawn once
-// for both devices: `first` is the one that writes first, or shows its screen.
+// Four of the hero picture's five scenes (DeviceScene) on its two screens: a few messages, a
+// video call, a screen being shown and a shared page, in the words the app uses for them. Each is
+// drawn once for both devices: `first` is the one that writes first, or shows its screen.
 
 const MESSAGES = [
   'The contract is on its way.',
@@ -54,6 +54,26 @@ export function Screen({ first }) {
       <div className="scene-keys">
         {first ? <span data-tone="end">Stop showing my screen</span> : <><span>Full screen</span><span>Stop watching</span></>}
       </div>
+    </>
+  );
+}
+
+// The same page on both, and in each hand its own tool and ink.
+const TOOLS = ['Draw', 'Write', 'Point', 'Erase'];
+const INKS = ['black', 'red', 'blue', 'green', 'orange'];
+
+export function Board({ first }) {
+  const [tool, ink] = first ? ['Draw', 'red'] : ['Write', 'blue'];
+  return (
+    <>
+      <p className="scene-title">Shared page</p>
+      <Page shared />
+      <p className="scene-tools">
+        {TOOLS.map((name) => <span key={name} data-on={name === tool ? '' : undefined}>{name}</span>)}
+      </p>
+      <p className="scene-inks">
+        {INKS.map((name) => <i key={name} data-ink={name} data-on={name === ink ? '' : undefined} />)}
+      </p>
     </>
   );
 }

@@ -18,6 +18,8 @@ const TEXT = Object.freeze({
   screen: 'A device wants to show you its screen',
   // Stage 46.
   call: 'A device wants to talk live',
+  // Stage 52.
+  board: 'A device wants to write and draw with you',
   received: 'Files received',
   'not-received': 'Some files did not arrive',
   delivered: 'Files delivered',

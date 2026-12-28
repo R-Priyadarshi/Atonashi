@@ -7,8 +7,9 @@
  * words and the link.
  */
 
-import { SEAL_WORDS, makeSealWords, readSealWords } from './sealed.js';
+import { makeSealWords } from './sealed.js';
 import { NOTE_MAX_BYTES, noteLength, noteLink, openNote, readNoteLink, sealNote } from './sealed-note.js';
+import { WordsMade, WordsTyped, copyFrom } from './words-box.js';
 
 const OPEN_FAILED = Object.freeze({
   'not-sealed': 'This is not a sealed note from Atonashi.',
@@ -22,7 +23,6 @@ export class NoteSheet {
   constructor(root, { copyText, origin, onState = () => {} }) {
     const $ = (id) => root.querySelector(`#${id}`);
     this.root = root;
-    this.copyText = copyText;
     this.origin = origin;
     this.onState = onState;
     this.modes = Array.from(root.querySelectorAll('input[name="note-mode"]'));
@@ -36,13 +36,19 @@ export class NoteSheet {
     this.linkEl = $('note-link');
     this.copyLinkBtn = $('note-copy-link');
     this.shareBtn = $('note-share');
-    this.wordsEl = $('note-words');
-    this.copyWordsBtn = $('note-copy-words');
+    this.made = new WordsMade(root, 'note', copyText);
     this.againBtn = $('note-again');
     this.openCopyEl = $('note-open-copy');
     this.pasteBox = $('note-paste-box');
     this.pasteInput = $('note-paste');
-    this.openWordsInput = $('note-open-words');
+    this.typed = new WordsTyped(root, 'note', {
+      onChange: () => {
+        this.shown = '';
+        this.setState(this.typed.hint, this.typed.warns ? 'warn' : '');
+        this.render();
+      },
+      onEnter: () => { if (!this.openGoBtn.disabled) this.open(); },
+    });
     this.openGoBtn = $('note-open-go');
     this.shownBox = $('note-shown-box');
     this.shownEl = $('note-shown');
@@ -61,9 +67,8 @@ export class NoteSheet {
     }
     this.textEl.oninput = () => this.render();
     this.goBtn.onclick = () => { this.seal(); };
-    this.copyLinkBtn.onclick = () => this.copy(this.copyLinkBtn, this.link, 'Copy the link');
-    this.copyWordsBtn.onclick = () => this.copy(this.copyWordsBtn, this.words ? this.words.join(' ') : '', 'Copy the words');
-    this.copyShownBtn.onclick = () => this.copy(this.copyShownBtn, this.shown, 'Copy the note');
+    this.copyLinkBtn.onclick = () => copyFrom(this.copyLinkBtn, 'Copy the link', this.link, copyText);
+    this.copyShownBtn.onclick = () => copyFrom(this.copyShownBtn, 'Copy the note', this.shown, copyText);
     this.shareBtn.onclick = () => {
       // The share sheet gets the link alone: no title or text that would say what it is.
       if (this.link) navigator.share({ url: this.link }).catch(() => {});
@@ -78,14 +83,6 @@ export class NoteSheet {
       this.shown = '';
       this.setState(this.pasteInput.value.trim() && !this.token ? 'That is not a link to a sealed note.' : '', 'warn');
       this.render();
-    };
-    this.openWordsInput.oninput = () => {
-      this.shown = '';
-      this.hintWords();
-      this.render();
-    };
-    this.openWordsInput.onkeydown = (event) => {
-      if (event.key === 'Enter' && !this.openGoBtn.disabled) this.open();
     };
     this.openGoBtn.onclick = () => { this.open(); };
     this.closeBtn.onclick = () => this.close();
@@ -119,7 +116,7 @@ export class NoteSheet {
     for (const input of this.modes) input.checked = input.value === mode;
     if (!this.isOpen) this.root.showModal();
     this.render();
-    (mode === 'open' ? (token ? this.openWordsInput : this.pasteInput) : this.textEl).focus();
+    (mode === 'open' ? (token ? this.typed.first : this.pasteInput) : this.textEl).focus();
     this.onState('open');
   }
 
@@ -138,13 +135,13 @@ export class NoteSheet {
     this.turn = (this.turn || 0) + 1;
     this.busy = false;
     this.link = '';
-    this.words = null;
+    this.made.set(null);
     this.token = '';
     this.fromLink = false;
     this.shown = '';
     this.textEl.value = '';
     this.pasteInput.value = '';
-    this.openWordsInput.value = '';
+    this.typed.clear();
     this.setState('');
   }
 
@@ -168,44 +165,23 @@ export class NoteSheet {
     this.goBtn.disabled = this.busy || !this.textEl.value.trim() || length > NOTE_MAX_BYTES;
     this.madeEl.hidden = !made;
     this.linkEl.textContent = this.link;
-    this.wordsEl.textContent = this.words ? this.words.join(' ') : '';
     this.shareBtn.hidden = !(made && typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare({ url: this.link })));
 
     this.openCopyEl.textContent = this.fromLink
-      ? 'A sealed note was sent to you. Type its seven words to read it.'
-      : 'Paste the link you were sent, then type its seven words.';
+      ? 'A sealed note was sent to you. Type its words to read it.'
+      : 'Paste the link you were sent, then type its words.';
     this.pasteBox.hidden = this.fromLink;
     this.pasteInput.disabled = this.busy;
-    const typed = readSealWords(this.openWordsInput.value);
-    this.openWordsInput.disabled = this.busy;
-    this.openGoBtn.disabled = this.busy || !this.token || typed.words.length !== SEAL_WORDS || typed.unknown.length > 0 || !!this.shown;
+    this.typed.setDisabled(this.busy);
+    this.openGoBtn.disabled = this.busy || !this.token || !this.typed.words || !!this.shown;
     this.shownBox.hidden = !this.shown;
     this.shownEl.textContent = this.shown;
-  }
-
-  // While the words are typed: a word not on the list, once it is finished, or too many.
-  hintWords() {
-    const value = this.openWordsInput.value;
-    const typed = readSealWords(value);
-    const finished = /[^a-z]$/i.test(value) ? typed.unknown : typed.unknown.filter((place) => place < typed.words.length);
-    if (finished.length) this.setState(`Word ${finished[0]} is not one Atonashi uses: check it.`, 'warn');
-    else if (typed.words.length > SEAL_WORDS) this.setState(`That is ${typed.words.length} words: a sealed note has ${SEAL_WORDS}.`, 'warn');
-    else this.setState('');
   }
 
   setState(text, tone = '') {
     this.stateEl.textContent = text;
     this.stateEl.classList.toggle('seal-state-warn', !!text && tone === 'warn');
     this.stateEl.classList.toggle('seal-state-ok', !!text && tone === 'ok');
-  }
-
-  copy(button, text, label) {
-    if (!text) return;
-    this.copyText(text).then((ok) => {
-      if (!ok) return;
-      button.textContent = 'Copied';
-      setTimeout(() => { button.textContent = label; }, 2000);
-    }).catch(() => {});
   }
 
   async seal() {
@@ -219,11 +195,11 @@ export class NoteSheet {
     try {
       const token = await sealNote(text, words);
       if (turn !== this.turn) return;
-      this.words = words;
+      this.made.set(words);
       this.link = noteLink(this.origin, token);
       // The note is in the link now, and nowhere else on the page.
       this.textEl.value = '';
-      this.setState('Sealed. Send the link any way you like, and the seven words another way.', 'ok');
+      this.setState('Sealed. Send the link any way you like, and the words another way.', 'ok');
       this.onState('sealed');
     } catch {
       if (turn !== this.turn) return;
@@ -237,14 +213,14 @@ export class NoteSheet {
   }
 
   async open() {
-    const typed = readSealWords(this.openWordsInput.value);
-    if (this.busy || !this.token || typed.words.length !== SEAL_WORDS || typed.unknown.length) return;
+    const { words } = this.typed;
+    if (this.busy || !this.token || !words) return;
     const turn = this.turn;
     this.busy = true;
     this.setState('Checking the words…');
     this.render();
     try {
-      const text = await openNote(this.token, typed.words);
+      const text = await openNote(this.token, words);
       if (turn !== this.turn) return;
       this.shown = text;
       this.setState('Opened.', 'ok');

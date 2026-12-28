@@ -101,14 +101,21 @@ function readCertificateFingerprint(description) {
   return match ? `${match[1].toLowerCase()} ${match[2].toUpperCase()}` : '';
 }
 
-// Sets a word in what a description says of Opus, in each of its parts that `which` fits.
-function tellOpus(sdp, which, word, value) {
+// Sets a word in what a description says of these ways to pack sound or pictures, in each of its
+// parts that `which` fits.
+function tellCodecs(sdp, which, codecs, word, value) {
+  const named = new RegExp(`^a=rtpmap:(\\d+) (?:${codecs})/.*\\r?\\n`, 'gmi');
   return sdp.split(/(?=^m=)/m).map((part) => {
-    const opus = which.test(part) && part.match(/^a=rtpmap:(\d+) opus\//mi);
-    return opus ? part.replace(new RegExp(`^(a=fmtp:${opus[1]} )(.*)`, 'm'), (line, head, said) => {
-      const others = said.split(';').filter((one) => !one.trim().startsWith(`${word}=`));
-      return `${head}${[...others, `${word}=${value}`].join(';')}`;
-    }) : part;
+    if (!which.test(part)) return part;
+    let told = part;
+    for (const [line, id] of part.matchAll(named)) {
+      const head = `a=fmtp:${id} `;
+      const [said] = part.match(new RegExp(`^${head}.*`, 'm')) || [];
+      const others = said ? said.slice(head.length).split(';').filter((one) => !one.trim().startsWith(`${word}=`)) : [];
+      const now = `${head}${[...others, `${word}=${value}`].join(';')}`;
+      told = said ? told.replace(said, now) : told.replace(line, `${line}${now}\r\n`);
+    }
+    return told;
   }).join('');
 }
 
@@ -120,13 +127,31 @@ function tellOpus(sdp, which, word, value) {
  * even-sound.js).
  */
 function evenSound(sdp) {
-  return tellOpus(sdp.replace(/^a=extmap:.*audio-level.*\r?\n/gm, ''), /^m=audio /, 'cbr', 1);
+  return tellCodecs(sdp.replace(/^a=extmap:.*audio-level.*\r?\n/gm, ''), /^m=audio /, 'opus', 'cbr', 1);
 }
 
 // Stage 49: Chrome and Safari take sound in one channel unless their description asks for two. A
 // screen's sound may be music: the parts that only receive sound are those.
 function inStereo(sdp) {
-  return tellOpus(sdp, /^m=audio [\s\S]*^a=recvonly/m, 'stereo', 1);
+  return tellCodecs(sdp, /^m=audio [\s\S]*^a=recvonly/m, 'opus', 'stereo', 1);
+}
+
+/**
+ * Stage 52: a browser takes a connection for a slow one until it has seen how much goes through.
+ * Chrome then begins a camera's picture at a quarter of its width, and is still at half of it ten
+ * seconds later. Told that START_KBPS go through, it begins with the whole picture; where less
+ * does, it finds that out at once, as it does anyway. A browser that does not know the word goes
+ * on as before.
+ */
+const START_KBPS = 800;
+
+function quickPicture(sdp) {
+  return tellCodecs(sdp, /^m=video /, 'VP8|VP9|AV1|H264|H265', 'x-google-start-bitrate', START_KBPS);
+}
+
+/** A description as it goes to the other device, and as it is taken from it. */
+function agreed(sdp) {
+  return quickPicture(evenSound(sdp));
 }
 
 class AtonashiTransport {
@@ -275,7 +300,7 @@ class AtonashiTransport {
       try {
         const offer = await this.pc.createOffer({ iceRestart: !!iceRestart });
         await this.pc.setLocalDescription(offer);
-        return { type: 'offer', sdp: evenSound(offer.sdp) };
+        return { type: 'offer', sdp: agreed(offer.sdp) };
       } catch (err) {
         if (!fresh || attempt >= START_OVER_WAITS_MS.length + 1 || this.destroyed) throw err;
         await this._startOver(attempt);
@@ -298,12 +323,12 @@ class AtonashiTransport {
       // not answered yet (Stage 46): this one is taken back first, as every browser allows.
       if (!fresh && this.pc.signalingState === 'have-local-offer') await this.pc.setLocalDescription({ type: 'rollback' });
       // An offer this browser cannot read fails here, and would again: not retried.
-      await this.pc.setRemoteDescription({ type: 'offer', sdp: evenSound(offer.sdp) });
+      await this.pc.setRemoteDescription({ type: 'offer', sdp: agreed(offer.sdp) });
       await this._drainPendingIce();
       try {
         const answer = await this.pc.createAnswer();
         await this.pc.setLocalDescription(answer);
-        return { type: 'answer', sdp: evenSound(answer.sdp) };
+        return { type: 'answer', sdp: agreed(answer.sdp) };
       } catch (err) {
         if (!fresh || attempt >= START_OVER_WAITS_MS.length + 1 || this.destroyed) throw err;
         await this._startOver(attempt);
@@ -327,7 +352,7 @@ class AtonashiTransport {
 
   async handleAnswer(answer) {
     if (!this.pc) return;
-    await this.pc.setRemoteDescription({ type: 'answer', sdp: evenSound(answer.sdp) });
+    await this.pc.setRemoteDescription({ type: 'answer', sdp: agreed(answer.sdp) });
     await this._drainPendingIce();
   }
 
@@ -972,4 +997,4 @@ class AtonashiTransport {
   }
 }
 
-export { AtonashiTransport, DEFAULT_ICE_SERVERS, LinkLiveness, LIVENESS_QUIET_MS, answersAtOnce, evenSound, inStereo };
+export { AtonashiTransport, DEFAULT_ICE_SERVERS, LinkLiveness, LIVENESS_QUIET_MS, answersAtOnce, agreed, evenSound, inStereo, quickPicture };

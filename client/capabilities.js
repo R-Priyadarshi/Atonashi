@@ -80,6 +80,13 @@ export const DEFAULT_FEATURES = Object.freeze([
   // a peer that only advertises flow-v1 confirms whole groups of chunks, so each thing it is
   // sent keeps to a fixed window, and its row counts what was handed over.
   'flow-v2',
+  // A page the devices write and draw on together, in messages sealed with this connection's keys
+  // (Stage 52, client/board-session.js). Optional: a peer that does not advertise it is not asked.
+  'board-v1',
+  // In a call this device turns down what it plays when that comes round between two devices in one
+  // room (Stage 52, client/howl.js). Optional: for a peer that does not advertise it, the device
+  // that sends does it.
+  'howl-v1',
 ]);
 
 export const FEATURE_FLOW_CONTROL = 'flow-v1';
@@ -99,6 +106,8 @@ export const FEATURE_SCREEN = 'screen-v1';
 export const FEATURE_CALL = 'call-v1';
 export const FEATURE_LIVE_RELAY = 'live-relay-v1';
 export const FEATURE_GROUP = 'group-call-v1';
+export const FEATURE_BOARD = 'board-v1';
+export const FEATURE_HOWL = 'howl-v1';
 
 export function peerSupportsFeature(peerCaps, feature) {
   const caps = sanitizeCapabilities(peerCaps);

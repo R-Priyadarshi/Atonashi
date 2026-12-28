@@ -1,15 +1,16 @@
 /**
- * ATONASHI — Sound that tells nothing on the way (Stage 49)
+ * ATONASHI — What two devices tell each other about a connection (Stages 49 and 52)
  *
  * GOAL:
- * - what two devices tell each other about a connection asks for packets of sound of one size,
- *   and leaves out the loudness that browsers write beside each, however they order the lines;
- * - nothing else in a description changes, and one without sound not at all;
+ * - it asks for packets of sound of one size, and leaves out the loudness that browsers write
+ *   beside each, however they order the lines, so that nobody on the way learns what is said;
+ * - it says how much a picture may begin with, for each way to pack one and for nothing else;
+ * - nothing else in a description changes, and one without sound and pictures not at all;
  * - a packet filled up for Firefox (client/even-sound.js) has the size asked for, and holds the
  *   sound it had, read by the rules of RFC 6716.
  */
 
-import { evenSound, inStereo } from '../transport.js';
+import { agreed, evenSound, inStereo, quickPicture } from '../transport.js';
 
 globalThis.self ??= { postMessage() {} };
 const { filled } = await import('../even-sound.js');
@@ -65,6 +66,39 @@ function testDescriptions() {
   eq(inStereo(silent), silent, 'nor is it in two channels');
 }
 
+function testPictures() {
+  const quick = 'x-google-start-bitrate=800';
+  // As Chrome writes it, with some ways described and some not, and as Firefox does, the other way round.
+  const chromes = (now) => lines(
+    'm=video 9 UDP/TLS/RTP/SAVPF 96 97 102 116',
+    'a=mid:2',
+    'a=rtpmap:96 VP8/90000',
+    ...(now ? [`a=fmtp:96 ${quick}`] : []),
+    'a=rtcp-fb:96 nack',
+    'a=rtpmap:97 rtx/90000',
+    'a=fmtp:97 apt=96',
+    'a=rtpmap:102 H264/90000',
+    `a=fmtp:102 packetization-mode=1;profile-level-id=42001f${now ? `;${quick}` : ''}`,
+    'a=rtpmap:116 red/90000',
+  );
+  const firefoxes = (now) => lines(
+    'm=video 9 UDP/TLS/RTP/SAVPF 120 124',
+    `a=fmtp:120 max-fs=12288;max-fr=60${now ? `;${quick}` : ''}`,
+    'a=fmtp:124 apt=120',
+    'a=mid:2',
+    'a=rtpmap:120 VP8/90000',
+    'a=rtpmap:124 rtx/90000',
+  );
+  const sound = chrome('sendrecv', false, 'minptime=10;useinbandfec=1;cbr=1');
+  for (const picture of [chromes, firefoxes]) {
+    const whole = HEAD + DATA + sound + picture(true);
+    eq(quickPicture(HEAD + DATA + sound + picture(false)), whole, 'how much a picture may begin with');
+    eq(quickPicture(whole), whole, 'the same once more');
+    eq(agreed(HEAD + DATA + chrome('sendrecv', true, 'minptime=10;useinbandfec=1') + picture(false)), whole, 'both, as it goes to the other device');
+  }
+  eq(quickPicture(HEAD + DATA + sound), HEAD + DATA + sound, 'a description without a picture');
+}
+
 // What a packet holds, room aside (RFC 6716, 3.2): what it is, how many frames, and their bytes.
 function held(packet) {
   const kind = packet[0] & 3;
@@ -102,6 +136,7 @@ function testFilled() {
 
 export async function runEvenSoundTest() {
   testDescriptions();
+  testPictures();
   testFilled();
-  console.log('PASS: sound goes in packets of one size, with its loudness left out');
+  console.log('PASS: sound goes in packets of one size, with its loudness left out, and a picture begins whole');
 }

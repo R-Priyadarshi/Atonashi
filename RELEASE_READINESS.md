@@ -206,6 +206,12 @@ the reading that is a hair less about one time in six, once the process has run 
 by then on GitHub's machines. The app only compares readings, and the test counts from a whole number
 now.
 
+Stage 52 (devices that are connected write and draw on one page together, and point at things on it or
+at what another's screen shows; and the seven words of a sealed file or note can be split among three
+people, any two of whom open it) follows. Between devices it adds one feature, `board-v1`, which a page
+from before is never asked for. The rooms, the relay and the server stay as they are, so only the files
+are deployed (`docs/ARCHITECTURE_FREEZE_STAGE_52.0.md`). Its gates are under "Gates".
+
 What changed since the last checkpoint (details in `CHANGELOG.md`, 2026-11-27 and 2026-11-28):
 
 - Two ways to stop the server from outside are closed: a request with a NUL byte in its path, and
@@ -1134,6 +1140,71 @@ well, after three tries in a row. The link was cut once the sender's browser had
 in 22 of 32 tries, counted, not all of it had reached the other page. The scenario waits for that now,
 and 32 of 32 tested what it is for. All the gates ran again after that, the last change of this stage.
 
+Then, on Stage 52 (a page to write and draw on together, and words for three people), these were run and
+passed, on Node 22, after the last change to the app: the zero-memory scan; `npm test`; the landing
+page's prerendered HTML; the layout gate, and again with DejaVu Sans, now with the page in sixteen
+windows; the fast E2E (85 scenario checks) and the full E2E (112 and the GC check, in four parts side
+by side); every text the full one showed, checked for English left in it in Hindi (21,404 in its four
+parts); the cross-browser gate in its three parts (15 pairings), with a page in each of them and each engine
+in one room with another; the offline gate, all 9 pairings; the checks of Stages 41, 42 and 45 across engines
+(9, 9 and 6 pairings); the Cloudflare copy's tests and its remote E2E (23 fast, 85 full); the relay gate,
+against a coturn 4.6.2 container on this machine with a secret made for the run (115 scenario checks); the
+100 MB performance check (peak heap growth about 1.9 MB on the sending page and 1.2 MB on the receiving one,
+0.2 to 0.3 MB above the start after GC, peak `bufferedAmount` 0.33 MB); and the soak. The scan, `npm test`,
+the fast E2E and the layout gate passed on Node 20 too.
+
+Calls did not work properly for the first person who tried the test address, though every gate had passed on
+it. The gates stand in for the microphone. The one of that laptop was muted in its settings and turned down
+to 20 of 255, which is the lowest step to which Chrome's own loudness control turns it, for good, and a call
+says "Live" all the same, as it has since Stage 46. So calls were tried again with the browser's own microphone and camera, on lines and devices
+of every kind, and what was found is put right: that control, a picture that took ten seconds to be whole,
+troubles that nobody was told of, a page whose sound stops for good when the device's sound output does, and
+two devices in one room, which howled. For that one a room was built of a sound server: the loudspeakers and
+microphones of two Chromes, joined as loud as they are at so many metres. The version before howled in it for
+seven to ten seconds, close to full loudness. How to tell such a sound from a voice, a beat or a held tone was
+then worked out without a browser, on hundreds of made-up rooms, on recordings of speech and on music. Two
+scenarios keep to all this now, one of them without any stand-in, and the cross-browser gate puts each engine
+into one room with another. That showed the guard to be nearly deaf in WebKit through the relay, where it had
+listened to a sound taken back out of a stream; it listens where the page makes that sound now. Each of
+seventy-four parts of the change was taken out once to see that a test notices.
+
+What two devices end with when both change a page at once can hardly be seen in a browser, so it was
+first tried without one: rooms of four that draw, write, erase, undo and point at random over connections
+that are slow, break and come back, tens of thousands of them, each compared in the end. Twelve faults
+put into the new code one at a time were all noticed, and so were those put into the splitting of words
+and into the length of a message. Writing down what the page promises then showed five places where it did
+not hold, each now with a test that failed before: what was drawn while a picture was being saved counted
+as saved; a damaged picture under the page stopped it from being saved; the size of a message told how
+long the words were; Undo could throw away words that somebody else had changed since; and Undo on a page
+that had taken another shape put things beside it.
+
+The full E2E stopped once in `resume-slow-receiver`: each of two files had been continued twice. Both had
+arrived once, and whole. Run 160 times side by side, this stage and Stage 51 did it alike, about once in
+eighty, and only while the computer was short of memory. The log of both pages showed why: one of them had
+stood still for 4.5 seconds, the other device took it for gone after three, and the link was lost once
+more than the test had cut it. The scenario accepts that now from a page that stood still, and from
+nothing else. To see that it does, the process of a page was stopped on purpose for as long, and one of
+those stops fell between the yes of the other device and the first file. There the files were gone, and
+nothing said so. That was a fault of the app since Stage 26, on the live site too. So every moment at which
+something waits to be sent was looked at, and four of them were put right
+(`docs/ARCHITECTURE_FREEZE_STAGE_52.0.md`). Then the connection was cut at random moments of 72 batches,
+from either side: all 416 files arrived once. On Stage 51 each of four pairs of devices had lost a batch
+by the sixth.
+
+The fast E2E stopped once in `alerts`, where a press on a button had done nothing. The page glides to
+whatever it scrolls to, the test tool's own scrolling included, and of 271 presses that were measured 8 had
+begun while the button still moved, one of them 4 px from its edge: a moment later such a press ends beside
+the button, and is none. In the suites the page scrolls at once now, and each of 376 presses began in the
+middle of the button.
+
+The layout gate stopped with DejaVu Sans, at the small card a call makes of itself beside a page or a screen.
+On a low screen the line for what a call has to tell stood, empty, where the name belongs, and the time went
+under the name instead of beside it. In the usual font the card fitted all the same, so nothing had noticed;
+the gate looks at it now. The remote E2E stopped once in `sealed`, which lets two words of one person change
+places and wants that noticed. Eight words have room for a check that lets one slip in about four hundred
+through (`client/split-words.js`): of 119,915 such swaps, counted, 196 went unnoticed, and what they give
+opens nothing. The scenario swaps two words now that the check does notice.
+
 | Gate | Command | Result |
 |---|---|---|
 | Zero-memory scan | `npm run scan` | pass (Node 22 and Node 20) |
@@ -1145,7 +1216,7 @@ and 32 of 32 tested what it is for. All the gates ran again after that, the last
 | Soak | `npm run e2e:soak` | pass: 60 s idle session then a 10 MB transfer; 20 connect/disconnect cycles with every session collectible |
 | Cross-browser | `npm run e2e:cross-browser` | pass: Chromium 149, Firefox 141, WebKit 26.0: the front door in each (the intro, the landing page and the invite QR code fetched when needed, a failed fetch tried again, and since Stage 30 the landing page's HTML taken over, not drawn again, by an automated browser), then all 6 pairings, both directions, SHA-256 verified. Since Stage 37 each pairing also agrees quantum-safe keys, since Stage 45 shows a screen both ways (twice each since Stage 48), and since Stage 46 makes a call both ways (with the cameras on since Stage 48). Since Stage 46, too, a Firefox set up as Tor Browser is at its Safer level connects with each engine through Atonashi's relay, and a note sealed in any of the four opens in every other. Since Stage 48 the browser without WebRTC is offered a recording of its screen. Since Stage 49 the calls and the screens go both ways through Atonashi's relay too, each device told apart by its tone; every packet of a call's sound is of one size; each engine is the middle of a call of three; and the browser without WebRTC watches a screen and hears it |
 | Without internet | `npm run e2e:offline` | pass on Stage 36: Chromium 149, Firefox 141 and WebKit 26.0, all 9 pairings with the server stopped: the page says the server cannot be reached, the two devices swap QR codes read from pictures, check the same security code, send files both ways (SHA-256 verified), continue a 16 MiB file cut off at 20 % or more after swapping new codes, and leave; each engine with the network switched off shows the way to connect without it. Again with addresses hidden behind `.local` names (`OFFLINE_HIDE_ADDRESSES=1`, `OFFLINE_SCAN_PAUSE_MS=20000`). In CI with Chromium, in `fast-checks`. Again on Stage 37, all 9 pairings, the file that was cut off with one fingerprint on both devices, and on Stage 38 |
-| TURN relay | `npm run e2e:relay:required` | pass on Stage 30, and again on Stages 32, 33, 34, 35, 36, 37, 38, 46, 47, 48, 49, 50 and 51, against a coturn 4.6.2 container on this machine, with a secret made for each run (59, 62, 69, 70, 73, 73, 79, 84, 103, 103, 104, 106, 107 and 108 scenario checks; `relay-runtime-config` requires the page to say "Connected through a relay"). In CI: see the `CI` row |
+| TURN relay | `npm run e2e:relay:required` | pass on Stage 30, and again on Stages 32, 33, 34, 35, 36, 37, 38, 46, 47, 48, 49, 50, 51 and 52, against a coturn 4.6.2 container on this machine, with a secret made for each run (59, 62, 69, 70, 73, 73, 79, 84, 103, 103, 104, 106, 107, 108 and 115 scenario checks; `relay-runtime-config` requires the page to say "Connected through a relay"). In CI: see the `CI` row |
 | Cloudflare copy | `npm --prefix cloudflare test`, then `npm --prefix cloudflare run e2e`, with and without `E2E_FAST=1` | pass on Stage 35, in `workerd`, Cloudflare's runtime, run by Wrangler on this machine: the same 48 files, bytes and headers as the app server, the same answers to the health checks and `/runtime-config`, and the same rooms, refusals, pings and nearby devices; then the remote E2E against it, with its server pinging every 2 s (8 scenario checks fast, 46 full). Again with Cloudflare Pages in front of the Worker (`wrangler pages dev`), for the move to `ephera.pages.dev`: the same files and headers (Pages' own `Access-Control-Allow-Origin: *` taken off), nearby devices grouped by the address Pages passes on and kept apart from another, the Worker's own address sending visitors on to the same path of the site, and the remote E2E (8 fast, 46 full). Again on Stage 37 (8 fast, 50 full) and Stage 38 (8 fast, 55 full) |
 | Live check | `npm run verify:live -- <site>` | pass on Stage 35, in `npm test` (a repository made for the test: its newest commit, an older one, too few commits, a changed file, a missing file, a weaker header and bad usage), and against the app server serving this stage, committed in a scratch clone: all 48 files and the four security headers the same. On GitHub, the `Live check` workflow runs it against the public site every hour; it passed after the Stage 35 deploy (`1bdf984`), all 48 files the same. On Stage 36, against the test address and then the public site (`305955f`), all 49 files the same |
 | Deployed-site smoke test, against a local `npm start` | `STAGING_BASE_URL=http://127.0.0.1:<port> npm run e2e:staging-smoke` | pass on Stage 30 (3 checks); the remote fast list, `npm run e2e:remote:fast`, passed against the same server (8 scenarios) |
@@ -1312,11 +1383,14 @@ checked on the deployed code (for the third of these, see the `CI` row under "Ga
    and submitted `sitemap.xml`, which Google read at once. On 2026-12-16, after the move, the
    owner added `https://ephera.pages.dev/` the same way; Google gave it a tag of its own, which
    sits beside the first. Google verified it, took `sitemap.xml` (listed at first as "Couldn't
-   fetch") and showed the home page as indexed, all that day. Left, since Stage 51: add
-   `https://atonashi.pages.dev/` the same way (its tag goes beside the two others), submit
-   `sitemap.xml` there, and once the old address sends its visits on, file a Change of Address
-   from `https://ephera.pages.dev/` to it (Settings, in the old property), which asks for the
-   301 on the old home page and the same owner on both. After that, Bing Webmaster Tools can
+   fetch") and showed the home page as indexed, all that day. On 2026-12-27, after Stage 51 gave
+   the app its new address, the owner added `https://atonashi.pages.dev/` too. Google verified it
+   at once by a tag that was already there, took `sitemap.xml` ("Couldn't fetch" at first again),
+   and its live test found the home page available and fit to be indexed. Two things it would not
+   do that day: it took no request to index the page ("Quota Exceeded", to be tried the next day),
+   and the Change of Address from `https://ephera.pages.dev/` (Settings, in the old property)
+   stopped at "301-redirect from homepage: Couldn't fetch the page", though that page answers with
+   a 301 to the new one. Both are left to be tried again. After that, Bing Webmaster Tools can
    import the site from Search Console, which covers Bing and the engines that use its index.
 4. Connecting without internet (Stage 36) on real devices, at the test address: two phones,
    or a phone and a laptop, with mobile data and Wi-Fi off and one device on the other's

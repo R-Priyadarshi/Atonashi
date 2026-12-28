@@ -11,6 +11,7 @@
  */
 
 import { canvasReadsBack } from './photo-edit.js';
+import { Microphone, MICROPHONE, whyNot } from './microphone.js';
 
 const RECORDING_TYPES = Object.freeze({
   // MP4 first where the browser writes it: phones play it everywhere, WebM not always.
@@ -18,7 +19,10 @@ const RECORDING_TYPES = Object.freeze({
   voice: ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'],
 });
 const SHOOT_LABELS = Object.freeze({ photo: 'Take photo', video: 'Start recording', voice: 'Start recording' });
+const DEVICES = Object.freeze({ photo: 'camera', video: 'camera and microphone', voice: 'microphone' });
 const PHOTO_QUALITY = 0.92;
+// A recording in which nothing has been heard for this long says so.
+const SILENT_AFTER_MS = 4000;
 
 export function captureSupported() {
   return !!(globalThis.navigator && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function');
@@ -37,17 +41,6 @@ function fileEnding(type, mode) {
 function elapsed(ms) {
   const s = Math.floor(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
-function refusal(error, mode) {
-  const device = mode === 'voice' ? 'microphone' : (mode === 'video' ? 'camera and microphone' : 'camera');
-  const name = error && error.name;
-  if (name === 'NotAllowedError' || name === 'SecurityError') {
-    return `The browser was not allowed to use the ${device}. Allow it in the site’s settings, then choose again.`;
-  }
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') return `This device has no ${device} the browser can use.`;
-  if (name === 'NotReadableError') return `The ${device} is in use by another app. Close it there, then choose again.`;
-  return `The ${device} could not be started.`;
 }
 
 /**
@@ -148,26 +141,32 @@ export class Capture {
       this.setStatus('This browser cannot record here. A photo still works.');
       return;
     }
+    const ask = () => navigator.mediaDevices.getUserMedia({
+      video: mode !== 'voice' && { facingMode: { ideal: this.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: mode !== 'photo' && MICROPHONE,
+    });
+    let mic = null;
     let stream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia(mode === 'voice'
-        ? { audio: true }
-        : {
-          video: { facingMode: { ideal: this.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-          audio: mode === 'video',
-        });
+      if (mode === 'photo') stream = await ask();
+      else {
+        mic = await Microphone.open(ask);
+        stream = mic.stream;
+      }
     } catch (error) {
       if (turn === this.turn) {
-        this.setStatus(refusal(error, mode));
+        this.setStatus(whyNot(error, DEVICES[mode]));
         this.onState('refused');
       }
       return;
     }
     if (turn !== this.turn) {
-      stream.getTracks().forEach((track) => track.stop());
+      if (mic) mic.close();
+      else stream.getTracks().forEach((track) => track.stop());
       return;
     }
     this.stream = stream;
+    this.mic = mic;
     for (const track of stream.getTracks()) {
       track.onended = () => {
         if (this.stream !== stream) return;
@@ -236,9 +235,11 @@ export class Capture {
   startRecording() {
     const mode = this.mode;
     const type = recordingType(mode);
+    const { mic } = this;
+    const { track } = mic;
     let recorder;
     try {
-      recorder = new MediaRecorder(this.stream, type ? { mimeType: type } : undefined);
+      recorder = new MediaRecorder(new MediaStream([...this.stream.getVideoTracks(), track]), type ? { mimeType: type } : undefined);
     } catch {
       this.setStatus('This browser cannot record here.');
       return;
@@ -262,7 +263,16 @@ export class Capture {
     this.setModesLocked(true);
     this.shootBtn.textContent = 'Stop';
     this.root.classList.add('capture-recording');
-    const tick = () => this.setStatus(`Recording ${elapsed(performance.now() - began)}`);
+    const tick = () => {
+      const ms = performance.now() - began;
+      // The page's sound was made anew, and nothing comes from the one this is recorded from.
+      if (mic.track !== track) {
+        this.stopRecording(false);
+        return;
+      }
+      const silent = ms > SILENT_AFTER_MS && (mic.muted || !mic.heard);
+      this.setStatus(`Recording ${elapsed(ms)}${silent ? ' · nothing is heard from the microphone' : ''}`);
+    };
     tick();
     this.timer = setInterval(tick, 500);
     this.onState('recording');
@@ -357,5 +367,7 @@ export class Capture {
     this.preview.srcObject = null;
     this.flipBtn.hidden = true;
     if (stream) stream.getTracks().forEach((track) => track.stop());
+    if (this.mic) this.mic.close();
+    this.mic = null;
   }
 }

@@ -1,5 +1,6 @@
 // What the pictures on this page show besides the app itself, drawn for it: two people, two
-// photos, a page of a contract, and the map of a trip. How they move is in index.css.
+// photos, a page of a contract, the map of a trip, and what two people draw on one page. How
+// they move is in index.css.
 
 // Every colour that runs from one shade into another: its name, how far it runs across and
 // down, and the shades in order. Kept in one place (Shades, below), because most drawings are
@@ -211,20 +212,59 @@ export function TripMap() {
   );
 }
 
-// Page four of the contract: the line in question is marked while both look at it. The pointer
-// takes no room in the text and stands at the end of that line, in any language.
-export function Page() {
+// Page four of the contract. On a shown screen the line in question is marked while both look
+// at it: the pointer takes no room in the text and stands at the end of that line, in any
+// language. On the shared page one draws round it, the other writes what it lacks, and both sign.
+export function Page({ shared }) {
   return (
-    <div className="page">
+    <div className="page" data-shared={shared ? '' : undefined}>
       <p><b>4. Confidentiality</b></p>
       <p>4.1 Each party shall keep confidential all it receives from the other.</p>
-      <p>
-        4.2 <mark>Neither party shall disclose any of it to a third party.</mark>
-        <span><svg viewBox="0 0 14 20" focusable="false"><path d="M1 1v14.8l3.9-3.4 2.7 6.1 3-1.3-2.7-6 5.1-.4z" /></svg></span>
-      </p>
-      <p>4.3 This duty survives the end of this agreement.</p>
-      <p><b>5. Term</b></p>
-      <p>5.1 This agreement runs for two years from the date of the last signature.</p>
+      {shared ? (
+        <>
+          <p className="page-clause">
+            4.2 <span>Neither party shall disclose any of it to a third party.</span>
+            <svg viewBox="0 0 220 56" preserveAspectRatio="none" focusable="false">
+              <path className="ink" d="M206 7C164 1 60 0 22 4 6 6 2 14 2 28c0 17 4 24 44 25 50 2 120 2 151-2 17-3 21-11 21-24C218 10 202 5 166 5" pathLength="1" />
+            </svg>
+          </p>
+          <p className="page-typed"><span>unless both agree in writing</span></p>
+          <svg className="page-signed" viewBox="0 0 210 44" focusable="false">
+            <path d="M2 37.5h92M116 37.5h92" stroke="#c9c4b8" />
+            <path className="ink" d="M10 36C18 26 26 15 32 6c2-3 4-2 4 1 1 11 2 19 5 28C33 38 21 35 17 27c8-3 16-4 24-4 4 0 5 3 5 11 1-7 4-11 8-11 5 0 3 7 5 10 1 2 4 1 5-2 2-4 5-8 9-8 4 0 5 1 5 3-4-2-9-1-10 5 0 5 6 3 10-6-1 5 0 8 3 8 4-1 8-4 10-8" pathLength="1" />
+            <path className="ink" d="M135 8c-2 10-4 18-8 27 13 3 30-2 32-14 1-12-18-16-35-9" pathLength="1" />
+            <path className="ink" d="M160 29c5-1 9-4 9-7 0-4-7-2-8 3-1 4 3 6 7 4 4-2 7-6 9-10 0 5 1 9 3 12 4-2 6-7 7-12 2 2 5 2 8 1 5-1 8-2 12-3" pathLength="1" />
+          </svg>
+        </>
+      ) : (
+        <>
+          <p>
+            4.2 <mark>Neither party shall disclose any of it to a third party.</mark>
+            <span className="page-pointer"><svg viewBox="0 0 14 20" focusable="false"><path d="M1 1v14.8l3.9-3.4 2.7 6.1 3-1.3-2.7-6 5.1-.4z" /></svg></span>
+          </p>
+          <p>4.3 This duty survives the end of this agreement.</p>
+          <p><b>5. Term</b></p>
+          <p>5.1 This agreement runs for two years from the date of the last signature.</p>
+        </>
+      )}
     </div>
+  );
+}
+
+// One page with a picture on it: she asks beside it and points out the place, he draws the way
+// up to it and answers.
+export function Plan() {
+  return (
+    <>
+      <svg className="plan" viewBox="0 0 320 180" focusable="false">
+        <svg x="122" y="21" width="184" height="138" viewBox="0 0 120 90"><use href="#photo-light" width="120" height="90" /></svg>
+        <path className="ink" data-ink="red" d="M106 52c36-14 84-16 128-1l-11-8 11 8-13 6" pathLength="1" />
+        <path className="ink" data-ink="red" d="M279 35c-9-10-23-7-29 6-8 18-6 44 5 55 9 8 21 2 26-13 6-18 5-42-4-51" pathLength="1" />
+        <path className="ink" data-ink="blue" d="M203 150c11-1 22-6 29-15 6-8 9-17 15-24 4-5 9-7 14-12l-12 2 12-2-3 12" pathLength="1" />
+        <circle className="plan-point" r="6" />
+      </svg>
+      <p className="plan-typed" data-ink="red"><span>Lunch up here?</span></p>
+      <p className="plan-typed" data-ink="blue"><span>Yes, at one</span></p>
+    </>
   );
 }
