@@ -458,7 +458,7 @@ of.
 | Keep a photo or a message sent to be seen once | It waits in the receiving tab's memory, unnamed, is shown once and let go when closed, when the tab is left or when the session ends; the photo's address in the page is revoked as soon as it is drawn. A screenshot, a camera or the browser's developer tools while it is shown can still keep it, and so can a receiving page that is not Atonashi's own (one changed by whoever serves it, see 1.3): what Atonashi holds back is the copy, not the sight |
 | Send something else as a photo to see once | The receiving device shows only what its first bytes say is JPEG, PNG, GIF or WebP, and refuses anything else |
 | Flood a device with things to see once | 25 MiB each at most, and 100 MiB waiting unseen; past that they are refused. Each holds no more than it declared |
-| Read what a page left open shows | After ten minutes with no click, key, touch, scroll or pointer movement, a warning; a minute later the page leaves the session and clears its transfers, messages, activity log and transfer list. Never while anything is on its way or waiting to continue. A phone that put the page to sleep is judged when it wakes, and coming back to it does not count as using it |
+| Read what a page left open shows | After ten minutes with no click, key, touch, scroll or pointer movement, nothing written and no file chosen or dropped, a warning; a minute later the page leaves the session and clears its transfers, messages, activity log and transfer list. Never while anything is on its way or waiting to continue. A phone that put the page to sleep is judged when it wakes, and coming back to it does not count as using it |
 | A program dressed as a document, photo or video | Named on the offer, when its name gives it away, and on its row from its first bytes: a Windows (MZ and PE header), Linux (ELF) or Mac (Mach-O) program, a Java class or universal Mac program (CAFEBABE), a Windows shortcut or a script ("#!/"). In download mode it waits for Save anyway |
 | A name turned around with right-to-left characters ("photo", U+202E, "gpj.exe", which reads as "photoexe.jpg") | The characters are taken out of every name shown or saved, and the row says what the name really was |
 
@@ -493,8 +493,8 @@ A call sends sound and, once asked for, a picture as WebRTC media on the connect
 security code checks (through Atonashi's relay: 2.14); its messages go over that connection's data
 channel, as a screen's do. A sealed note is made and opened on the device: seven words drawn by the page (72 bits),
 PBKDF2-HMAC-SHA-256 with 600,000 rounds and a new 16-byte salt, and AES-256-GCM over the note
-padded to one of five sizes, with the 18-byte header as associated data; the result is the
-link's fragment. A browser without WebRTC connects only through Atonashi's relay (Stage 43), with
+padded to one of five sizes, with the header, which also says until when the note can be opened
+(Stage 54), as associated data; the result is the link's fragment. A browser without WebRTC connects only through Atonashi's relay (Stage 43), with
 everything sealed end to end.
 
 | Attack | Outcome |
@@ -509,8 +509,9 @@ everything sealed end to end.
 | Talk through Atonashi's relay | Sealed like all that goes through it (Stage 49, 2.14) |
 | Read a sealed note from a server, a proxy or a link preview | The note is only the fragment, which browsers never send; the page makes no request with it, and a preview fetches the page without it |
 | Open a note without the words | 72 bits, and each guess costs 600,000 rounds of HMAC-SHA-256 |
-| Change a note's link on the way | Any changed byte fails the opening; a link cut short or padded wrong is called damaged |
-| Guess a note from its link | The link tells only which of five sizes the note was padded to |
+| Change a note's link on the way | Any changed byte fails the opening, those of its end too; a link cut short or padded wrong is called damaged |
+| Guess a note from its link | The link tells which of five sizes the note was padded to, and the hour in which it ends: a day, a week or a month after it was made |
+| Open a note after its end | The page refuses it before anybody types words for it, by the clock of the device. That is a rule Atonashi keeps and no lock: whoever has the link and the words can turn the clock back, or use a program of their own. A note of before Stage 54 has no end in it and is opened until 31 January 2027 |
 | Make a link that holds the page for minutes | Rounds outside 100,000 to 10,000,000, or a size not among the five, are refused before any work |
 | See strangers through Tor as nearby | A visit Cloudflare marks as through Tor is shown to nobody and shown nobody; a visitor's own claim of the mark is dropped by the site |
 | Learn a Tor user's own address | The rooms and the relay see a Tor exit; the other device sees the relay's address |
@@ -655,6 +656,22 @@ management; Atonashi cannot read it back and does not create it deliberately.
   itself or through its form, and `npm run scan` fails for one that does not
 - No field is a password field, which browsers offer to save, and none asks for a spelling check, which some of them do
   on a server of their maker
+
+**What the browser would tell others by itself (Stage 54):**
+- Chrome asks Google what the fields of a page are for, so that it can offer to fill them in: a number for each form and
+  each field, nothing that was typed, and that somebody has such a page open. It does not ask about a search: a form with
+  the address of one and, by a rule that stands ready in its newest versions, no more than one field to type in. So each
+  such field here is alone in a form with that address. The layout gate reads in Chrome's own log of the network that it
+  speaks to nobody else because of the page
+- Edge sends what is typed to Microsoft, to suggest the next words. The page says not to (`writingsuggestions`). That could
+  not be tried here, on a computer without Edge
+- A browser that translates a page may send its text to its maker, as Chrome does. Messages, notes and whatever else
+  people send are marked as not to be translated, and so is every sentence that names a file or a folder. The language
+  check fails for one that is not
+- Whoever carries the page may have browsers report each connection to it that fails, and remember that: Cloudflare asks
+  for it for a week, on every answer. Each answer carries the two headers itself, with nought days, so Cloudflare adds
+  none and a browser forgets what it was asked before (`server/security-headers.js`). The old addresses, which only send
+  visitors on, still ask
 
 **Transport state:**
 - `destroy()` nullifies all handlers and references
@@ -827,6 +844,8 @@ connect by swapping QR codes (Stage 36)
 | A file is whole or absent | The receiver compares what arrived with the size the sender stated (authenticated in passphrase mode) and keeps nothing on a mismatch |
 | Deterministic cleanup | Explicit `destroy()` / `cleanup()` paths; no lazy teardown |
 | Nothing of a session in the browser's files | Every control refuses to be kept (3.3). Checked by searching ordinary profiles of Chrome and Firefox on the disk (Stage 53) |
+| Nobody told by the browser because of the page | Forms that look like a search, no spelling check and no suggested words, what people send kept from translators, and no reports of failed connections (3.3, Stage 54) |
+| No link without an end | An invite ends with its room, a join code after one use, and a sealed note after a day, a week or a month (Stage 54) |
 | Ephemeral rooms | Waiting-room TTL enforced (0-1 peer); auto-destroy when empty |
 | Honest delivery state | "Delivered" only after the receiver's receipt; a partial file is never reported as received |
 | A paused transfer continues only to the same device | Per-session marker checked on the new connection, after the checks every transfer needs (Stage 26) |
@@ -859,8 +878,10 @@ connect by swapping QR codes (Stage 36)
 | That a call is quantum-safe | As a screen: through Atonashi's relay it is, directly it has WebRTC's own encryption (Stages 46 and 49) |
 | That the relay cannot tell when somebody speaks | It carries no silence, so while no camera is on it can; it never learns what is said (Stage 49) |
 | That those in a call of several keep it to themselves | Each hears and sees the others, and the device in the middle passes everything on; how many there are is its word (Stage 49) |
-| That a sealed note's link forgets itself | It cannot: anyone with the link and the words can open it again, and the link stays wherever it was sent (Stage 46) |
-| That the browser's history forgets a visit | It lists this site like any other, and the link of an opened invite or a sealed note with it. An invite opens nothing once its room is closed, and a note stays sealed. The join code leaves no link, and a private window no history (Stage 53) |
+| That a sealed note's link forgets itself | It cannot: until it ends, after a month at most, anyone with the link and the words can open it again, and the link stays wherever it was sent. The end is Atonashi's own rule, which another program need not keep (Stages 46 and 54) |
+| That the browser's history forgets a visit | It lists this site like any other, and the link of an opened invite or a sealed note with it. An invite opens nothing once its room is closed, and a note stays sealed and ends after a month at most. The join code leaves no link, and a private window no history (Stage 53) |
+| That the browser asks nobody about a file that is saved | Chrome sends Google the name, the size and the SHA-256 of a program that is saved, whether it was downloaded or written to a folder, unless its owner has turned Safe Browsing off. A page cannot stop that (Stage 54) |
+| That no part of a large file is on the disk while it arrives | A browser may hold what a page keeps in memory in temporary files of its own: Chrome on Android from a hundredth of the memory on. They go once the page lets go of the file, or with the tab (Stage 54) |
 | That clearing a page clears what was saved | A page that clears itself clears what it shows and holds; files saved or downloaded stay where they were put, and the browser's list of downloads is the browser's, as is the folder last picked on a site, which Chrome remembers |
 | That every harmful file is caught | Only a file dressed as something it is not is named; Atonashi is not a virus scanner |
 

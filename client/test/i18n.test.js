@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { LANGUAGES, translate, translator } from '../i18n.js';
+import { LANGUAGES, dateText, timeText, translate, translator } from '../i18n.js';
 import * as hindi from '../lang/hi.js';
 
 function assert(condition, message) {
@@ -119,11 +119,34 @@ function testBootKnowsTheLanguages() {
   }
 }
 
+// A date is written the way this device writes the language on show, and no "a.m." ends a sentence.
+function testDates() {
+  const own = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const when = new Date(2027, 0, 6, 10, 30);
+  try {
+    for (const [languages, expected] of [
+      [['en-GB', 'en'], '6 January 2027, 10:30'],
+      [['en-US'], 'January 6, 2027, 10:30 AM'],
+      [['en-CA'], 'January 6, 2027, 10:30 am'],
+      [['de-DE', 'en-GB'], '6 January 2027, 10:30'],
+      [['de-DE'], 'January 6, 2027, 10:30 AM'],
+      [['ena', 'C'], 'January 6, 2027, 10:30 AM'],
+    ]) {
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { languages, language: languages[0] } });
+      equal(`${dateText(when)}, ${timeText(when)}`.replace(/\s/g, ' '), expected, `a date on a device set to ${languages}`);
+    }
+  } finally {
+    if (own) Object.defineProperty(globalThis, 'navigator', own);
+    else delete globalThis.navigator;
+  }
+}
+
 export async function runI18nTest() {
   console.log('--- STARTING LANGUAGES TEST (STAGE 42) ---');
   testTranslator();
   testCatalogue();
   testRareLines();
   testBootKnowsTheLanguages();
+  testDates();
   console.log('--- LANGUAGES TEST (STAGE 42) PASSED ---');
 }

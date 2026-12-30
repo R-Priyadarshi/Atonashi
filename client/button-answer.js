@@ -74,6 +74,7 @@ export async function copyText(text) {
   }
 
   const ta = document.createElement('textarea');
+  ta.setAttribute('form', 'alone-copied');
   ta.value = text;
   ta.style.position = 'fixed';
   ta.style.left = '-9999px';

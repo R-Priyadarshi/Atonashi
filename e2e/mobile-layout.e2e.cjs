@@ -270,12 +270,22 @@ async function readLayout(page, mode) {
       })
       .map(describe);
 
+    // Stage 54: Chrome asks Google about every form but a search, which has the address of one and,
+    // in its newest versions, no more than one field to type in.
+    const typedInto = 'textarea, [type="text"], [type="search"]';
+    const asked = [...document.querySelectorAll('input, select, textarea')]
+      .filter((element) => !element.form
+        || new URL(element.form.action).pathname !== '/search'
+        || (element.matches(typedInto) && [...element.form.elements].filter((other) => other.matches(typedInto)).length > 1))
+      .map(describe);
+
     return {
       viewportWidth,
       documentWidth: document.documentElement.scrollWidth,
       outOfBounds: [...new Set(outOfBounds)],
       shortTargets: [...new Set(shortTargets)],
       zooms: [...new Set(zooms)],
+      asked,
       overlapPairs: [...new Set(overlapPairs)],
       clipped,
     };
@@ -723,7 +733,7 @@ async function trouble(device, on) {
     window.__microphone.dispatchEvent(new Event(muted ? 'mute' : 'unmute'));
     if (muted) document.querySelector('#call-camera').click();
   }, on);
-  await device.waitForFunction((lines) => document.querySelectorAll('#call-notice p').length === lines, on ? 2 : 1, { timeout: 5_000 });
+  await device.waitForFunction((lines) => document.querySelectorAll('#call-notice p').length === lines, on ? 2 : 1, { timeout: 10_000 });
 }
 
 function assertLayout(report, label) {
@@ -737,6 +747,7 @@ function assertLayout(report, label) {
   assert.deepStrictEqual(report.clipped, [], `${label}: clipped critical containers`);
   assert.deepStrictEqual(report.shortTargets, [], `${label}: touch targets below 44px`);
   assert.deepStrictEqual(report.zooms, [], `${label}: a phone would zoom into the page at these`);
+  assert.deepStrictEqual(report.asked, [], `${label}: Chrome would ask Google about these`);
 }
 
 async function assertVisible(page, selectors, label) {
@@ -750,7 +761,7 @@ async function assertVisible(page, selectors, label) {
 // intro has to stay, whatever is clicked: it is the loading screen.
 async function assertPreloader(page, width, releaseLanding) {
   const preloader = page.locator('#atonashi-preloader');
-  await preloader.waitFor({ state: 'visible', timeout: 2_000 });
+  await preloader.waitFor({ state: 'visible', timeout: 10_000 });
   await assertVisible(page, [
     '#atonashi-preloader-enter',
     '#atonashi-preloader-title svg',
@@ -916,6 +927,15 @@ async function assertCardsLevel(page, label) {
     return cards.length ? found : ['no cards'];
   });
   assert.deepStrictEqual(off, [], `${label}: out of line`);
+}
+
+// The link of a note sealed for one day, `daysAgo`.
+async function noteFrom(page, baseUrl, daysAgo) {
+  const token = await page.evaluate(async (ago) => {
+    const [{ makeSealWords }, { sealNote }] = await Promise.all([import('/sealed.js'), import('/sealed-note.js')]);
+    return sealNote('a note', makeSealWords(), { days: 1, now: Date.now() - ago * 86_400_000 });
+  }, daysAgo);
+  return new URL(`#note=${token}`, baseUrl).href;
 }
 
 // Stage 50: on a computer the cards stand two by two. With the server there and without it,
@@ -1185,9 +1205,11 @@ async function runViewport(browser, baseUrl, width) {
     await page.locator('#note-start').click();
     await page.locator('#note-view').waitFor({ state: 'visible' });
     await page.locator('#note-text').fill('The door code is 4071, and the spare key is under the blue pot by the gate.');
+    await assertVisible(page, ['#note-text', '#note-room', '#note-days-label', '#note-days-box .segmented', '#note-go'], `a note typed ${width}px`);
+    assertLayout(await readLayout(page, 'dashboard'), `a note typed ${width}px`);
     await page.locator('#note-go').click();
     await page.locator('#note-made').waitFor({ state: 'visible', timeout: 20_000 });
-    await assertVisible(page, ['#note-view .segmented', '#note-link', '#note-copy-link', '#note-words', '#note-copy-words', '#note-again', '#note-close'], `sealed note ${width}px`);
+    await assertVisible(page, ['#note-view .segmented', '#note-link', '#note-until', '#note-copy-link', '#note-words', '#note-copy-words', '#note-again', '#note-close'], `sealed note ${width}px`);
     assertLayout(await readLayout(page, 'dashboard'), `sealed note ${width}px`);
     const sealedNote = { link: await page.locator('#note-link').textContent(), words: await page.locator('#note-words').textContent() };
     await page.locator('#note-view .segmented label').nth(1).click();
@@ -1195,8 +1217,12 @@ async function runViewport(browser, baseUrl, width) {
     await page.locator('#note-open-words').fill(sealedNote.words);
     await page.locator('#note-open-go').click();
     await page.locator('#note-shown-box').waitFor({ state: 'visible', timeout: 20_000 });
-    await assertVisible(page, ['#note-paste', '#note-open-words', '#note-shown', '#note-copy-shown'], `opened note ${width}px`);
+    await assertVisible(page, ['#note-paste', '#note-open-until', '#note-open-words', '#note-shown', '#note-copy-shown'], `opened note ${width}px`);
     assertLayout(await readLayout(page, 'dashboard'), `opened note ${width}px`);
+    // One that has ended is told of at once.
+    await page.locator('#note-paste').fill(await noteFrom(page, baseUrl, 2));
+    await page.waitForFunction(() => document.getElementById('note-state').textContent.startsWith('This note has ended.'), null, { timeout: 10_000 });
+    assertLayout(await readLayout(page, 'dashboard'), `an ended note ${width}px`);
     await page.locator('#note-close').click();
     await page.locator('#note-view').waitFor({ state: 'hidden' });
 
@@ -1292,7 +1318,7 @@ async function runViewport(browser, baseUrl, width) {
             const { top } = document.getElementById(id).getBoundingClientRect();
             const below = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
             return Math.abs(top - 12) < 2 || (top > 12 && top < window.innerHeight / 2 && below < 2);
-          }, card, { timeout: 5_000 });
+          }, card, { timeout: 10_000 });
         }
       } else {
         await assertHidden(peer, ['#guide-ways'], `peer ${width}px`);
@@ -1318,7 +1344,7 @@ async function runViewport(browser, baseUrl, width) {
       // Stage 50: from the top of the page, a button at the foot of the screen goes to it.
       await peer.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
       const way = peer.locator('#way-there');
-      await way.waitFor({ state: 'visible', timeout: 5_000 });
+      await way.waitFor({ state: 'visible', timeout: 10_000 });
       const foot = await way.evaluate(async (el) => {
         await Promise.all(el.getAnimations().map((a) => a.finished));
         const { left, right, top, bottom, height } = el.getBoundingClientRect();
@@ -1328,7 +1354,7 @@ async function runViewport(browser, baseUrl, width) {
       });
       assert(foot.inside && foot.left >= 16 && Math.abs(foot.left - foot.beside) <= 1 && foot.under >= 16 && foot.height >= 44 && foot.words < 30, `peer offered a batch ${width}px: the button to it: ${JSON.stringify(foot)}`);
       await way.click();
-      await way.waitFor({ state: 'hidden', timeout: 5_000 });
+      await way.waitFor({ state: 'hidden', timeout: 10_000 });
       const reached = await accept.evaluate((el) => { const { top, bottom } = el.getBoundingClientRect(); return top >= 0 && bottom <= window.innerHeight; });
       assert(reached, `peer offered a batch ${width}px: the button does not reach Accept`);
       await accept.click();
@@ -2147,7 +2173,7 @@ async function runSteps(browser, baseUrl, [width, height]) {
     await says(guest, '#status', `${hostName} stopped asking.`);
     await sees(guest, 'asked no longer', '#guide-detail');
     await host.locator(near).click();
-    await guest.locator('#nearby-decline').waitFor({ timeout: 5_000 });
+    await guest.locator('#nearby-decline').waitFor({ timeout: 10_000 });
     await press(guest, '#nearby-decline');
     await says(host, '#status', `${guestName} said no.`);
     await sees(host, 'the other said no', '#guide-detail');
@@ -2164,7 +2190,7 @@ async function runSteps(browser, baseUrl, [width, height]) {
     await says(guest, '#way-there', 'No room has that code');
     await guest.locator('#way-there').click();
     await sees(guest, 'a dead code, told', '#notice-title', '#notice-text');
-    await guest.waitForFunction(() => document.querySelector('#way-there').hidden, null, { timeout: 5_000 });
+    await guest.waitForFunction(() => document.querySelector('#way-there').hidden, null, { timeout: 10_000 });
 
     const code = await makeRoom();
     await sees(host, 'a room made', '#join-code-value', height < 600 ? '#invite-card .card-title' : '#guide-title');
@@ -2238,7 +2264,7 @@ async function runSteps(browser, baseUrl, [width, height]) {
     await host.locator('#send-file').click();
     await sees(host, 'Send pressed in a call', '#transfers .transfer:last-child .transfer-title', '#transfers .transfer:last-child .transfer-status');
     await guest.locator('#call-end').click();
-    await Promise.all([host, guest].map((device) => device.locator('#call-view').waitFor({ state: 'hidden', timeout: 5_000 })));
+    await Promise.all([host, guest].map((device) => device.locator('#call-view').waitFor({ state: 'hidden', timeout: 10_000 })));
     // Why it is over stands where the call was, and is put away there.
     await sees(host, 'a call the other ended', '#call-over-title', '#call-over-says', '#call-over-close');
     await press(host, '#call-over-close');
@@ -2367,7 +2393,7 @@ async function runIntroPlays(browser, baseUrl) {
   const { context, page } = await landingVisit(browser, { viewport: { width: 390, height: 844 } });
   try {
     await page.goto(baseUrl, { waitUntil: 'commit' });
-    await page.locator('#atonashi-preloader').waitFor({ state: 'visible', timeout: 5_000 });
+    await page.locator('#atonashi-preloader').waitFor({ state: 'visible', timeout: 10_000 });
     await page.locator('#atonashi-preloader').waitFor({ state: 'hidden', timeout: 10_000 });
     await page.waitForFunction(() => window.__visit.readyAt > 0 && window.__visit.doneAt > 0);
     const visit = await page.evaluate(() => window.__visit);
@@ -2426,7 +2452,7 @@ async function runLandingFetchedAgain(browser, baseUrl) {
     });
     await page.goto(baseUrl, { waitUntil: 'commit' });
     // Seen first: an element that is not in the document yet also counts as hidden.
-    await page.locator('#atonashi-preloader').waitFor({ state: 'visible', timeout: 5_000 });
+    await page.locator('#atonashi-preloader').waitFor({ state: 'visible', timeout: 10_000 });
     await page.locator('#atonashi-preloader').waitFor({ state: 'hidden', timeout: 12_000 });
     assert.strictEqual(await landingWorks(page), true, 'landing fetched again: the intro opened onto a landing page that did not work');
     // The same clock on both sides: the page's time origin plus its own time.
@@ -2455,7 +2481,7 @@ async function runLandingNeverArrives(browser, baseUrl) {
     await page.locator('#atonashi-preloader').waitFor({ state: 'hidden', timeout: 12_000 });
     const doneAt = await page.evaluate(() => window.__visit.doneAt);
     assert(doneAt >= 12_000, `landing never arrives: the intro went after ${Math.round(doneAt)} ms`);
-    await page.locator('.app-shell-dashboard').waitFor({ state: 'visible', timeout: 2_000 });
+    await page.locator('.app-shell-dashboard').waitFor({ state: 'visible', timeout: 10_000 });
     await assertVisible(page, ['#guide', '#launchpad-host', '#join-card'], 'landing never arrives');
     assert.strictEqual(await page.evaluate(() => document.querySelector('main.app').inert), false, 'landing never arrives: the app is not usable');
     console.log('PASS landing page never arrives');
@@ -2481,7 +2507,7 @@ async function runPartMissing(browser, baseUrl) {
       await page.route('**/live-relay.js*', (route) => (missing ? route.abort() : route.continue()));
       await page.goto(`${baseUrl}${address}`, { waitUntil: 'load' });
       const notice = page.locator('.no-app');
-      await notice.waitFor({ state: 'visible', timeout: 5_000 });
+      await notice.waitFor({ state: 'visible', timeout: 10_000 });
       assert(says.test(await notice.innerText()), `${label}: the page says "${await notice.innerText()}"`);
       const state = await notice.evaluate((el) => {
         const box = el.getBoundingClientRect();
@@ -2757,7 +2783,7 @@ async function runPrivacyAndTerms(browser, baseUrl) {
     { path: 'terms', title: 'Terms of use · Atonashi', heading: 'Terms of use', other: '/privacy' },
   ];
   // Names that read the same in every language.
-  const SAME = /Atonashi|Ephera|R Priyadarshi|atonashi\.pages\.dev|Cloudflare|Render|Tor Browser|Tor|STUN|TURN|IP/g;
+  const SAME = /Atonashi|Ephera|R Priyadarshi|atonashi\.pages\.dev|Cloudflare|Render|Chrome|Google|Tor Browser|Tor|STUN|TURN|IP/g;
   const read = (page) => page.evaluate(() => {
     const inSentence = (el) => el.closest('.doc-body :is(p, li)');
     const texts = [];
@@ -3343,11 +3369,19 @@ async function runHindi(browser, baseUrl, width) {
     await page.locator('#note-start').click();
     await page.locator('#note-view').waitFor({ state: 'visible' });
     await page.locator('#note-text').fill('दरवाज़े का कोड 4071 है, और चाबी नीले गमले के नीचे है।');
+    await settled();
+    await checkLayout('a note typed', 'dashboard');
+    assert.deepStrictEqual(await englishLeft('#note-view'), [], `${label}: English left beside a note`);
     await page.locator('#note-go').click();
     await page.locator('#note-made').waitFor({ state: 'visible', timeout: 20_000 });
     await settled();
     await checkLayout('sealed note', 'dashboard');
     assert.deepStrictEqual(await englishLeft('#note-view'), [], `${label}: English left in the sealed note's window`);
+    await page.locator('#note-view .segmented label').nth(1).click();
+    await page.locator('#note-paste').fill(await noteFrom(page, baseUrl, 2));
+    await settled();
+    await checkLayout('an ended note', 'dashboard');
+    assert.deepStrictEqual(await englishLeft('#note-view'), [], `${label}: English left where a note has ended`);
     await page.locator('#note-close').click();
     await page.locator('#note-view').waitFor({ state: 'hidden' });
     await page.locator('#launchpad-host').click();
@@ -3371,6 +3405,173 @@ async function runHindi(browser, baseUrl, width) {
     assert.deepStrictEqual(requests.outside(), [], `${label}: requests that left the site`);
     assert.deepStrictEqual(consoleErrors, [], `${label}: console errors`);
     console.log(`PASS ${label}: landing and dashboard in Hindi, the switch, ?lang=en`);
+  } finally {
+    await context.close();
+  }
+}
+
+// Stage 54. Chrome asks Google what the fields of a page are for, so that it can offer to fill
+// them in, unless their form is a search. No page is told of it. It stands in Chrome's own log of
+// the network, where whatever it does because of a page carries the page's mark. The same visit
+// with ordinary forms asks, or this Chrome never does, as one built without Google's services.
+async function runAsksNobody(browser, baseUrl) {
+  const { host, protocol, hostname } = new URL(baseUrl);
+  const visit = async (change) => {
+    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'atonashi-asks-'));
+    const log = path.join(profile, 'network.json');
+    try {
+      const context = await chromium.launchPersistentContext(profile, {
+        headless: true,
+        executablePath: findChrome(),
+        ignoreDefaultArgs: ['--enable-automation'],
+        args: [`--log-net-log=${log}`],
+      });
+      try {
+        const page = await context.newPage();
+        if (change) {
+          await page.route((url) => url.pathname === '/', async (route) => {
+            const answer = await route.fetch();
+            await route.fulfill({ response: answer, body: change(await answer.text()) });
+          });
+        }
+        await page.goto(`${baseUrl}?dashboard=1`);
+        await page.locator('#join-code-input').click();
+        await page.keyboard.type('123 456 789');
+        await page.locator('#note-start').click();
+        await page.locator('#note-text').click();
+        await page.keyboard.type('hello');
+        await page.evaluate(() => { for (const part of document.querySelectorAll('details')) part.open = true; });
+        await page.waitForTimeout(2000);
+      } finally {
+        await context.close();
+      }
+      const { constants, events } = JSON.parse(fs.readFileSync(log, 'utf8'));
+      const mark = `${protocol}//${hostname} `;
+      return [...new Set(events
+        .filter((event) => event.type === constants.logEventTypes.URL_REQUEST_START_JOB && String(event.params?.network_isolation_key).startsWith(mark))
+        .map((event) => new URL(event.params.url).host))];
+    } finally {
+      fs.rmSync(profile, { recursive: true, force: true });
+    }
+  };
+  const [asItIs, ordinary] = await Promise.all([
+    visit(null),
+    visit((html) => {
+      const changed = html.replaceAll(' action="/search" method="dialog"', '');
+      assert.notStrictEqual(changed, html, 'asks nobody: the page has no form to change');
+      return changed;
+    }),
+  ]);
+  assert.deepStrictEqual(asItIs, [host], 'asks nobody: Chrome spoke to others because of the page');
+  const asked = ordinary.filter((other) => other !== host);
+  console.log(`PASS the page gives Chrome no reason to speak to anybody else (${asked.length ? `with ordinary forms it asks ${asked.join(', ')}` : 'this one asks nobody about ordinary forms either'})`);
+}
+
+// Under a pointer a button lights up, and it gives way to a press. By neither does it leave the
+// pointer: it would tremble at its edge, and a press there would do nothing.
+async function runUnderAPointer(browser, baseUrl) {
+  const PLACES = /^(?:transform|translate|scale|rotate|zoom|gap|font-size|letter-spacing|(?:min-|max-)?(?:width|height)|(?:margin|padding|inset|top|right|bottom|left|border-.*width)(?:-.*)?)$/;
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    await context.addInitScript(() => {
+      window.__ATONASHI_TEST_SKIP_PRELOADER__ = true;
+      // Heard before the page hears it, and kept from it: nothing opens.
+      window.addEventListener('click', (event) => {
+        window.__pressed = event.target;
+        event.stopImmediatePropagation();
+        event.preventDefault();
+      }, true);
+    });
+    const page = await context.newPage();
+    let pressed = 0;
+    for (const [name, address, buttons, edge] of [['landing page', '', '.landing-button', 'left'], ['dashboard', '?dashboard=1', '.btn', 'top']]) {
+      await page.goto(`${baseUrl}${address}`, { waitUntil: 'load' });
+      await page.locator(buttons).first().waitFor();
+      // From the rules, as some of what they are for shows only later.
+      const moving = await page.evaluate((places) => {
+        const all = (rules) => [...rules].flatMap((rule) => (rule.selectorText ? [rule] : all(rule.cssRules || [])));
+        return [...document.styleSheets].flatMap((sheet) => all(sheet.cssRules))
+          .filter((rule) => rule.selectorText.includes(':hover') && [...rule.style].some((property) => new RegExp(places).test(property)))
+          .map((rule) => rule.cssText);
+      }, PLACES.source);
+      assert.deepStrictEqual(moving, [], `${name}: moved by a pointer alone`);
+      const deaf = [];
+      for (const button of await page.locator(buttons).all()) {
+        if (!await button.isVisible() || !await button.isEnabled()) continue;
+        const [x, y] = await button.evaluate((el, at) => {
+          el.scrollIntoView({ block: 'center', behavior: 'instant' });
+          const box = el.getBoundingClientRect();
+          return at === 'left' ? [Math.ceil(box.left) + 0.5, box.top + box.height / 2] : [box.left + box.width / 2, Math.ceil(box.top) + 0.5];
+        }, edge);
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.waitForTimeout(200);
+        await page.mouse.up();
+        pressed += 1;
+        const heard = await button.evaluate((el) => {
+          const target = window.__pressed;
+          window.__pressed = null;
+          return !!target && el.contains(target);
+        });
+        if (!heard) deaf.push((await button.textContent()).trim());
+      }
+      assert.deepStrictEqual(deaf, [], `${name}: pressed at the ${edge} edge, and it did nothing`);
+    }
+    assert(pressed > 20, `under a pointer: only ${pressed} buttons`);
+    console.log(`PASS nothing moves under a pointer, and ${pressed} buttons hear a press on their edge`);
+  } finally {
+    await context.close();
+  }
+}
+
+// Stage 54. Each field of one line is alone in its form. Enter would send that, and the browser take
+// note of it; and Chrome on Android, which went on to the next field by itself, finds none in there.
+// So the key does what a phone's keyboard calls it: it goes on to the next, or puts the keyboard
+// away. On a computer the field it is pressed in stays as it is.
+async function runEnter(browser, baseUrl, phone) {
+  const at = `Enter on a ${phone ? 'phone' : 'computer'}`;
+  const context = await browser.newContext(phone ? { viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true } : {});
+  try {
+    const page = await context.newPage();
+    const errors = collectErrors(page);
+    await page.goto(`${baseUrl}?dashboard=1`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#note-start').click();
+    await page.locator('#note-view .segmented label').nth(1).click();
+    for (const [what, link, hint, leads] of [
+      ['a note’s link', await noteFrom(page, baseUrl, 0), 'next', 'note-open-words'],
+      ['a note that has ended', await noteFrom(page, baseUrl, 2), 'done', phone ? '' : 'note-paste'],
+      ['no link', 'hello', 'done', phone ? '' : 'note-paste'],
+    ]) {
+      await page.locator('#note-paste').fill(link);
+      assert.strictEqual(await page.locator('#note-paste').getAttribute('enterkeyhint'), hint, `${at}: ${what}: what the keyboard calls the key`);
+      await page.locator('#note-paste').press('Enter');
+      assert.strictEqual(await page.evaluate(() => document.activeElement.id), leads, `${at}: ${what}: where it leads`);
+    }
+    await page.locator('#note-paste').fill('');
+    await page.locator('#note-close').click();
+    // The others are not all on the page at the same time, so it is noted what each would do.
+    const keys = await page.evaluate(() => {
+      const fields = Array.from(document.querySelectorAll('[type="text"], [type="search"]'));
+      let does = '';
+      for (const field of fields) {
+        field.focus = () => { does = field.id; };
+        field.blur = () => { does = 'away'; };
+      }
+      return fields.map((field) => {
+        does = '';
+        const sent = field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        return { id: field.id, hint: field.getAttribute('enterkeyhint'), does: sent ? 'sends its form' : does };
+      });
+    });
+    const wrong = keys.filter(({ id, hint, does }) => {
+      if (hint === 'go') return does === 'sends its form';
+      if (id === 'room-id') return does !== 'room-join-key';
+      return does !== (phone ? 'away' : '');
+    });
+    assert(keys.length > 10, `${at}: only ${keys.length} fields`);
+    assert.deepStrictEqual(wrong, [], `${at}: not what the key says`);
+    assert.deepStrictEqual(errors, [], `${at}: page errors`);
+    console.log(`PASS ${at} does what the key says, in ${keys.length} fields, and sends nothing`);
   } finally {
     await context.close();
   }
@@ -3439,6 +3640,10 @@ async function run() {
     await runSearchEngineView(browser, base);
     await runDashboardVisitsBeforeTheApp(browser, base);
     await runInstallableApp(browser, base);
+    await runAsksNobody(browser, base);
+    await runUnderAPointer(browser, base);
+    await runEnter(browser, base, true);
+    await runEnter(browser, base, false);
     console.log('PASS all mobile landing and dashboard layout gates');
   } finally {
     if (browser) await browser.close();

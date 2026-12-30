@@ -108,7 +108,8 @@ Atonashi will **NEVER**:
   server sees the file or its words, and Atonashi keeps neither, as with any file the person saves
 - **A sealed note never reaches a server.** It is made and opened on the device and travels in
   the link's fragment (Stage 46), which browsers never send; the page takes it out of the
-  address bar once read, and holds it only while it is on the screen
+  address bar once read, and holds it only while it is on the screen. It ends a day, a week or a
+  month after it was made, as its maker chose, and no choice is without an end (Stage 54)
 - **A call is never recorded.** Talk live (Stage 46) goes between the devices in it as WebRTC
   media, or, where they cannot reach each other directly, through Atonashi's relay, sealed on the
   device like all that passes there (Stage 49). Nothing of it is kept on any of the devices or
@@ -131,6 +132,9 @@ Atonashi will **NEVER**:
 - **Nothing personal where the system keeps it.** Pop-ups and the tab's title say only what
   kind of thing arrived, never a name or a message, and pop-ups close when the person is back
   (Stage 35)
+- **No reason for a browser to tell anybody.** The page asks for no spelling check, no suggested
+  words and nothing to be filled in, tells a browser's translator to leave out what people send, and
+  takes back what whoever carries the page would have a browser report (Stage 54)
 
 ---
 

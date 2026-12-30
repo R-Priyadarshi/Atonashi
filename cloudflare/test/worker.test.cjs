@@ -104,6 +104,13 @@ function open(cf, { base = cf.base, origin = base, answerPings = true, address, 
     const headers = { Origin: origin, ...(address ? { 'CF-Connecting-IP': address } : {}), ...more };
     const ws = new WebSocket(`${base.replace('http', 'ws')}/signal`, { headers });
     const page = { ws, inbox: [], waiters: [], pings: 0, closed: null };
+    // The answer that opens a socket on the site asks for no reports either (Stage 54).
+    ws.on('upgrade', (res) => {
+      if (base !== cf.base) return;
+      for (const name of ['Report-To', 'NEL']) {
+        if (res.headers[name.toLowerCase()] !== SECURITY_HEADERS[name]) reject(new Error(`the answer that opened a socket says ${name}: ${res.headers[name.toLowerCase()]}`));
+      }
+    });
     const deliver = () => {
       for (const w of page.waiters.slice()) {
         const i = page.inbox.findIndex((m) => m.type === w.type);

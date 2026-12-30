@@ -4,6 +4,36 @@ Entries before 27 December 2026 call the app by its first name, Ephera.
 
 ## 2026-12-30
 
+### A note that ends, and a browser that tells nobody (Stage 54)
+
+All 66 things the app does were held against its own rules (`ZERO_MEMORY_MANIFESTO.md`), and so was what a browser does
+with the page by itself.
+
+- **A sealed note ends.** Its link was the only one without an end. Whoever seals a note now chooses a day, a week or a
+  month. After that Atonashi no longer opens it, and the end is sealed in with the note, so that nobody can move it. It is a
+  rule and no lock: there is no server that could take a link back, and somebody who has the link and the words could still
+  read it with a program of their own. The page says so. Notes sealed before this open until 31 January 2027.
+- **A link that opens nothing says so at once,** whether the note has ended, the link was cut short on the way or a newer
+  version made it. The last two were refused only after all seven words had been typed.
+- **Chrome asks Google nothing about the page.** For its autofill it asks what the fields of a page are for, on every
+  site. Nothing that is typed is in the question, but it does say that somebody has such a page open.
+- **A phone's keyboard does what its key says.** Next leads from the link of a note to its words, in every browser and not
+  in Chrome alone, and Done puts the keyboard away, which covered what the page had to say.
+- **Nobody is told of a failed connection.** Cloudflare, which carries the page, has browsers report every connection to it
+  that fails, and remember that for a week. The page takes that back now, and a browser forgets it at the next visit.
+- **What is typed is not sent away for suggestions.** Edge can send it to Microsoft, to suggest the next words, unless a
+  page says not to.
+- **The names of your files stay out of a translation.** A browser that translates a page may send its text to its maker.
+  Messages and names were marked as not to be translated. Sentences that name a file, in the log and in the history of
+  transfers, were not, and are now. The Hindi of the app itself is as before.
+- **A button stays under the pointer.** Those of the landing page rose by a pixel under it, and on their lowest edge they
+  trembled in Chrome and Edge for as long as it lay there. They light up and stand still. And a button that gave way to a
+  press on its outermost pixels no longer loses it.
+- **Choosing a file counts as using the page.** One that nobody has used for ten minutes warns and clears itself, and a file
+  chosen or dropped while it warned did not stop it.
+- **Privacy says what a page cannot prevent:** Chrome may ask Google whether a program that is saved is safe, with its name
+  and its fingerprint, and a browser may keep a large file in temporary files of its own while it arrives.
+
 ### Everyone to everyone, paper, light, and new ways to call (Stage 53)
 
 - **Everyone sends to everyone.** In a room of several, each guest could send only to the device that made

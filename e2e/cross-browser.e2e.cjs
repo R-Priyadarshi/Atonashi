@@ -90,6 +90,7 @@ const {
   playsOn,
   press,
   sendAndVerify,
+  settled,
   sha256,
   snapshot,
   speaksEvenly,
@@ -1036,6 +1037,8 @@ async function sendToEachOther(label, middle, guests) {
   assert.ok(codes[0] && codes[0] === codes[1], `${label}: the two guests have the codes ${codes.join(' and ')}`);
   for (const [from, to] of [guests, [...guests].reverse()]) {
     const boxes = from.page.locator('#device-list input[type="checkbox"]');
+    // The other guest has only just come into the list.
+    await settled(from.page);
     await boxes.nth(0).setChecked(false);
     await boxes.nth(1).setChecked(true);
     await sendAndVerify({
@@ -1191,7 +1194,8 @@ async function launchTorLike(playwright, baseUrl) {
 }
 
 // A note sealed in one engine opens in every other: the same words, the same bytes, and any two
-// people's words where its seven were split among three.
+// people's words where its seven were split among three. And in its own from a pasted link, with
+// nothing pressed but Enter (Stage 54).
 async function sealedNotesAcross(baseUrl, engines) {
   const NOTE = 'Account 0123 4567 8901, IFSC SBIN0000001\nखाता — 🔐 and a second line';
   const pages = new Map();
@@ -1212,6 +1216,14 @@ async function sealedNotesAcross(baseUrl, engines) {
       const words = await page.locator('#note-words').textContent();
       await press(page.locator('#note-split'));
       const shares = await page.locator('#note-shares .seal-words-value').allTextContents();
+      await press(page.locator('#note-view .segmented label').nth(1));
+      await page.locator('#note-paste').fill(link);
+      await page.locator('#note-paste').press('Enter');
+      await page.keyboard.type(words);
+      await page.keyboard.press('Enter');
+      await page.locator('#note-shown-box').waitFor({ state: 'visible', timeout: 20_000 })
+        .catch(async () => { throw new Error(`a note pasted in ${sealer.name}: not opened (${await page.evaluate(() => `${document.activeElement.id}: ${document.getElementById('note-state').textContent}`)})`); });
+      assert.strictEqual(await page.locator('#note-shown').textContent(), NOTE, `a note pasted in ${sealer.name}: it changed`);
       await page.close();
       for (const opener of engines) {
         if (opener === sealer) continue;
@@ -1234,7 +1246,7 @@ async function sealedNotesAcross(baseUrl, engines) {
       }
     }
     for (const [engine, { errors }] of pages) assert.deepStrictEqual(errors, [], `sealed notes: errors in the ${engine.name} console`);
-    console.log(`PASS sealed notes: each sealed in ${engines.map((e) => e.name).join(', ')} and opened in every other, whole and by two of three people`);
+    console.log(`PASS sealed notes: each sealed in ${engines.map((e) => e.name).join(', ')} and opened in every other, whole and by two of three people, and pasted, with Enter alone`);
   } finally {
     for (const { context } of pages.values()) await context.close().catch(() => {});
   }

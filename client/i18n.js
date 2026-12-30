@@ -6,6 +6,11 @@
  * for that language (client/lang/), fetched only by those who read it. File names, messages,
  * device names, codes and fingerprints are marked translate="no" and never touched.
  *
+ * A browser may translate a page by itself too, and some send its text to their maker for that,
+ * Chrome to Google for one. They leave out what is marked translate="no", and a sentence of the
+ * class `notranslate`: one that names a file or a folder, which is still translated here
+ * (Stage 54).
+ *
  * A catalogue maps the English to the translation. An entry may hold numbered places, as in
  * "Paused by {0}", for the parts that change; what fills a place is translated too when it is
  * itself a known text, and kept as it is otherwise. A catalogue may also export `place(value,
@@ -331,6 +336,13 @@ function showSwitch() {
   button.textContent = LANGUAGES[other()];
 }
 
+// A date and a time, in the language on show and the way this device writes it (en-GB, en-IN).
+// Canada's "a.m." goes without its full stops, which would end a sentence.
+const written = () => [...(navigator.languages || []), navigator.language]
+  .find((tag) => new RegExp(`^${lang}(-[a-z0-9]{2,8})*$`, 'i').test(tag)) || lang;
+const dateText = (when) => when.toLocaleDateString(written(), { day: 'numeric', month: 'long', year: 'numeric' });
+const timeText = (when) => when.toLocaleTimeString(written(), { hour: 'numeric', minute: '2-digit' }).replace(/([ap])\.\s?m\./i, '$1m');
+
 // Stage 44: a link to another of Atonashi's pages (data-keep-language) takes the language along
 // (?lang=, read by preloader-boot.js) when it is not the one that page would choose anyway.
 const deviceLanguage = () => [...(navigator.languages || []), navigator.language]
@@ -361,4 +373,15 @@ if (typeof document !== 'undefined') {
 
 const language = () => lang;
 
-export { LANGUAGES, englishText, language, ready, setLanguage, translate, translateIn, translator };
+export {
+  LANGUAGES,
+  dateText,
+  englishText,
+  language,
+  ready,
+  setLanguage,
+  timeText,
+  translate,
+  translateIn,
+  translator,
+};

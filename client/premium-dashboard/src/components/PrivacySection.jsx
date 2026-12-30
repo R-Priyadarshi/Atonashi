@@ -59,7 +59,7 @@ const limits = [
   'Quantum-safe keys need a browser from about 2024 on. With an older one, the passphrase protects the files alone.',
   'Your browser has a history of its own. An invite link you open stands there, though it opens nothing once the room is closed. The join code leaves no link behind, and a private window leaves nothing.',
   'Atonashi clears what it shows and holds, not what you save: that stays where you put it, and your browser may list it among its downloads or remember the folder.',
-  'A sealed note’s link cannot delete itself once read: anyone with the link and its seven words can open it again.',
+  'A sealed note’s link cannot delete itself once read: until it ends, after a month at most, anyone with the link and its seven words can open it again. The end is a rule Atonashi keeps, so a program of somebody’s own could still open it later.',
   'In Tor Browser you can watch a screen, but not talk live or show your own: it gives no page the microphone, the camera or the screen.',
   'Atonashi’s relay has a daily allowance that everyone shares, and a call or a screen uses it up much faster than a file. On a day that is used up, networks that need the relay cannot connect until midnight UTC.',
   'A disguised voice is much harder to recognise, not impossible: an accent, and the words somebody chooses, are still theirs.',

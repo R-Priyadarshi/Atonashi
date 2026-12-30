@@ -428,8 +428,11 @@
     request, socket or server sees it, and the page takes it out of the address bar as soon as
     it has read it
   - A note is at most 1,000 bytes of UTF-8, padded to 64, 128, 256, 512 or 1,024 bytes, under
-    seven words of 1,296 (72 bits), PBKDF2-SHA-256 and AES-256-GCM with its 18-byte header as
+    seven words of 1,296 (72 bits), PBKDF2-SHA-256 and AES-256-GCM with its header as
     associated data; a version, rounds or size outside these is refused before any work
+  - A note ends a day, a week or a month after it was sealed, on the full hour, and there is no
+    other choice. Its link says when, and a changed end does not open. A note that has ended is
+    refused before any words are asked for; those of before Stage 54 end on 31 January 2027
   - Closing the note sheet clears the note, the link and the words from the page
   - A browser without WebRTC connects through Atonashi's relay from the start, or not at all; it
     is never offered a call or a screen
@@ -586,10 +589,26 @@
     it later is fetched while there is a network, or the page does without it
   - A room is never silent for want of something that listens to it
 - Nothing Kept by the Browser Either (Stage 53):
-  - Every control refuses to be remembered: a field of one line by itself, everything else through the form
-    `nothing-kept`. None is a password field, and none asks for a spelling check
+  - Every control refuses to be remembered, through the form it belongs to, and a field of one line by itself as
+    well. None is a password field, and none asks for a spelling check
   - A page that is opened again, with Back or in a tab brought back, starts as a new one: no tick stands there that
     the app does not know of
+- Nobody Told by the Browser Either (Stage 54):
+  - Every control belongs to a form, those made by a script too. No form is ever sent. Each has the address of a
+    search, and every field to type in is alone in one of its own, so that Chrome does not ask Google what the fields
+    are for
+  - Enter in a field of one line does what a phone's keyboard calls the key, and nothing else: go, go on to the next, or
+    put the keyboard away
+  - No words are suggested for what is typed, and no spelling is checked
+  - Whatever people send, and every sentence that names a file or a folder of theirs, is marked so that a browser's
+    own translator leaves it out
+  - Every answer, the one that opens a socket too, carries `Report-To` and `NEL` with nought days: no browser reports a
+    failed connection to anybody
+- A Button Stays under the Pointer (Stage 54):
+  - A pointer alone changes how something looks, never its place or its size
+  - A button may give way to a press, and the place it is pressed on stays: a press that began on it is heard
+  - Whatever a person does on the page counts as using it: a file chosen or dropped, and a press or a word that comes
+    without a pointer or a key
 - Always at Hand (Stage 53):
   - The button to hold and the one that ends a call are in sight in every window, however low, without scrolling
   - In a call of several, one's own picture covers nobody's face

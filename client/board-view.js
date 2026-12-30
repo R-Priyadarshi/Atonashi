@@ -727,7 +727,7 @@ export class BoardView {
     const was = isNew ? null : { s: item.s, x: item.x, y: item.y, i: item.i };
     const field = document.createElement('textarea');
     Object.assign(field, { className: 'board-field', value: item.s, maxLength: TEXT_MOST, rows: 1, autocomplete: 'off', spellcheck: false });
-    field.setAttribute('form', 'nothing-kept');
+    field.setAttribute('form', 'alone-board-field');
     field.setAttribute('aria-label', 'Words on the page');
     this.editor = { item, was, field };
     el.append(field);

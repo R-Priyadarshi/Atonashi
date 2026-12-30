@@ -222,7 +222,15 @@ call; in a call a disguised voice, subtitles made on the device, a small window 
 dashboard drawn around the line between the devices, which moves only while something crosses it; and a
 landing page that names every single thing the app does) follows. Between devices it adds four features, none of which a page from before is asked for. The rooms, the
 relay and the server's part in them stay as they are; one line of the page's security policy is new, so only
-the files are deployed (`docs/ARCHITECTURE_FREEZE_STAGE_53.0.md`). Its gates are under "Gates".
+the files are deployed (`docs/ARCHITECTURE_FREEZE_STAGE_53.0.md`). Its gates are under "Gates". It went live on
+2026-12-30 (`7445f81`): the live check, the smoke test and every job of `CI` passed.
+
+Stage 54 (a sealed note ends after a day, a week or a month; and the page gives a browser no reason to tell anybody of it:
+Google what its fields are for, Cloudflare which connections failed, Microsoft what is typed, a translator what somebody's
+file is called) follows. It came of holding every feature, and what browsers do by themselves, against
+`ZERO_MEMORY_MANIFESTO.md`. Nothing between the devices is new, and the rooms and the relay stay as they are. Two headers on
+every answer are new, and `_worker.js` of the site puts them on the answers of the rooms, so only the files are deployed
+(`docs/ARCHITECTURE_FREEZE_STAGE_54.0.md`). Its gates are under "Gates".
 
 What changed since the last checkpoint (details in `CHANGELOG.md`, 2026-11-27 and 2026-11-28):
 
@@ -287,7 +295,7 @@ What changed since the last checkpoint (details in `CHANGELOG.md`, 2026-11-27 an
   counts what arrived in its tab's title and, if allowed, shows a pop-up that names nothing.
   The site runs on Cloudflare's free plan, which does not sleep, and anyone can check that it
   serves this repository byte for byte (Stage 35).
-- Freeze notes exist through Stage 35.
+- Every stage since 3.3 has its freeze notes (`docs/ARCHITECTURE_FREEZE_STAGE_*.md`).
 
 ## Review
 
@@ -1448,6 +1456,63 @@ come back or turned a tone down too far; the unit tests that were there already 
 Then every one of these gates was run from the beginning, and all of them passed in one go, on one unchanged tree, with no
 crash of WebKit.
 
+Then, on Stage 54 (a note that ends, and a browser that tells nobody), these were run and passed, on Node 22, after the
+last change to the app: the zero-memory scan; `npm test`; the landing page's prerendered HTML; the layout gate, and again
+with DejaVu Sans, now with whom Chrome speaks to because of the page and with what Enter does in each field; the full E2E
+(126 scenario checks and the GC check, in four parts side by side); every text it showed (26,092 in its four parts),
+checked for English left in it in Hindi and now for the name of a file that a browser's own translator would read; the
+cross-browser gate in its three parts (15 pairings), now with a note opened from a pasted link with Enter alone; the
+offline gate, all 9 pairings; the checks of Stages 41, 42 and 45 across engines (9, 9 and 6 pairings); the Cloudflare
+copy's tests and its remote E2E (30 fast, 97 full); the relay gate, against a coturn 4.6.2 container on this machine with
+a secret made for the run (129 scenario checks); the 100 MB performance check (peak heap growth about 2.1 MB on the
+sending page and 1.4 MB on the receiving one, 0.2 MB above the start after GC, peak `bufferedAmount` 0.31 MB); and the
+soak. The scan, `npm test`, the fast E2E (93 scenario checks) and the layout gate passed on Node 20 too. As GitHub runs
+them, on four processor threads and with no sound device, the full E2E passed in one go as well (all 127, with 17,553
+texts), and the whole layout gate in one process.
+
+The round of all gates was begun four times. The first was stopped because of what Chrome is about to do. All fields had
+been put into one form with the address of a search, which is enough for Chrome 149, and its log of the network showed
+that it asks nobody. Its newest source holds a stricter rule, not switched on yet: a form with more than one field to type
+in is no search. Each of those fields is alone in its form now, and the scan and the layout gate ask for it.
+
+The second was stopped because of what that did to phones. The whole change was read once more with the question what else
+a browser takes from the form a field is in. The key of an Android keyboard that leads to the next field does so within
+one form, and in Chrome the key that says Done leaves the keyboard standing: so from the link of a note it no longer led
+to the words, and what is wrong with a link stood under the keyboard. No gate had asked for that. The page does what the
+key says now, and the layout gate asks for it in all 13 fields, with a finger and without. The same in WebKit showed that
+its build for Linux knows the hint for that key as an attribute of the page only, and not as a property, which is why the
+cross-browser gate opens a pasted note with Enter alone.
+
+The third ran to its end, and five of its parts did not pass. Of one the test was right: the button in the hero never came
+to rest. The pointer lay on its lowest row of pixels, and there the button, which rose by a pixel under it, lost the
+pointer, dropped back and rose again. A second look at the same showed that a button which gives way to a press lost one
+on its outermost pixels. Neither happens any more, and `runUnderAPointer` asks for both. One was a gap in the test, which
+did not take Chrome and Google, whom Privacy now names, for names that stay as they are in Hindi. Two ran out of time
+while the computer was busy with something else as well: the intro had two seconds to show itself, and a page four seconds
+in which it was not to be cleared, of which choosing a file took more. They no longer depend on that. The second showed
+besides that a file chosen did not count as use of the page, and it does now. In the last the Linux build of WebKit
+stopped in the middle of a call, in the cache that its drawing library, Skia, has for the graphics card. Safari has
+neither. The page was painted without the card before; what is drawn on a canvas is now as well (`withoutTheCard` in
+`e2e/browsers.cjs`). The same call, made 17 times each way with two at a time, stopped three times before and not once
+after. Of 28 more, one stopped somewhere else: in the graphics library of GStreamer, through which that build shows every
+video, and which Safari does not have either. It can be told to do without, but its pictures are black then, so that stays
+as it is.
+
+The fourth is the one counted above, and four of its runs had to be made again, on the same app. Two parts stopped within
+the same five seconds, when the computer had run out of memory and its pages stood still for up to eight. A connection
+that is silent for three seconds counts as broken since Stage 33: files go on by themselves after that, and a call ends.
+So a call in the layout gate was over too early, and a list that keeps 40 rows held 37. The full E2E in one go stopped
+twice. A new join code had the room number of the one it replaced, which happens once in a thousand times, there being a
+thousand of them: whoever types the old code then fails the check, which closes the room, instead of reading that no room
+has it. And Chrome lost the answer to a step of the test. It holds on to such an answer so loosely that it can go with
+what the page clears away in the same moment. With the memory cleared just then on purpose the step failed five times out
+of five, and answering a turn later it passed five times out of five. The two steps that press something and answer at
+once do that now.
+
+Two more were found by reading. A note's link that opened the page before the Hindi words had arrived could leave its
+refusal under the wrong heading. And a date in Canada's English has a full stop at its end of its own, which made two of
+them after a sentence.
+
 | Gate | Command | Result |
 |---|---|---|
 | Zero-memory scan | `npm run scan` | pass (Node 22 and Node 20) |
@@ -1459,7 +1524,7 @@ crash of WebKit.
 | Soak | `npm run e2e:soak` | pass: 60 s idle session then a 10 MB transfer; 20 connect/disconnect cycles with every session collectible |
 | Cross-browser | `npm run e2e:cross-browser` | pass: Chromium 149, Firefox 141, WebKit 26.0: the front door in each (the intro, the landing page and the invite QR code fetched when needed, a failed fetch tried again, and since Stage 30 the landing page's HTML taken over, not drawn again, by an automated browser), then all 6 pairings, both directions, SHA-256 verified. Since Stage 37 each pairing also agrees quantum-safe keys, since Stage 45 shows a screen both ways (twice each since Stage 48), and since Stage 46 makes a call both ways (with the cameras on since Stage 48). Since Stage 46, too, a Firefox set up as Tor Browser is at its Safer level connects with each engine through Atonashi's relay, and a note sealed in any of the four opens in every other. Since Stage 48 the browser without WebRTC is offered a recording of its screen. Since Stage 49 the calls and the screens go both ways through Atonashi's relay too, each device told apart by its tone; every packet of a call's sound is of one size; each engine is the middle of a call of three; and the browser without WebRTC watches a screen and hears it. Since Stage 53 each pairing that calls also uses a walkie-talkie and watches a room, and in rooms of three, with each engine in the middle, the two guests are brought together, directly and through that one, and send to each other |
 | Without internet | `npm run e2e:offline` | pass on Stage 36: Chromium 149, Firefox 141 and WebKit 26.0, all 9 pairings with the server stopped: the page says the server cannot be reached, the two devices swap QR codes read from pictures, check the same security code, send files both ways (SHA-256 verified), continue a 16 MiB file cut off at 20 % or more after swapping new codes, and leave; each engine with the network switched off shows the way to connect without it. Again with addresses hidden behind `.local` names (`OFFLINE_HIDE_ADDRESSES=1`, `OFFLINE_SCAN_PAUSE_MS=20000`). In CI with Chromium, in `fast-checks`. Again on Stage 37, all 9 pairings, the file that was cut off with one fingerprint on both devices, and on Stage 38. Since Stage 53, in all 9 pairings, a paper is scanned, a room is watched until it gets loud and a voice is disguised with the server stopped |
-| TURN relay | `npm run e2e:relay:required` | pass on Stage 30, and again on Stages 32, 33, 34, 35, 36, 37, 38, 46, 47, 48, 49, 50, 51, 52 and 53, against a coturn 4.6.2 container on this machine, with a secret made for each run (59, 62, 69, 70, 73, 73, 79, 84, 103, 103, 104, 106, 107, 108, 115 and 129 scenario checks; `relay-runtime-config` requires the page to say "Connected through a relay"). In CI: see the `CI` row |
+| TURN relay | `npm run e2e:relay:required` | pass on Stage 30, and again on Stages 32, 33, 34, 35, 36, 37, 38, 46, 47, 48, 49, 50, 51, 52, 53 and 54, against a coturn 4.6.2 container on this machine, with a secret made for each run (59, 62, 69, 70, 73, 73, 79, 84, 103, 103, 104, 106, 107, 108, 115, 129 and 129 scenario checks; `relay-runtime-config` requires the page to say "Connected through a relay"). In CI: see the `CI` row |
 | Cloudflare copy | `npm --prefix cloudflare test`, then `npm --prefix cloudflare run e2e`, with and without `E2E_FAST=1` | pass on Stage 35, in `workerd`, Cloudflare's runtime, run by Wrangler on this machine: the same 48 files, bytes and headers as the app server, the same answers to the health checks and `/runtime-config`, and the same rooms, refusals, pings and nearby devices; then the remote E2E against it, with its server pinging every 2 s (8 scenario checks fast, 46 full). Again with Cloudflare Pages in front of the Worker (`wrangler pages dev`), for the move to `ephera.pages.dev`: the same files and headers (Pages' own `Access-Control-Allow-Origin: *` taken off), nearby devices grouped by the address Pages passes on and kept apart from another, the Worker's own address sending visitors on to the same path of the site, and the remote E2E (8 fast, 46 full). Again on Stage 37 (8 fast, 50 full) and Stage 38 (8 fast, 55 full) |
 | Live check | `npm run verify:live -- <site>` | pass on Stage 35, in `npm test` (a repository made for the test: its newest commit, an older one, too few commits, a changed file, a missing file, a weaker header and bad usage), and against the app server serving this stage, committed in a scratch clone: all 48 files and the four security headers the same. On GitHub, the `Live check` workflow runs it against the public site every hour; it passed after the Stage 35 deploy (`1bdf984`), all 48 files the same. On Stage 36, against the test address and then the public site (`305955f`), all 49 files the same |
 | Deployed-site smoke test, against a local `npm start` | `STAGING_BASE_URL=http://127.0.0.1:<port> npm run e2e:staging-smoke` | pass on Stage 30 (3 checks); the remote fast list, `npm run e2e:remote:fast`, passed against the same server (8 scenarios) |

@@ -97,13 +97,31 @@ const RULES = [
   },
   {
     // Browsers write what was typed, ticked or chosen to the disk, names of files included, for
-    // their suggestions and for a tab opened again, and bring it back at Back. A field of one line
-    // is left out if it says so itself, everything else if its form does. What is typed into a
-    // password field they offer to save whatever it says.
+    // their suggestions and for a tab opened again, and bring it back at Back, unless the form a
+    // control belongs to says not to, and a field of one line says so itself as well. What is
+    // typed into a password field they offer to save whatever it says.
     id: 'control-kept-by-browser',
     targets: new Set(['client']),
-    re: /<input\b(?=[^>]*\stype="(?:text|search)")(?![^>]*\sautocomplete="off")|<(?:select|textarea|input\b(?![^>]*\stype="(?:text|search)"))\b(?![^>]*\sform="nothing-kept")|<input\b(?=[^>]*\stype="password")/g,
-    message: 'A field of one line needs autocomplete="off", every other control form="nothing-kept", and none is a password field.',
+    re: /<(?:input|select|textarea)\b(?![^>]*\sform="(?:nothing-kept|alone-[\w-]+)")|<input\b(?=[^>]*\stype="(?:text|search)")(?![^>]*\sautocomplete="off")|<input\b(?=[^>]*\stype="password")|createElement\(['"](?:input|select|textarea)['"]\)(?![\s\S]{0,400}?'(?:nothing-kept|alone-[\w-]+)')/g,
+    message: 'Every control needs form="nothing-kept" or a form of its own, a field of one line autocomplete="off" too, and none is a password field.',
+  },
+  {
+    // Chrome asks Google what the fields of a page are for, form by form, and of the fields
+    // without one as if they were one (Stage 54). It leaves a search alone: a form with the
+    // address of one and, in its newest versions, no more than one field to type in. The
+    // layout gate looks whether each field is really alone in its form.
+    id: 'form-asked-about',
+    targets: new Set(['client']),
+    re: /<form\b(?! id="(?:nothing-kept|alone-[\w-]+)" action="\/search" method="dialog" autocomplete="off" hidden>)|<(?:textarea|input\b(?=[^>]*\stype="(?:text|search)"))\b(?![^>]*\sid="([\w-]+)"[^>]*\sform="alone-\1")|createElement\(['"]textarea['"]\)(?![\s\S]{0,400}?'alone-[\w-]+')/g,
+    message: 'Chrome asks Google about it: each field to type in needs a form of its own, #alone-<its id>, and every form action="/search".',
+  },
+  {
+    // Edge sends what is typed to Microsoft for its suggestions unless the page says not to.
+    id: 'words-suggested-by-a-service',
+    targets: new Set(['client']),
+    only: /^client\/index\.html$/,
+    re: /<html\b(?![^>]*\swritingsuggestions="false")/g,
+    message: 'What is typed must not go to a service that suggests words: <html writingsuggestions="false">.',
   },
   {
     id: 'words-read-to-spelling-service',

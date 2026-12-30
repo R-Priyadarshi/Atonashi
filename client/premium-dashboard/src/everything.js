@@ -51,7 +51,7 @@ export const everything = [
     ['Without internet', 'Two QR codes and the same Wi\u2011Fi, with no server at all.', 'Invitations', 'Connect without internet'],
     ['By light', 'One screen flashes, a camera reads, with no network at all.', 'No network needed', 'Send'],
     ['Sealed file', 'Locked with seven words, to send any way you like.', 'No room needed', 'Sealed file'],
-    ['Sealed note', 'A few lines of text, locked inside a link.', 'No room needed', 'Sealed note'],
+    ['Sealed note', 'A few lines, locked inside a link that ends after a month at most.', 'No room needed', 'Sealed note'],
     ['Words for three people', 'Any two of them open it, one alone cannot.', 'No room needed', 'Words for three people'],
     ['A relay when needed', 'Where nothing direct works, it carries what it cannot read.', 'Network', 'When the devices cannot connect directly'],
     ['Tor Browser', 'Files, messages and screens to watch, through the relay.', 'Network', 'Tor Browser'],

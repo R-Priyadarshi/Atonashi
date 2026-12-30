@@ -6,6 +6,10 @@
 // would, and lists every one that still has English words in it. Names of products, formats
 // and the like are the same in every language and are allowed.
 //
+// Stage 54. And does a browser's own translator, which may send a page's text to its maker, get
+// to read the name of a file or a link that somebody sent? Lists every text that has one in it
+// and is not kept from it (class notranslate, client/i18n.js).
+//
 //   node scripts/lang-check.cjs <probe.json> [language]      exit 1 when anything is left
 
 const fs = require('node:fs');
@@ -36,10 +40,24 @@ const ENGLISH = /[A-Za-z]{2,}/;
 // such as "checking". English words such as these are left only where a sentence was not.
 const SENTENCE_WORDS = /\b(?:the|a|an|of|to|is|are|was|were|be|been|will|can|could|has|have|had|not|no|and|or|but|for|with|from|in|on|at|by|this|that|these|those|it|its|your|you|their|they|them|what|which|when|where|who|how|all|any|some|more|than|there|here|into|out|only|also|still|yet|now|did|does|do|nothing|every|each)\b/;
 
+// Of what the page keeps as it is, what somebody named or wrote: a file, a link. The names that
+// Atonashi gives itself, to a photo it took or to several files in one zip, say nothing of anybody,
+// nor does its own address.
+const FILE_OR_LINK = /^(?!.*\n)(?:.{1,200}\.[A-Za-z][A-Za-z0-9]{1,7}|https?:\/\/\S+)$/;
+const OWN_NAMES = /^(?:(?:(?:photo|video|voice|scan)-\d+|sealed|files|page|image|text)\.[a-z0-9]+|atonashi\.pages\.dev)$/;
+
+function namesLaidBare({ data, bare, texts }) {
+  const names = data.filter((name) => FILE_OR_LINK.test(name) && !OWN_NAMES.test(name));
+  return bare.flatMap((text) => {
+    const name = names.find((n) => text.includes(n));
+    return name ? [{ text, name, where: texts[text] }] : [];
+  });
+}
+
 async function main() {
   const [file, language = 'hi'] = process.argv.slice(2);
   if (!file) throw new Error('usage: node scripts/lang-check.cjs <probe.json> [language]');
-  const { texts: seen, data = [] } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const { texts: seen, data = [], bare = [] } = JSON.parse(fs.readFileSync(file, 'utf8'));
   // What the page kept as it is (translate="no"), such as a file's name, may also be part of
   // a longer text; there it is not English to be translated either.
   const names = data.filter((name) => name.length > 2).sort((a, b) => b.length - a.length)
@@ -59,8 +77,10 @@ async function main() {
   for (const { text, out, where } of left) {
     console.log(`${JSON.stringify(text)}\n    at ${where}${out ? `\n    -> ${JSON.stringify(out)}` : ''}`);
   }
-  console.log(`${Object.keys(seen).length} texts seen, ${left.length} not in ${language}`);
-  process.exitCode = left.length ? 1 : 0;
+  const exposed = namesLaidBare({ data, bare, texts: seen });
+  for (const { text, name, where } of exposed) console.log(`${JSON.stringify(text)}\n    at ${where}\n    names ${JSON.stringify(name)}`);
+  console.log(`${Object.keys(seen).length} texts seen, ${left.length} not in ${language}, ${exposed.length} with a name a browser's translator would read`);
+  process.exitCode = left.length || exposed.length ? 1 : 0;
 }
 
 main().catch((err) => {

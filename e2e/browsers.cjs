@@ -127,7 +127,7 @@ async function launchEngine(playwright, name, { hideAddresses = false } = {}) {
       // now and then stops the process of a page. Here it paints without the card.
       const env = { ...process.env, GST_PLUGIN_FEATURE_RANK: 'vp8dec:MAX', WEBKIT_SKIA_ENABLE_CPU_RENDERING: '1' };
       const browser = await playwright.webkit.launch({ headless: true, env });
-      return { browser: atAPersonsPace(browser) };
+      return { browser: atAPersonsPace(withoutTheCard(browser)) };
     }
 
     return { skip: `unknown engine "${name}"` };
@@ -135,6 +135,23 @@ async function launchEngine(playwright, name, { hideAddresses = false } = {}) {
     const first = String(err && err.message ? err.message : err).split('\n')[0];
     return { skip: `could not launch (${first})` };
   }
+}
+
+// That is the page alone. What is drawn on a canvas, the pictures of a call among it, WebKit still gives
+// to the card, but for one whose pixels will be read back often.
+function withoutTheCard(browser) {
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (options) => {
+    const context = await newContext(options);
+    await context.addInitScript(() => {
+      const { getContext } = HTMLCanvasElement.prototype;
+      HTMLCanvasElement.prototype.getContext = function readBackOften(kind, more) {
+        return getContext.call(this, kind, kind === '2d' ? { ...more, willReadFrequently: true } : more);
+      };
+    });
+    return context;
+  };
+  return browser;
 }
 
 async function probeEngine(browser, baseUrl) {

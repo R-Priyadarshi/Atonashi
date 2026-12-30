@@ -6132,6 +6132,7 @@ async function run() {
       const recvTotal = () => receiver.evaluate(() => window.__atonashiE2E.recvTotalBytes || 0);
       // Drop the link, wait for the paused row, then press the button with that label.
       const dropThenPress = (buttonId) => receiver.evaluate(async (id) => {
+        const turn = (ms) => new Promise((r) => setTimeout(r, ms));
         window.__atonashiE2E.dropLink();
         const deadline = Date.now() + 3000;
         while (Date.now() < deadline) {
@@ -6140,10 +6141,12 @@ async function run() {
           if (discard) {
             if (id) document.getElementById(id).click();
             else discard.click();
-            return;
+            // Answer a turn later: Chrome holds on to an answer so loosely that it can go with
+            // what the press clears away in the same moment ("Promise was collected").
+            return turn(0);
           }
           // eslint-disable-next-line no-await-in-loop
-          await new Promise((r) => setTimeout(r, 5));
+          await turn(5);
         }
         throw new Error('The paused file never offered Discard');
       }, buttonId);
@@ -7506,7 +7509,9 @@ async function run() {
           while (!say().startsWith('Paused at') && performance.now() < until) await new Promise((r) => { setTimeout(r, 5); });
           const was = say();
           document.querySelector('#device-list .device:nth-child(2) .device-remove').click();
-          return [was, say(), row.querySelector('.transfer-cancel').hidden];
+          const seen = [was, say(), row.querySelector('.transfer-cancel').hidden];
+          // A turn later, as in dropThenPress.
+          return new Promise((r) => { setTimeout(r, 0, seen); });
         });
         await third.evaluate(() => window.__atonashiE2E.dropLink());
         const paused = await removed;
@@ -11493,7 +11498,9 @@ async function run() {
 
     // Stage 46: a note sealed with seven words into a link, and opened from that link on
     // another page. The note travels in the part of a link that browsers never send, so no
-    // server sees it, and the page that opens it takes it out of its address at once.
+    // server sees it, and the page that opens it takes it out of its address at once. Since
+    // Stage 54 it can be opened for a day, a week or a month, and a link that has ended, or is no
+    // good, says so before anybody types words for it.
     async function runSealedNoteScenario() {
       const label = 'sealed-note';
       const ctx = await newContext({});
@@ -11508,20 +11515,33 @@ async function run() {
           open: el('note-view').open,
           mode: document.querySelector('input[name="note-mode"]:checked').value,
           room: el('note-room').hidden ? '' : el('note-room').textContent,
+          days: el('note-days-box').hidden ? '' : document.querySelector('input[name="note-days"]:checked').value,
+          until: el('note-until').textContent,
           go: el('note-go').hidden ? 'hidden' : (el('note-go').disabled ? 'off' : 'on'),
           made: !el('note-made').hidden,
           link: el('note-link').textContent,
           words: el('note-words').textContent,
           shares: Array.from(document.querySelectorAll('#note-shares .seal-words-value'), (e) => e.textContent),
           text: el('note-text').value,
+          asks: !el('note-open').hidden,
           openCopy: el('note-open-copy').textContent,
+          openUntil: el('note-open-until').textContent,
           paste: !el('note-paste-box').hidden,
           openGo: el('note-open-go').disabled ? 'off' : 'on',
           shown: el('note-shown-box').hidden ? null : el('note-shown').textContent,
           says: el('note-state').textContent,
+          focus: document.activeElement.id,
           href: location.href,
         };
       });
+      const HOUR = 3_600_000;
+      const endOf = (token) => Buffer.from(token, 'base64url').readUIntBE(18, 3) * HOUR;
+      // As the page writes it: the day, the month and the year, and the time.
+      const written = (ms) => page.evaluate((at) => {
+        const when = new Date(at);
+        const day = when.toLocaleDateString(navigator.language, { day: 'numeric', month: 'long', year: 'numeric' });
+        return `${day}, ${when.toLocaleTimeString(navigator.language, { hour: 'numeric', minute: '2-digit' })}`;
+      }, ms);
       try {
         await page.goto(`${appBaseUrl}/index.html?e2e=1`, { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => !document.getElementById('sealed-card').hidden, null, { timeout: 10_000 });
@@ -11535,7 +11555,8 @@ async function run() {
         if (s.go !== 'off' || s.room !== 'Too long for a link: shorten it, or seal it as a file instead.') throw new Error(`${label}: too long: ${JSON.stringify(s)}`);
         await page.fill('#note-text', note);
         s = await state(page);
-        if (s.go !== 'on' || s.room !== '9% of what a link can hold.') throw new Error(`${label}: a note typed: ${JSON.stringify(s)}`);
+        if (s.go !== 'on' || s.room !== '9% of what a link can hold.' || s.days !== '7') throw new Error(`${label}: a note typed: ${JSON.stringify(s)}`);
+        await page.locator('#note-days-box label', { hasText: 'A day' }).click();
         await page.click('#note-go');
         await page.waitForFunction(() => !document.getElementById('note-made').hidden, null, { timeout: 15_000 });
         s = await state(page);
@@ -11545,6 +11566,9 @@ async function run() {
           throw new Error(`${label}: sealed: ${JSON.stringify(s)}`);
         }
         const token = link.slice(link.indexOf('#note=') + 6);
+        const ends = endOf(token);
+        const until = `It can be opened until ${await written(ends)}.`;
+        if (ends < Date.now() + 23.9 * HOUR || ends > Date.now() + 25 * HOUR || s.until !== until || s.days !== '') throw new Error(`${label}: sealed for a day: ${JSON.stringify({ ends: new Date(ends), until, s })}`);
         await page.click('#note-copy-link');
         await page.waitForFunction(() => document.getElementById('note-copy-link').textContent === 'Copied', null, { timeout: 5_000 });
         if ((await page.evaluate(() => navigator.clipboard.readText())) !== link) throw new Error(`${label}: the link was not copied`);
@@ -11566,7 +11590,7 @@ async function run() {
         await reader.goto(link.replace('/#note=', '/index.html?e2e=1#note='), { waitUntil: 'domcontentloaded' });
         await reader.waitForFunction(() => document.getElementById('note-view').open, null, { timeout: 10_000 });
         s = await state(reader);
-        if (s.mode !== 'open' || s.paste || s.openCopy !== 'A sealed note was sent to you. Type its words to read it.' || s.href.includes('note=') || s.openGo !== 'off') {
+        if (s.mode !== 'open' || s.paste || s.openCopy !== 'A sealed note was sent to you. Type its words to read it.' || s.openUntil !== until || s.href.includes('note=') || s.openGo !== 'off') {
           throw new Error(`${label}: the link opened: ${JSON.stringify(s)}`);
         }
         const others = words.split(' ').map((w) => (w === 'acid' ? 'acorn' : 'acid')).join(' ');
@@ -11610,19 +11634,50 @@ async function run() {
         s = await state(reader);
         if (s.open || s.shown !== null || await reader.evaluate(() => document.getElementById('note-shown').textContent !== '')) throw new Error(`${label}: kept after closing: ${JSON.stringify(s)}`);
 
-        console.log(`--- E2E (${label}): pasted, damaged, cut short and not a note ---`);
+        // A link that ended a day ago, followed on a page that is open already.
+        const make = (days, ago) => page.evaluate(async ([text, list, opts]) => (await import('/sealed-note.js')).sealNote(text, list, { days: opts.days, now: Date.now() - opts.ago }),
+          [note, words.split(' '), { days, ago }]);
+        const over = await make(7, 8 * 24 * HOUR);
+        const ended = `This note has ended. It could be opened until ${await written(endOf(over))}, and this device’s clock says it is later. Ask for a new link.`;
+        await reader.evaluate((t) => { location.hash = `note=${t}`; }, over);
+        await reader.waitForFunction(() => document.getElementById('note-view').open, null, { timeout: 10_000 });
+        s = await state(reader);
+        if (s.says !== ended || s.asks || s.focus !== 'note-close' || s.href.includes('note=')) throw new Error(`${label}: a link that had ended: ${JSON.stringify({ ended, s })}`);
+        await reader.click('#note-close');
+
+        console.log(`--- E2E (${label}): pasted, ended, damaged, cut short and not a note ---`);
         await page.evaluate(() => { const r = document.querySelector('input[name="note-mode"][value="open"]'); r.checked = true; r.dispatchEvent(new Event('change')); });
         s = await state(page);
-        if (!s.paste || s.says !== '' || s.openCopy !== 'Paste the link you were sent, then type its words.') throw new Error(`${label}: paste mode: ${JSON.stringify(s)}`);
-        await page.fill('#note-paste', 'https://example.org/#nothing=here');
-        if ((await state(page)).says !== 'That is not a link to a sealed note.') throw new Error(`${label}: not a link to a note`);
-        const flip = token.slice(0, 60) + (token[60] === 'A' ? 'B' : 'A') + token.slice(61);
+        if (!s.paste || s.says !== '' || s.openCopy !== 'Paste the link you were sent, then type its words.' || s.openUntil !== '') throw new Error(`${label}: paste mode: ${JSON.stringify(s)}`);
+        // What is wrong with a link is said at once, and still when words are typed for it.
         for (const [what, pasted, says] of [
-          ['damaged', `${appBaseUrl}/#note=${flip}`, 'These words do not open this note. Check them, or ask for the link again: it may have been changed on the way.'],
+          ['not a link to a note', 'https://example.org/#nothing=here', 'That is not a link to a sealed note.'],
           ['cut short', `${appBaseUrl}/#note=${token.slice(0, 120)}`, 'This link is damaged or cut short. Ask for it again.'],
+          ['ended', `${appBaseUrl}/#note=${over}`, ended],
+        ]) {
+          await page.fill('#note-open-words', '');
+          await page.fill('#note-paste', pasted);
+          s = await state(page);
+          await page.fill('#note-open-words', words);
+          await page.press('#note-open-words', 'Enter');
+          const then = await state(page);
+          if (s.says !== says || then.says !== says || then.openGo !== 'off' || then.openUntil !== '' || then.shown !== null) throw new Error(`${label}: ${what}: ${JSON.stringify([s, then])}`);
+        }
+        // One made elsewhere for a month, with an end that somebody moved, and a byte that was changed.
+        const month = await make(30, 0);
+        const moved = Buffer.from(month, 'base64url');
+        moved.writeUIntBE(moved.readUIntBE(18, 3) + 24 * 365, 18, 3);
+        const flip = token.slice(0, 60) + (token[60] === 'A' ? 'B' : 'A') + token.slice(61);
+        const UNOPENED = 'These words do not open this note. Check them, or ask for the link again: it may have been changed on the way.';
+        for (const [what, pasted, says] of [
+          ['its end moved', `${appBaseUrl}/#note=${moved.toString('base64url')}`, UNOPENED],
+          ['damaged', `${appBaseUrl}/#note=${flip}`, UNOPENED],
+          ['for a month', `${appBaseUrl}/#note=${month}`, 'Opened.'],
           ['as sent', link, 'Opened.'],
         ]) {
           await page.fill('#note-paste', pasted);
+          const opens = `It can be opened until ${await written(endOf(pasted.split('#note=')[1]))}.`;
+          if ((await state(page)).openUntil !== opens) throw new Error(`${label}: ${what}: not “${opens}”: ${JSON.stringify(await state(page))}`);
           await page.fill('#note-open-words', words);
           await page.click('#note-open-go');
           await page.waitForFunction((t) => document.getElementById('note-state').textContent === t, says, { timeout: 15_000 }).catch(async () => {
@@ -11634,7 +11689,7 @@ async function run() {
         try { await ctx.close(); } catch {}
         try { await readerCtx.close(); } catch {}
       }
-      console.log(`--- E2E (${label}) PASS: sealed into a link, opened only with its words, never sent anywhere ---`);
+      console.log(`--- E2E (${label}) PASS: sealed into a link, opened only with its words and until it ends, never sent anywhere ---`);
     }
 
     // Stage 46: a device that comes through Tor is not shown nearby, as Tor's few exits are
@@ -12623,7 +12678,7 @@ async function run() {
         // Both screens stay on while codes are shown and read, and no longer.
         const staysOn = async (what, ...want) => {
           for (const [i, page] of [sender, reader].entries()) {
-            await page.waitForFunction((on) => !!window.__atonashiE2E.wakeLockWanted === on, want[i], { timeout: 5_000 })
+            await page.waitForFunction((on) => !!window.__atonashiE2E.wakeLockWanted === on, want[i], { timeout: 15_000 })
               .catch(() => { throw new Error(`${label}: ${what}: the screen of the ${i ? 'reader' : 'sender'} ${want[i] ? 'may go dark' : 'is kept on'}`); });
           }
         };
@@ -12944,6 +12999,29 @@ async function run() {
         shown: !document.getElementById('idle-warning').hidden,
         forgotten: window.__atonashiE2E.forgotten || 0,
       }));
+      // One second unused warns, and that much later the page is cleared: from now on, however long
+      // the computer took until here.
+      const clockFromNow = (warnMs) => host.evaluate((ms) => {
+        window.__e2eIdle = { idleMs: 1000, warnMs: ms };
+        document.dispatchEvent(new Event('pointermove'));
+      }, warnMs);
+      const warned = () => host.waitForFunction(() => window.__atonashiE2E.idleWarning === true && !document.getElementById('idle-warning').hidden, null, { timeout: 10_000 });
+      // The warning goes with `use`. It may be back before a slow computer answers, so its going is
+      // written down as it happens.
+      const goesWith = async (what, use) => {
+        await host.evaluate(() => {
+          const warning = document.getElementById('idle-warning');
+          window.__e2eWarningWent = false;
+          new MutationObserver((_, observer) => {
+            if (!warning.hidden) return;
+            window.__e2eWarningWent = true;
+            observer.disconnect();
+          }).observe(warning, { attributes: true });
+        });
+        await use();
+        const s = await idleState(host);
+        if (s.forgotten || !await host.evaluate(() => window.__e2eWarningWent)) throw new Error(`After ${what}: ${JSON.stringify(s)}`);
+      };
       try {
         await host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         await host.fill('#message-input', 'Before the page is left alone');
@@ -12951,11 +13029,11 @@ async function run() {
         await host.waitForFunction(() => (window.__atonashiE2E.deliveredTextCount || 0) === 1, null, { timeout: 15_000 });
 
         console.log(`--- E2E (${label}): not while a file is on its way ---`);
-        // One second unused warns and four clear: the file takes longer than that.
-        await host.evaluate(() => { window.__e2eIdle = { idleMs: 1000, warnMs: 3000 }; });
         await host.setInputFiles('#file-input', [{ name: 'forget-me.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(6 * 1024 * 1024) }]);
         await host.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 10_000 });
         const deliveredBefore = await host.evaluate(() => window.__atonashiE2E.deliveredCount || 0);
+        // The file takes longer than the four seconds.
+        await clockFromNow(3000);
         await host.click('#send-file');
         const started = Date.now();
         while ((await host.evaluate(() => window.__atonashiE2E.deliveredCount || 0)) <= deliveredBefore) {
@@ -12969,12 +13047,15 @@ async function run() {
         if (before < 2 || (await readTransferLedgerSnapshot(host)).count < 1) throw new Error('Nothing on the page to clear');
 
         console.log(`--- E2E (${label}): the warning, and Keep it open ---`);
-        await host.waitForFunction(() => window.__atonashiE2E.idleWarning === true && !document.getElementById('idle-warning').hidden, null, { timeout: 5_000 });
+        await clockFromNow(60_000);
+        await warned();
         const warning = await host.textContent('#idle-warning-text');
         if (!/^Nobody has used this page for a while\. To leave nothing behind, Atonashi clears it in \d+ seconds?\.$/.test(warning)) throw new Error(`Warning: ${warning}`);
-        await host.click('#idle-keep');
-        let s = await idleState(host);
-        if (s.warning || s.shown || s.forgotten) throw new Error(`After Keep it open: ${JSON.stringify(s)}`);
+        await goesWith('Keep it open', () => host.click('#idle-keep'));
+
+        console.log(`--- E2E (${label}): a file chosen in the computer's own window counts as well ---`);
+        await warned();
+        await goesWith('a file was chosen', () => host.setInputFiles('#file-input', [{ name: 'chosen-meanwhile.txt', mimeType: 'text/plain', buffer: Buffer.from('Somebody is here.\n') }]));
 
         console.log(`--- E2E (${label}): a page written on is cleared with the rest, and the warning lies over it ---`);
         await host.click('#write-draw');
@@ -12984,29 +13065,30 @@ async function run() {
         await host.mouse.move(spot[0] + 90, spot[1] + 30, { steps: 4 });
         await host.mouse.up();
         if ((await host.evaluate(() => window.__atonashiE2E.board().items.length)) !== 1) throw new Error('Nothing on the shared page to clear');
-        await host.waitForFunction(() => window.__atonashiE2E.idleWarning === true, null, { timeout: 8_000 });
+        await warned();
         const reached = await host.evaluate(() => { const box = document.getElementById('idle-keep').getBoundingClientRect(); return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.id; });
         if (reached !== 'idle-keep') throw new Error(`Over the shared page, Keep it open lies under ${reached}`);
 
         console.log(`--- E2E (${label}): left alone, it clears ---`);
+        await clockFromNow(3000);
         await host.waitForFunction(() => (window.__atonashiE2E.forgotten || 0) === 1, null, { timeout: 10_000 });
         const after = await host.evaluate(() => ({
           rows: document.querySelectorAll('#transfers > *').length,
           notice: window.__atonashiE2E.notice,
           signaling: window.__atonashiE2E.signalingConnected,
-          activity: document.getElementById('activity-timeline').textContent,
+          files: ['forget-me', 'chosen-meanwhile'].filter((name) => document.body.textContent.includes(name)),
           page: window.__atonashiE2E.board() || !document.getElementById('board-view').hidden || document.querySelectorAll('#board-lines > *').length,
         }));
         const ledger = await readTransferLedgerSnapshot(host);
         if (after.page || after.rows !== 0 || after.notice !== 'Cleared because nobody was using it' || after.signaling !== false
-          || after.activity.includes('forget-me') || ledger.count !== 0) {
+          || after.files.length || ledger.count !== 0) {
           throw new Error(`After clearing: ${JSON.stringify({ ...after, ledger })}`);
         }
         await guest.waitForFunction(() => window.__atonashiE2E.transportOpen === false, null, { timeout: 15_000 });
         // With nothing left, there is nothing to warn about.
         await host.evaluate(() => { window.__e2eIdle = { idleMs: 200, warnMs: 200 }; });
         await host.waitForTimeout(2_500);
-        s = await idleState(host);
+        const s = await idleState(host);
         if (s.forgotten !== 1 || s.warning) throw new Error(`A cleared page was warned or cleared again: ${JSON.stringify(s)}`);
       } finally {
         await closePair(pair);

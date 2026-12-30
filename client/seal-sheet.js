@@ -220,9 +220,11 @@ export class SealSheet {
     this.closeBtn.textContent = this.busy ? 'Stop' : 'Close';
   }
 
-  setState(text, tone = '') {
+  // `named`: it names a file (client/i18n.js).
+  setState(text, tone = '', named = false) {
     this.stateTone = tone;
     this.stateEl.textContent = text;
+    this.stateEl.classList.toggle('notranslate', named);
     this.stateEl.classList.toggle('seal-state-warn', tone === 'warn');
     this.stateEl.classList.toggle('seal-state-ok', tone === 'ok');
   }
@@ -372,7 +374,7 @@ export class SealSheet {
       const warning = this.deps.warnFor(name, head);
       this.opened = { ...opened, name, warning };
       this.result = { label: warning ? 'Save anyway' : 'Save' };
-      this.setState(`Opened: “${name}”, ${this.deps.formatBytes(opened.size)}.${warning ? ` ${warning}` : ''}`, warning ? 'warn' : 'ok');
+      this.setState(`Opened: “${name}”, ${this.deps.formatBytes(opened.size)}.${warning ? ` ${warning}` : ''}`, warning ? 'warn' : 'ok', true);
       this.onState('opened');
     } catch (err) {
       if (turn !== this.turn) return;
@@ -418,7 +420,7 @@ export class SealSheet {
       }
       this.finished(done, opened.name);
       this.setProgress(-1);
-      this.setState(`Opened and saved: “${opened.name}”, ${this.deps.formatBytes(opened.size)}.`, 'ok');
+      this.setState(`Opened and saved: “${opened.name}”, ${this.deps.formatBytes(opened.size)}.`, 'ok', true);
       this.onState('saved');
     } catch (err) {
       if (out) out.abort();

@@ -42,7 +42,7 @@ const TYPE_RE = /^[a-z0-9][a-z0-9.+-]{0,60}\/[a-z0-9][a-z0-9.+-]{0,60}$/;
 const WORD_SET = new Set(WORDS);
 
 class SealedError extends Error {
-  // `code`: 'not-sealed', 'newer', 'damaged' or 'words'.
+  // `code`: 'not-sealed', 'newer', 'damaged' or 'words', and 'ended' for a note.
   constructor(code) {
     super(`Sealed file: ${code}`);
     this.name = 'SealedError';

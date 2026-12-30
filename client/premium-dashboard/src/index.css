@@ -37,12 +37,6 @@
   transition: transform 120ms, box-shadow 120ms, border-color 120ms, background 120ms;
 }
 
-@media (hover: hover) {
-  .landing-button:hover:where(.atonashi-premium-landing *) {
-    transform: translateY(-1px);
-  }
-}
-
 .landing-button-primary:where(.atonashi-premium-landing *) {
   color: rgba(255, 255, 255, 0.96);
   background: linear-gradient(120deg, rgb(17, 79, 105), rgb(21, 111, 131));
@@ -91,26 +85,12 @@ button:where(.atonashi-premium-landing *) {
   color: #1b1b24;
   font-weight: 560;
   cursor: pointer;
-  transition: transform 120ms, border-color 120ms, background 120ms, box-shadow 120ms;
-}
-
-@media (hover: hover) {
-  button:hover:where(.atonashi-premium-landing *) {
-    transform: translateY(-1px);
-    border-color: rgba(27, 27, 36, 0.26);
-    box-shadow: rgba(17, 30, 44, 0.08) 0px 4px 10px;
-  }
-}
-
-button:active:where(.atonashi-premium-landing *) {
-  transform: translateY(0px);
+  transition: border-color 120ms, background 120ms;
 }
 
 button:disabled:where(.atonashi-premium-landing *) {
   cursor: not-allowed;
   opacity: 0.48;
-  transform: none;
-  box-shadow: none;
 }
 
 @media (max-width: 860px) {
@@ -617,7 +597,6 @@ button:disabled:where(.atonashi-premium-landing *) {
       transform 180ms ease,
       background-color 180ms ease,
       border-color 180ms ease,
-      box-shadow 180ms ease,
       color 180ms ease;
     -webkit-tap-highlight-color: transparent;
   }
@@ -641,12 +620,15 @@ button:disabled:where(.atonashi-premium-landing *) {
     color: rgba(203, 216, 230, 0.92);
   }
 
-  /* Lit under a pointer. A phone would leave the last one pressed lit. */
-  @media (hover: hover) {
-    .landing-button:hover {
-      transform: translateY(-1px);
-    }
+  .landing-button-warm {
+    border: 1px solid rgba(246, 179, 122, 0.24);
+    background: rgba(246, 179, 122, 0.08);
+    color: rgba(255, 236, 219, 0.94);
+  }
 
+  /* Lit under a pointer, and never moved by it: from its edge it would move away from under the
+     pointer, drop back and tremble. A phone would leave the last one pressed lit. */
+  @media (hover: hover) {
     .landing-button-primary:hover {
       border-color: #8be5ff;
       background: #8be5ff;
@@ -660,16 +642,23 @@ button:disabled:where(.atonashi-premium-landing *) {
     .landing-button-quiet:hover {
       color: #fff;
     }
+
+    .landing-button-warm:hover {
+      border-color: rgba(246, 179, 122, 0.42);
+      background: rgba(246, 179, 122, 0.14);
+    }
   }
 
+  /* It gives way to a press, but the place it is pressed on stays: a press on its edge would
+     otherwise end beside it, and do nothing. As in app.css. */
   .landing-button:active {
     transform: scale(0.985);
   }
-
-  .landing-button-warm {
-    border: 1px solid rgba(246, 179, 122, 0.24);
-    background: rgba(246, 179, 122, 0.08);
-    color: rgba(255, 236, 219, 0.94);
+  .landing-button:active::before {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    transform: scale(calc(1 / 0.985));
   }
 
   .how-to-section {

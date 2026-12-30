@@ -47,16 +47,23 @@ function headersFile(files) {
 
 // The paths the app server answers itself. Pages runs _worker.js for these only.
 const WORKER_PATHS = ['/signal', '/relay', '/healthz', '/readyz', '/runtime-config'];
+// What the opening of a socket has to say too, which carries none of the other headers.
+const NO_REPORTS = Object.fromEntries(['Report-To', 'NEL'].map((name) => [name, SECURITY_HEADERS[name]]));
 const PAGES_WORKER = `// Pages runs this only for ${WORKER_PATHS.join(', ')} (_routes.json), and
 // passes each to the Worker that keeps the rooms. Everything else is a file.
 // A visitor through Tor, which Cloudflare marks with the country code T1, is said to be one in
-// Ephera-Tor, and no other visitor can say so (Stage 46).
+// Ephera-Tor, and no other visitor can say so (Stage 46). Every answer, a socket's too, takes
+// back what a browser was asked to report (server/security-headers.js, Stage 54).
+const NO_REPORTS = ${JSON.stringify(NO_REPORTS)};
 export default {
-  fetch(request, env) {
+  async fetch(request, env) {
     const headers = new Headers(request.headers);
     if (request.cf && request.cf.country === 'T1') headers.set('Ephera-Tor', '1');
     else headers.delete('Ephera-Tor');
-    return env.ROOMS.fetch(new Request(request, { headers }));
+    const answer = await env.ROOMS.fetch(new Request(request, { headers }));
+    const out = new Response(answer.body, answer);
+    for (const [name, value] of Object.entries(NO_REPORTS)) out.headers.set(name, value);
+    return out;
   },
 };
 `;

@@ -577,7 +577,10 @@ export class LightSheet {
       named.textContent = name;
       this.got.replaceChildren(named, `, ${formatBytes(content.length)}`);
       const head = content.subarray(0, 1024);
-      this.warn.textContent = warnFor(name, head);
+      const warning = warnFor(name, head);
+      this.warn.textContent = warning;
+      // Its only quotation marks are around the name the file really has.
+      this.warn.classList.toggle('notranslate', warning.includes('“'));
       const sealed = looksSealed(head.subarray(0, 32));
       this.buttons.open.hidden = !sealed;
       main = sealed ? this.buttons.open : this.buttons.save;

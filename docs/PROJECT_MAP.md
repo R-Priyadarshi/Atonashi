@@ -90,6 +90,9 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
     that line by hand.
   - Stage 53: every tick, list, file field and text area belongs to the form `nothing-kept`, and
     every field of one line has `autocomplete="off"`, so that no browser keeps what is in them.
+    Stage 54: every field to type in has a form of its own (`alone-<its id>`), and each form the
+    address of a search: about such a one Chrome asks Google nothing. `writingsuggestions="false"`
+    on the page is for Edge.
   - Without JavaScript nothing here can work; a `<noscript>` block says so and covers the rest.
   - The dashboard is a guided flow: start or join, invite, passphrase, receive and send, transfers.
     Everything else (room controls, network, browser check, connection details, transfer log, activity)
@@ -309,7 +312,8 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
 - `client/sealed-note.js`
   - Stage 46: sealed notes. A note of up to 1,000 bytes, padded to one of five sizes and
     sealed with a sealed file's words and key into the `#note=` fragment of a link; opening it
-    refuses each way a link can be wrong with a `SealedError`.
+    refuses each way a link can be wrong with a `SealedError`. Stage 54: a note ends after one of
+    `NOTE_DAYS`; `noteEnds()` reads when from the link alone.
 - `client/note-sheet.js`
   - Stage 46: `NoteSheet`, the sheet that seals a note into a link and opens one, from the
     page's own address or a pasted link, and clears everything when it closes.
@@ -538,7 +542,8 @@ All tests here run against the real engine stack using loopback transports (fast
   - Stage 45: sealed files round trip, and every change, cut, swap or wrong word is refused.
 - `client/test/sealed-note.test.js`
   - Stage 46: sealed notes round trip at every size, and every changed byte, cut, padding,
-    version, round count or wrong word is refused.
+    version, round count or wrong word is refused. Stage 54: until when a note is opened, to the
+    hour, and that no end can be moved.
 - `client/test/live-relay.test.js`
   - Stage 49: two ends of `client/live-relay.js` joined by a line played in played time: a voice
     in time beside a camera on wide, narrow and changing lines, a file beside it, pictures given
@@ -587,7 +592,8 @@ All tests here run against the real engine stack using loopback transports (fast
   - Stage 35: the ICE/TURN settings behind `/runtime-config`, and the headers every response
     carries, shared by `server/serve.js` and the Cloudflare copy. Stage 43: `RELAY` (on unless
     `off`), told to the page as `relay: true`. Stage 53: `frame-src blob:`, so that the browser's own
-    reader can print a PDF from a hidden frame.
+    reader can print a PDF from a hidden frame. Stage 54: `Report-To` and `NEL`, which take back what
+    Cloudflare has a browser report; the site's `_worker.js` puts them on the answers of the rooms too.
 - `server/relay-desk.js`
   - Stage 43: who may use Atonashi's relay. Hands out a session's two tickets, each good once for
     60 seconds, admits them, and counts the messages relayed in a UTC day against
@@ -795,6 +801,10 @@ All tests here run against the real engine stack using loopback transports (fast
     lies on the picture. `runSteps`: at three sizes, every button is pressed at the lower edge of the
     window, twice unless it is switched on and off, and what it leads to is in the window then, whole.
     `runReducedMotion`: the landing page with its animations off, at four widths.
+  - Stage 54: `runAsksNobody`: whom Chrome speaks to because of the page, read from its own log of the
+    network, with the page as it is and with an ordinary form in it. `runEnter`: what Enter does in each
+    field of one line, on a phone and on a computer. `runUnderAPointer`: that nothing moves under a
+    pointer alone, and that a press on the edge of a button is heard.
 - `e2e/cross-browser.e2e.cjs`
   - Cross-browser gate (`npm run e2e:cross-browser`): Chromium, Firefox and WebKit on opposite ends in
     every pairing. Drives the real UI (create, open the invite link, wait for "Verified", download

@@ -12,7 +12,7 @@
  */
 
 import { answerOn, copyFrom, copyText, guardSecondPress, wordsFor } from './button-answer.js';
-import { englishText, language, translate } from './i18n.js';
+import { englishText, timeText, translate } from './i18n.js';
 import { AtonashiTransport, DEFAULT_ICE_SERVERS, agreed, inStereo } from './transport.js';
 import { readRelayTicket, RELAY_CLOSE_LIMIT } from './relay.js';
 import { AtonashiSender, sanitizeMeta } from './sender.js';
@@ -1342,7 +1342,7 @@ function buildActivityRow(entry) {
   tag.textContent = entry.kind;
 
   const body = document.createElement('span');
-  body.className = 'activity-msg';
+  body.className = 'activity-msg notranslate';
   body.textContent = entry.msg;
 
   row.appendChild(time);
@@ -1564,11 +1564,11 @@ function renderTransferLedger() {
     head.appendChild(status);
 
     const title = document.createElement('h4');
-    title.className = 'ledger-entry-title';
+    title.className = 'ledger-entry-title notranslate';
     title.textContent = String(entry.title || (entry.direction === 'in' ? 'Inbound transfer' : 'Outbound transfer batch'));
 
     const detail = document.createElement('p');
-    detail.className = 'ledger-entry-detail';
+    detail.className = 'ledger-entry-detail notranslate';
     detail.textContent = String(entry.detail || '');
 
     const meta = document.createElement('div');
@@ -1592,7 +1592,7 @@ function renderTransferLedger() {
     strip.className = 'ledger-title-strip';
     for (const [text, ours] of titles) {
       const pill = document.createElement('span');
-      pill.className = 'ledger-title-pill';
+      pill.className = 'ledger-title-pill notranslate';
       pill.translate = ours;
       pill.textContent = text;
       strip.appendChild(pill);
@@ -2074,9 +2074,10 @@ function addActivity(kind, message) {
   renderActivityTimeline({ autoScroll: true });
 }
 
-function setStatus(text) {
+function setStatus(text, { named = false } = {}) {
   const value = typeof text === 'string' ? text : '';
   statusEl.textContent = value;
+  statusEl.classList.toggle('notranslate', named);
   const msg = normalizeActivityMessage(value);
   if (!msg) {
     lastStatusText = '';
@@ -3292,6 +3293,7 @@ function setSendGateReason(gate) {
   const enabled = !!(gate && gate.enabled);
   const text = gate && gate.reason ? gate.reason : '';
   sendGateReasonEl.textContent = enabled ? 'Ready to send' : text;
+  sendGateReasonEl.classList.toggle('notranslate', !enabled && !!gate?.named);
   sendGateReasonEl.classList.toggle('send-gate-reason-ok', enabled);
   // The warning colour is for something that blocks sending, not for an empty selection.
   sendGateReasonEl.classList.toggle('send-gate-reason-warn', !enabled && !(gate && gate.idle));
@@ -4722,7 +4724,7 @@ function renderStateStrip(gate) {
 let sendRefused = null;
 function refuseSend(how, reason) {
   sendRefused = { entries: pendingOutboundEntries, how, reason };
-  setStatus(reason);
+  setStatus(reason, { named: true });
   updateSendButton();
 }
 
@@ -4744,7 +4746,7 @@ function updateSendButton() {
   followCircle();
   const how = heldWanted();
   const refused = sendRefused?.entries === pendingOutboundEntries && sendRefused.how === how;
-  const gate = refused ? { enabled: false, reason: sendRefused.reason } : getPageSendGate(how ? heldGateOptions(how) : undefined);
+  const gate = refused ? { enabled: false, reason: sendRefused.reason, named: true } : getPageSendGate(how ? heldGateOptions(how) : undefined);
   sendFileBtn.disabled = !gate.enabled;
   setSendGateReason(gate);
   renderMessageComposer();
@@ -4907,6 +4909,7 @@ function syncReceiveDestinationUI() {
 
   if (receiveFolderLabel) {
     receiveFolderLabel.textContent = state.shortLabel;
+    receiveFolderLabel.classList.toggle('notranslate', !!state.folderName);
   }
 
   if (receiveDestinationStateEl) {
@@ -4919,6 +4922,7 @@ function syncReceiveDestinationUI() {
       text = 'Ready in test mode. Incoming files are checked, then discarded.';
     }
     receiveDestinationStateEl.textContent = text;
+    receiveDestinationStateEl.classList.toggle('notranslate', !!state.folderName);
     receiveDestinationStateEl.classList.toggle('is-ok', !!state.ready);
     receiveDestinationStateEl.classList.toggle('receive-destination-ready', state.mode === 'saved');
     receiveDestinationStateEl.classList.toggle('receive-destination-discard', state.mode === 'discard');
@@ -5317,6 +5321,7 @@ function addTransferRow({ direction, title, hidden = false, device = null, ours 
       name.translate = own;
       name.textContent = t;
       progress.setAttribute('aria-label', `Progress of ${t}`);
+      progress.classList.toggle('notranslate', !own);
     },
     setStatus: (t) => {
       status.textContent = t;
@@ -5373,9 +5378,11 @@ function addTransferRow({ direction, title, hidden = false, device = null, ours 
       }
       body.textContent = text;
     },
-    setOutcome: (text, { ok = false, warn = false } = {}) => {
+    // `named`: it names a file or a folder (client/i18n.js).
+    setOutcome: (text, { ok = false, warn = false, named = false } = {}) => {
       const t = typeof text === 'string' ? text.trim() : '';
       outcome.classList.remove('transfer-outcome-ok', 'transfer-outcome-warn');
+      outcome.classList.toggle('notranslate', named);
       if (!t) {
         outcome.textContent = '';
         outcome.hidden = true;
@@ -5599,7 +5606,7 @@ async function saveZip(job) {
     },
   }, name);
   if (!offered) return;
-  for (const f of files) f.row.setOutcome(`Saved in ${name}.`, { ok: true });
+  for (const f of files) f.row.setOutcome(`Saved in ${name}.`, { ok: true, named: true });
   row.setBytes(blob.size);
   row.setProgress(100);
   row.setStatus(`${files.length} files in one zip`);
@@ -5909,6 +5916,7 @@ function syncOutboundSelectionSummary() {
     text = `${count} files ready to send${sizeText}.`;
   }
   sendSelectionSummaryEl.textContent = count > 0 ? `${text}${detailsNote()}` : text;
+  sendSelectionSummaryEl.classList.toggle('notranslate', count === 1 || pendingOutboundSource === 'folder');
   // A folder's names are its shape: it goes as it is.
   if (plainNamesRowEl) plainNamesRowEl.hidden = pendingOutboundSource === 'folder';
   if (editPhotosBtn) editPhotosBtn.hidden = !editorViewEl || !pendingOutboundEntries.some((entry) => editable(entry.file));
@@ -10106,7 +10114,9 @@ function createPeerLink(side = null) {
     const row = addTransferRow({ direction: 'in', title: describeOfferTitle(offer.count, files[0] && files[0].label), device: api, ours: offer.count !== 1 });
     rec.row = row;
     // Stage 38: a name made to look like something it is not is told before anything comes.
-    rec.careful = describeDisguisedOffer(offer.files.map((f) => checkReceivedFile(f.name)).filter(Boolean));
+    const disguised = offer.files.map((f) => checkReceivedFile(f.name)).filter(Boolean);
+    rec.careful = describeDisguisedOffer(disguised);
+    rec.named = disguised.length === 1;
     row.setBytes(offer.totalBytes);
     row.setBody(buildOfferBody({
       files,
@@ -10144,7 +10154,10 @@ function createPeerLink(side = null) {
           : 'Accepting downloads each one when it is complete.';
       }
       row.setActions([{ label: 'Accept', primary: true, onClick: () => acceptInboundOffer(rec) }, decline]);
-      row.setOutcome(`${where}${tooLarge}${rec.careful}`, { warn: state.mode === 'discard' || !!tooLarge || !!rec.careful });
+      row.setOutcome(`${where}${tooLarge}${rec.careful}`, {
+        warn: state.mode === 'discard' || !!tooLarge || !!rec.careful,
+        named: rec.named || state.mode === 'saved',
+      });
       return;
     }
     const actions = [];
@@ -10168,7 +10181,7 @@ function createPeerLink(side = null) {
     actions.push(decline);
     row.setActions(actions);
     const choose = rec.offer.count === 1 ? 'Choose where this file goes, or decline it.' : 'Choose where these files go, or decline them.';
-    row.setOutcome(`${choose}${tooLarge}${rec.careful}`, { warn: !!tooLarge || !!rec.careful });
+    row.setOutcome(`${choose}${tooLarge}${rec.careful}`, { warn: !!tooLarge || !!rec.careful, named: rec.named });
   }
 
   function refreshInboundOfferChoices() {
@@ -10546,10 +10559,8 @@ function createPeerLink(side = null) {
       state: 'receiving',
     });
     row.setStatus('Receiving');
-    row.setOutcome(describeReceiveDestination(), {
-      warn: getReceiveDestinationState().mode === 'discard',
-      ok: getReceiveDestinationState().mode === 'saved',
-    });
+    const { mode } = getReceiveDestinationState();
+    row.setOutcome(describeReceiveDestination(), { warn: mode === 'discard', ok: mode === 'saved', named: mode === 'saved' });
     addActivity('transfer', `Inbound start: ${id.slice(0, 8)}`);
 
     if (!capabilitiesCompatible) {
@@ -10987,7 +10998,7 @@ function createPeerLink(side = null) {
           writable = await fileHandle.createWritable();
           row.setTitle(outputRelativePath);
           row.setStatus('Receiving');
-          row.setOutcome(`Saving to ${buildReceiveDestinationPath(outputRelativePath)}`, { ok: true });
+          row.setOutcome(`Saving to ${buildReceiveDestinationPath(outputRelativePath)}`, { ok: true, named: true });
           updateTransferLedgerTransfer(ledgerTransfer, {
             title: outputRelativePath,
             state: 'receiving',
@@ -11276,7 +11287,7 @@ function createPeerLink(side = null) {
           discard
             ? 'Checked and not kept: this device receives in test mode.'
             : `Saved to ${buildReceiveDestinationPath(finalLabel)}`,
-          { ok: !discard, warn: discard }
+          { ok: !discard, warn: discard, named: !discard }
         );
       }
       if (disguise) warnDisguised(row, disguise, sinkMode === 'download' ? 'held' : (discard ? 'discarded' : 'saved'));
@@ -13047,7 +13058,7 @@ async function sendSelectedFile() {
   const how = heldWanted();
   const gate = getPageSendGate(how ? heldGateOptions(how) : undefined);
   if (!gate.enabled) {
-    setStatus(gate.reason || 'Not ready to send');
+    setStatus(gate.reason || 'Not ready to send', { named: gate.named });
     return;
   }
   let shown = null;
@@ -15851,7 +15862,7 @@ const roomSheet = new RoomSheet(roomSheetEl, {
   start: (camera, facing) => startCall('room', camera, facing),
   onState: (state) => { if (E2E_STATE) E2E_STATE.roomSheet = state; },
 });
-const timeNow = () => new Date().toLocaleTimeString(language(), { hour: '2-digit', minute: '2-digit' });
+const timeNow = () => timeText(new Date());
 
 // One more device watches this room, or this one begins to watch that device's.
 function startRoom(leg) {
@@ -16275,7 +16286,7 @@ function warnDisguised(row, d, kept) {
     discarded: ' Nothing of it was kept.',
   }[kept] || '';
   const text = describeDisguise(d);
-  row.setOutcome(`Careful: ${text[0].toUpperCase()}${text.slice(1)}.${after}`, { warn: true });
+  row.setOutcome(`Careful: ${text[0].toUpperCase()}${text.slice(1)}.${after}`, { warn: true, named: !d.looks });
   addActivity('warn', `A received file is not what its name says${d.real ? `: it is ${d.real}` : ''}`);
   if (E2E_STATE) E2E_STATE.disguised = [...(E2E_STATE.disguised || []), { ...d, kept }];
 }
@@ -16420,6 +16431,7 @@ function buildOfferBody({ files, more = null, thumbs = [] }) {
       const img = document.createElement('img');
       img.className = 'offer-thumb';
       img.alt = files[t.index] ? files[t.index].label : '';
+      img.translate = false;
       img.decoding = 'async';
       img.onerror = () => img.remove();
       img.src = t.src;
@@ -17712,7 +17724,7 @@ function showReceivedMessage(row, text) {
   if (link) {
     actions.push({
       label: 'Open link',
-      title: `Open ${link} in a new tab`,
+      title: 'Open the link in a new tab',
       onClick: () => window.open(link, '_blank', 'noopener,noreferrer'),
     });
   }
@@ -18275,6 +18287,21 @@ document.addEventListener('keydown', (event) => {
   else lastEscape = event.timeStamp;
 });
 
+// Enter in a field of one line sends the form it is alone in (Stage 54, client/index.html). That
+// goes nowhere, but a browser takes note of a form that was sent, and may keep what was in it.
+// The key does what a phone's keyboard calls it instead: it goes on to the next field, or puts the
+// keyboard away, which covers half of the page. What Go is for, each field says itself.
+document.addEventListener('keydown', (event) => {
+  const field = event.target;
+  if (event.key !== 'Enter' || event.isComposing || !/^(?:text|search)$/.test(field.type)) return;
+  event.preventDefault();
+  const key = field.getAttribute('enterkeyhint');
+  if (key === 'next') {
+    const fields = Array.from(document.querySelectorAll('[type="text"]'));
+    fields[fields.indexOf(field) + 1].focus();
+  } else if (key !== 'go' && window.matchMedia('(pointer: coarse)').matches) field.blur();
+}, true);
+
 // Closing or reloading mid-transfer loses the transfer for good, so ask first; the same for a
 // file being sealed or opened (Stage 45), pages scanned and not yet in the list, what goes or came
 // by light (Stage 53), and a live call (Stage 46). The teardown itself runs on pagehide, i.e. only
@@ -18407,7 +18434,9 @@ async function forgetEverything() {
   }
 }
 
-for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) {
+// Choosing a file or dropping one comes without the first five, and so may what a screen reader or a
+// voice presses or writes.
+for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'click', 'input', 'change', 'drop']) {
   document.addEventListener(type, markUse, { capture: true, passive: true });
 }
 // Coming back to the page is not using it: what was left too long is cleared at once.

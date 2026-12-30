@@ -28,6 +28,12 @@ const SECURITY_HEADERS = Object.freeze({
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+  // Whoever carries the page may ask a browser to report every connection to this site that
+  // fails, to an address of their own, and to remember that: Cloudflare asks it for a week. An
+  // answer that carries these two itself is left as it is, and nought days take back what a
+  // browser was asked before (Stage 54).
+  'Report-To': '{"max_age":0}',
+  NEL: '{"max_age":0}',
 });
 
 // Sent only over HTTPS on a real host name (serve.js wantsStrictTransport).
