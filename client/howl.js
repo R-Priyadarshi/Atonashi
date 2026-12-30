@@ -14,6 +14,8 @@
  * which the browser holds for the page.
  */
 
+import { transform } from './fourier.js';
+
 // Two seconds of sound, at a rate that is enough for a voice.
 const RATE = 4000;
 const SIZE = 8192;
@@ -56,46 +58,16 @@ const SLOWLY = 1.03;
 const TRACE = 0.08;
 // The third time nothing is played for a moment: a howl is gone then, but a beat or a tone that
 // repeats by itself is not. That is left alone from then on where it is NEARLY all there is, unless
-// it gets so much LOUDER.
+// it gets so much LOUDER, and until it is GONE for so many looks: where pieces of it are lost on the
+// way, it is less alike now and then. Once something else comes round, alone, it is over at once.
 const NEARLY = 0.7;
 const LOUDER = 2;
+const GONE = 10;
 // Soft for so many looks: then it is said.
 const SOFT = 0.6;
 const LOOKS = 5;
 
-const turns = Float64Array.from({ length: SIZE / 2 }, (_, i) => (2 * Math.PI * i) / SIZE);
-const COS = turns.map(Math.cos);
-const SIN = turns.map(Math.sin);
 const RISE = Float64Array.from({ length: PIECE }, (_, i) => Math.sin((Math.PI * (i + 0.5)) / PIECE));
-
-// The Fourier transform of these values, SIZE of them or fewer, in place.
-function transform(re, im) {
-  const size = re.length;
-  for (let i = 1, j = 0; i < size; i += 1) {
-    let bit = size >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) {
-      [re[i], re[j]] = [re[j], re[i]];
-      [im[i], im[j]] = [im[j], im[i]];
-    }
-  }
-  for (let half = 1; half < size; half *= 2) {
-    for (let k = 0; k < half; k += 1) {
-      const c = COS[(k * SIZE) / 2 / half];
-      const s = SIN[(k * SIZE) / 2 / half];
-      for (let a = k; a < size; a += 2 * half) {
-        const b = a + half;
-        const x = re[b] * c + im[b] * s;
-        const y = im[b] * c - re[b] * s;
-        re[b] = re[a] - x;
-        im[b] = im[a] - y;
-        re[a] += x;
-        im[a] += y;
-      }
-    }
-  }
-}
 
 // The last `n` of these samples with every tone of every moment as loud as the next, so that in the
 // pauses of a voice what comes back of it counts as much as the voice does.
@@ -183,9 +155,10 @@ export class Howl {
     this._was = 0;
     // How loud it goes on after the moment in which nothing is played.
     this._then = 0;
-    // It repeats by itself after so many samples, and is so loud then.
+    // It repeats by itself after so many samples, is so loud then, and gone for so many looks.
     this._self = 0;
     this._loud = 0;
+    this._gone = 0;
     // Soft for so many looks.
     this._soft = 0;
   }
@@ -255,6 +228,7 @@ export class Howl {
         this._after = found.after;
         this._self = found.after;
         this._loud = found.loud;
+        this._gone = 0;
         this._downs = 0;
       }
       // Where another device was near a moment ago, it goes up bit by bit all the same.
@@ -267,7 +241,8 @@ export class Howl {
     if (!found) return false;
     const { after, alike, alone, loud, about } = found;
     // What repeats by itself is left alone, as long as it goes on.
-    if (this._loud && about(this._self) < LEFT) this._loud = 0;
+    this._gone = this._loud && about(this._self) < LEFT ? this._gone + 1 : 0;
+    if (this._gone > (alone ? 0 : GONE)) this._loud = 0;
     const itself = loud < this._loud * LOUDER && about(this._self) > alike * NEARLY;
     // A return speaks for itself, and has to come after the same time each look. What is alike all
     // around only speaks as far as it goes above MUCH.

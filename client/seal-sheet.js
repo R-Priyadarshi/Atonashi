@@ -40,11 +40,11 @@ const OPEN_FAILED = Object.freeze({
 
 export class SealSheet {
   /**
-   * `budget`: download mode's DownloadBudget. `copyText(text)`, `formatBytes(n)`,
-   * `safeName(name)`: what the page already does. `warnFor(name, head)`: a warning when a
-   * file is not what its name says, or ''. `download(url, name)`: starts a download.
+   * `budget`: download mode's DownloadBudget. `formatBytes(n)`, `safeName(name)`: what the page
+   * already does. `warnFor(name, head)`: a warning when a file is not what its name says, or ''.
+   * `download(url, name)`: starts a download.
    */
-  constructor(root, { budget, copyText, formatBytes, safeName, warnFor, download, onState = () => {} }) {
+  constructor(root, { budget, formatBytes, safeName, warnFor, download, onState = () => {} }) {
     const $ = (id) => root.querySelector(`#${id}`);
     this.root = root;
     this.deps = { budget, formatBytes, safeName, warnFor, download };
@@ -56,7 +56,7 @@ export class SealSheet {
     this.input = $('seal-input');
     this.chosenEl = $('seal-chosen');
     this.wordsBox = $('seal-words-box');
-    this.made = new WordsMade(root, 'seal', copyText);
+    this.made = new WordsMade(root, 'seal');
     this.newWordsBtn = $('seal-new-words');
     this.goBtn = $('seal-go');
     this.openInput = $('seal-open-input');

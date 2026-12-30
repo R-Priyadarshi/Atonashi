@@ -24,6 +24,7 @@ import {
   RelayChannel,
   readRelayTicket,
   RELAY_CLOSE_LIMIT,
+  RELAY_MAX_FRAME_BYTES,
   RELAY_MAX_MESSAGE_BYTES,
   RELAY_QUIET_MS,
   RELAY_READY,
@@ -447,6 +448,14 @@ async function testTransport() {
     direct.startLiveness(bytes(1, 7));
     direct.expectWord();
     assert(direct._liveness.quietMs === LIVENESS_QUIET_MS, 'a direct connection says a word every second anyway');
+    // Stage 53: how much a message may hold, for what is carried on to another guest (circle.js).
+    assert(A.mostBytes === RELAY_MAX_FRAME_BYTES, 'as much as the relay takes');
+    for (const [says, most] of [[262_144, 131_055], [65_536, 65_536], [undefined, 65_536]]) {
+      direct.pc = { sctp: { maxMessageSize: says }, close() {} };
+      assert(direct.mostBytes === most, `where the browsers take ${says}: ${direct.mostBytes}`);
+    }
+    direct.pc = null;
+    assert(direct.mostBytes === 65_536, 'before there is anything to ask, what every browser takes');
     direct.destroy();
 
     let closed = 0;

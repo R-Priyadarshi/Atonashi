@@ -12,6 +12,7 @@
   <meta name="theme-color" content="#050b14" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)">
   <meta name="color-scheme" content="dark light">
+  <link rel="stylesheet" href="/fonts.css">
   <link rel="stylesheet" href="/app.css">
   <script src="/preloader-boot.js"></script>
   <script type="module" src="/i18n.js"></script>
@@ -30,7 +31,7 @@
 
     <article class="doc-body">
       <h1>Privacy</h1>
-      <p class="doc-date">Last updated 27 December 2026</p>
+      <p class="doc-date">Last updated 30 December 2026</p>
       <p class="doc-lead">Atonashi sends files from one device to another and keeps nothing. This page says exactly what passes through its servers, who else takes part, and for how long.</p>
 
       <h2>In short</h2>
@@ -46,8 +47,12 @@
       <p>Where the two networks block a direct route, Atonashi’s relay passes it along. It is sealed on your device before it leaves, under keys only the two devices hold, so the relay cannot open it, and the relay keeps nothing.</p>
       <p>Either way, what you send ends up only on the device you send it to.</p>
       <p>If you show your screen, it goes, with its sound if you chose that, only to a device that pressed Watch, encrypted on the way, and nothing of it is recorded.</p>
-      <p>If you talk live, the call goes only to the devices that answered, encrypted on the way, and nothing of it is recorded. When there are several, voices and pictures go through the device that made the room, and each device is told how many others hear it.</p>
+      <p>If you talk live, the call goes only to the devices that answered, encrypted on the way, and nothing of it is recorded. When there are several, voices and pictures go through the device that brings them together, and each device is told how many others hear it.</p>
       <p>If you write and draw together, the page goes only to the devices that opened it, encrypted on the way. It is in their memory and nowhere else, and is gone once it is closed, unless somebody saves it as a picture. When there are several, what each one adds goes through the device that made the room, and each device is told how many others see it.</p>
+      <p>If you leave a device in a room to be watched, its picture and sound go only to the devices that pressed Watch, encrypted on the way, and nothing of them is recorded. Watching can only be started on the device in the room.</p>
+      <p>If everyone in a room sends to everyone, the device that made the room introduces the others to each other, and the server has no part in it. What two of them cannot send to each other directly goes through that device, sealed so that it cannot read it. It also hands out the keys, so compare the security codes if you do not trust it.</p>
+      <p>If you send something only to be printed, the other device holds it in memory until it is let go, and saves no file of it. The print itself goes through that device’s own print system and printer, over which Atonashi has no say.</p>
+      <p>If you send by light, nothing goes over any network. The codes are on your screen, and whoever films it can read them.</p>
 
       <h2>What Atonashi’s servers see</h2>
       <p>To bring two devices together, the server briefly handles:</p>
@@ -62,7 +67,8 @@
 
       <h2>Your address and the other device</h2>
       <p>When two devices connect directly, each one learns the other’s IP address. That is how a direct connection works.</p>
-      <p>To keep yours from the other device, turn on “Hide my address from the other device” before you connect. The connection then goes through a relay, which sees both addresses and passes on only sealed data.</p>
+      <p>Where everyone in a room sends to everyone, the devices that join in also learn each other’s names and, where two of them connect directly, each other’s IP addresses.</p>
+      <p>To keep yours from the other devices, turn on “Hide my address from the other device” before you connect. The connection then goes through a relay, which sees both addresses and passes on only sealed data.</p>
       <p>In Tor Browser, every connection goes through Atonashi’s relay, and Atonashi’s servers see a Tor address in place of yours. Nearby devices are turned off there, since many people share each Tor address.</p>
 
       <h2>Who else takes part</h2>
@@ -74,11 +80,18 @@
       </ul>
 
       <h2>Camera, microphone, screen and your files</h2>
-      <p>Atonashi turns on your camera or microphone only when you ask it to: to scan a code, to record something to send, or for a call. What it sees and hears stays on your device, unless you send it or it is part of a call, which goes only to the devices in that call.</p>
+      <p>Atonashi turns on your camera or microphone only when you ask it to: to scan a code or a paper, to read what is sent by light, to record something to send, to show a room, or for a call. What it sees and hears stays on your device, unless you send it or it is part of a call, which goes only to the devices in that call.</p>
       <p>It takes your screen only when you press Show my screen and choose what to show, and stops as soon as you stop or nobody is watching.</p>
+      <p>If you disguise your voice, it is changed on your device, and only the changed voice leaves it.</p>
+      <p>If you turn on subtitles in a call, your browser writes down what is said on your device. Atonashi never uses the kind that sends the voice to the maker of the browser. The browser fetches the language from its maker once, and the words go only to the devices in the call and are kept nowhere.</p>
       <p>Files you choose are read in your browser and go only to the device you are connected to. Atonashi never uploads them anywhere else.</p>
       <p>A sealed file is sealed and opened in your browser: no server sees the file or its seven words, and Atonashi keeps neither.</p>
       <p>A sealed note is sealed and opened in your browser too. It travels inside the link, in the part after the # that browsers never send to a server, so Atonashi’s servers never receive it, and whatever carries the link sees only sealed text.</p>
+
+      <h2>What your browser keeps</h2>
+      <p>Atonashi stores nothing in your browser, and tells it not to keep what you type, tick or choose.</p>
+      <p>Your browser’s history is its own. It shows that you visited this site, like any other, and a link you opened stands there whole: an invite, which opens nothing once its room is closed, or a sealed note, which stays sealed. The join code leaves no link there, and a private window leaves nothing.</p>
+      <p>Files you save stay where you put them, and your browser may list them among its downloads or remember the folder.</p>
 
       <h2>Nothing to hand over</h2>
       <p>Atonashi keeps no personal data, so there is nothing to look up, correct, hand over or delete.</p>

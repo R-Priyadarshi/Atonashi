@@ -262,6 +262,20 @@ function testNotes() {
     assert(Math.min(...times) === 0 && times.filter((x) => x < 1).length <= 20 && times.at(-1) === 1, `${what} is left alone in the end: ${shown(times)}`);
     assert(!near.includes(true), `${what}: nobody is told of a device nearby`);
   }
+  // A note that trembles, held for two minutes, pieces of it lost or put in all the way: it is taken for
+  // a howl again and again, but is never kept from being heard.
+  const lost = dice(12);
+  let [at, jump] = [0, 0];
+  const { times } = alone(new Float64Array(120 * RATE).map((_, i) => {
+    if (i >= jump) {
+      at += (lost() - 0.5) * 0.1;
+      jump = i + lost() * 0.5 * RATE;
+    }
+    at += 1 / RATE;
+    return 0.2 * Math.sin(2 * Math.PI * 700 * at + 1.9 * Math.sin(2 * Math.PI * 5.3 * at) + 2.7 * Math.sin(2 * Math.PI * 3.1 * at));
+  }));
+  assert(times.at(-1) === 1 && times.filter((x) => x < 0.5).length < 180, `a note on a weak connection comes back: ${shown(times)}`);
+
   // It is heard while a hum goes on, and after the tone.
   const hum = line(30, [[0, tone(50, 30).map((x, i) => x / 8 + Math.sign(x) * 0.004 + (i % 80 ? 0 : 0.03))]]);
   const voice = speech(30, 12);
@@ -296,7 +310,17 @@ function testSteps() {
   assert(look(500, 1, tone) && howl.times === 0, 'then nothing is played');
   assert(look(500, 1, tone) && howl.times === 1 && !howl.near, 'it goes on: left alone');
   assert(!look(500, 1, tone) && howl.times === 1, 'as long as it does');
+  const gone = (looks) => { for (let i = 0; i < looks; i += 1) look(500, 0.1, { alone: false }); };
+  gone(10);
+  assert(!look(500, 1, tone) && howl.times === 1, 'also where it is less alike for a while, as pieces of it are lost');
   assert(look(500, 1, { ...tone, loud: 0.25 }) && howl.times < 1, 'but not where it gets much louder');
+  gone(20);
+  assert(howl.times === 1 && look(500, 1, tone) && howl.times < 1, 'nor once it was gone');
+
+  howl = new Howl();
+  for (let i = 0; i < 4; i += 1) look(500, 1, tone);
+  look(900, 0.1);
+  assert(howl.times === 1 && look(500, 1, tone) && howl.times < 1, 'nor once something else stands alone');
 }
 
 function testListening() {

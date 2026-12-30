@@ -20,6 +20,9 @@
 // RelayChannel has what AtonashiTransport uses of an RTCDataChannel. Each frame is sealed and
 // sent at once, on its own: gathering frames would save messages, but only with timers, and
 // a browser holds back the timers of a page in the background.
+//
+// Stage 53: two guests of a room that cannot reach each other directly talk the same way through
+// the device that opened it (client/circle.js), which then stands where the relay does.
 
 import { makePqOffer, answerPqOffer, finishPqOffer, PQ_OFFER_BYTES, PQ_ANSWER_BYTES } from './pq-link.js';
 
@@ -56,7 +59,7 @@ const PING = 1;
 const PONG = 2;
 const LIVE = 3;
 const TAG_BYTES = 16;
-const MAX_FRAME_BYTES = RELAY_MAX_MESSAGE_BYTES - TAG_BYTES - 1;
+export const RELAY_MAX_FRAME_BYTES = RELAY_MAX_MESSAGE_BYTES - TAG_BYTES - 1;
 // While something live goes through, files keep no more than this waiting ahead of it.
 const LIVE_LOW_BYTES = 32 << 10;
 
@@ -119,9 +122,19 @@ export function readRelayTicket(msg) {
   return { session: msg.session, token: msg.token, role: msg.role };
 }
 
+function relaySocket(url, { session, token }) {
+  const target = new URL(url);
+  target.searchParams.set('s', session);
+  target.searchParams.set('t', token);
+  const socket = new WebSocket(target.href);
+  socket.binaryType = 'arraybuffer';
+  return socket;
+}
+
 export class RelayChannel {
-  /** `url`: the relay (…/relay); `ticket`: from readRelayTicket. */
-  constructor(url, ticket) {
+  /** `way`: the address of the relay (…/relay), or a socket of its own (circle.js); `ticket`:
+   *  from readRelayTicket. */
+  constructor(way, ticket) {
     this.readyState = 'connecting';
     this.binaryType = 'arraybuffer';
     this.bufferedAmountLowThreshold = 0;
@@ -134,7 +147,7 @@ export class RelayChannel {
     // records, and the most one of them holds.
     this.live = false;
     this.onlive = null;
-    this.maxLiveBytes = MAX_FRAME_BYTES;
+    this.maxLiveBytes = RELAY_MAX_FRAME_BYTES;
     // Both sides' parts of the exchange, once open: { local, remote }.
     this.certificates = null;
     // Everything heard from the other device, for the watch on the link (transport.js).
@@ -159,11 +172,7 @@ export class RelayChannel {
     this._overLow = false;
     this._drainTimer = null;
 
-    const target = new URL(url);
-    target.searchParams.set('s', ticket.session);
-    target.searchParams.set('t', ticket.token);
-    this._ws = new WebSocket(target.href);
-    this._ws.binaryType = 'arraybuffer';
+    this._ws = typeof way === 'string' ? relaySocket(way, ticket) : way;
     this._ws.onmessage = (e) => this._message(e.data);
     // After what came before it, as a data channel does.
     this._ws.onclose = (e) => this._run(() => this._ended(e.code));
@@ -208,7 +217,7 @@ export class RelayChannel {
 
   _seal(kind, frame = null) {
     if (this.readyState !== 'open') throw new Error('Relay channel not open');
-    if (frame && frame.byteLength > MAX_FRAME_BYTES) throw new Error('Frame too large for the relay');
+    if (frame && frame.byteLength > RELAY_MAX_FRAME_BYTES) throw new Error('Frame too large for the relay');
     const plain = new Uint8Array(1 + (frame ? frame.byteLength : 0));
     plain[0] = kind;
     if (frame) plain.set(frame, 1);
@@ -217,7 +226,7 @@ export class RelayChannel {
     // Sealed side by side, sent in order.
     this._sendTail = this._sendTail.then(() => sealed).then((record) => {
       this._sealing -= plain.byteLength;
-      if (this.readyState !== 'closed') this._ws.send(record);
+      if (this._ws.readyState === 1) this._ws.send(record);
       this._checkDrain();
     }).catch(() => this._fail());
   }
@@ -256,7 +265,7 @@ export class RelayChannel {
     }
     this.bytesReceived += data.byteLength;
     this._heardAt = performance.now();
-    const bytes = new Uint8Array(data);
+    const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
     this._run(() => this._receive(bytes));
     this._checkDrain();
   }

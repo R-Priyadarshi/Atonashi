@@ -8,7 +8,11 @@
  * - text, its softer and dimmer kinds, the accent and the colours of a state, on the page, a
  *   card, an inset, a card under the pointer and every tinted panel;
  * - the ink of a filled button, on its colour and on the colour it turns under a pointer;
- * - the inks of the shared page on its paper, which are the same in both themes (Stage 52).
+ * - the inks of the shared page on its paper, which are the same in both themes (Stage 52);
+ * - the note on the black screen of a device that watches a room (Stage 53).
+ *
+ * What cannot be used at the moment is grey, and still at least 3.5:1: what a button would do is
+ * worth knowing before it can be pressed.
  *
  * The colours are read from app.css itself, so the test follows any change made to them.
  */
@@ -59,6 +63,11 @@ function ratio(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+// `a` as it shows over `b` with so much of it left, as `opacity` does it.
+function left(a, b, share) {
+  return over([a[0], a[1], a[2], share], b);
+}
+
 const TEXTS = ['text', 'text-soft', 'text-dim', 'accent', 'accent-bright', 'mint', 'ok', 'warn', 'danger'];
 const INKS = [['accent-ink', 'accent'], ['accent-ink', 'accent-bright'], ['ok-ink', 'ok']];
 
@@ -89,7 +98,32 @@ function testTheme(name, props) {
     const r = ratio(get(ink), get(fill));
     assert(r >= 4.5, `${name}: --${ink} on --${fill} is ${r.toFixed(2)}:1`);
   }
-  console.log(`   ${name}: every text colour at least ${lowest.toFixed(2)}:1`);
+  // The softer colour of a quiet button and the red one would be too faint once they are greyed.
+  for (const off of [/:is\(\.btn-quiet, \.btn-danger\):disabled \{([^}]*)\}/, /\.segmented input:disabled \+ span \{([^}]*)\}/]) {
+    assert(/\bcolor: var\(--text\);/.test((off.exec(CSS) || [])[1]), `what cannot be used is written in --text: ${off}`);
+  }
+  let faintest = Infinity;
+  const [, fill, word] = /\.btn-primary:disabled \{[^}]*var\(--accent\) (\d+)%[^}]*var\(--text\) (\d+)%/.exec(CSS);
+  for (const where of ['page', 'card', 'card top', 'inset']) {
+    const under = surfaces[where];
+    const button = over([...get('wash').slice(0, 3), 0.045], under);
+    const off = Number(props.off);
+    faintest = Math.min(faintest, ratio(left(get('text'), under, off), left(button, under, off)));
+    const main = left(get('accent'), under, fill / 100);
+    faintest = Math.min(faintest, ratio(left(get('text'), main, word / 100), main));
+  }
+  assert(faintest >= 3.5, `${name}: a button that cannot be used is ${faintest.toFixed(2)}:1`);
+  console.log(`   ${name}: every text colour at least ${lowest.toFixed(2)}:1, on what cannot be used ${faintest.toFixed(2)}:1`);
+}
+
+// The device in the room is black in the light theme too, so its note has colours of its own.
+function testRoom() {
+  const props = rootAfter('\n.room-view {', '.room-view');
+  const black = [0, 0, 0, 1];
+  const grounds = [black, over([...colour(props.wash).slice(0, 3), 0.045], black), over(colour(props.hover), black), over(colour(props['danger-wash']), black)];
+  const lowest = Math.min(...['text', 'text-dim', 'danger'].flatMap((name) => grounds.map((ground) => ratio(colour(props[name]), ground))));
+  assert(lowest >= 4.5, `the device in the room: ${lowest.toFixed(2)}:1`);
+  console.log(`   the device in the room: every text colour at least ${lowest.toFixed(2)}:1`);
 }
 
 // What is written on the shared page is read on its paper, and saved so.
@@ -112,6 +146,7 @@ export async function runColoursTest() {
   const light = rootAfter('@media (prefers-color-scheme: light) {');
   assert(light.bg === '#faf9f6' && light.surface === '#ffffff', `light: page ${light.bg}, cards ${light.surface}`);
   testPaper();
+  testRoom();
 
   console.log('--- COLOURS TEST (STAGE 48) PASSED ---');
 }

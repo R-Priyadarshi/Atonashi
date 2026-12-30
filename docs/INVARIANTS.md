@@ -330,7 +330,8 @@
 - Several Devices (Stage 34):
   - A room holds two devices until its owner adds a seat, at most nine with the owner; a seat
     goes when its device is gone for good, is removed, or the owner takes it back
-  - Signals pass only between the owner and one guest; a guest hears of no other guest
+  - The server passes signals only between the owner and one guest; a guest hears of no other guest
+    before both have joined in (Stage 53)
   - Every guest has its own connection, checked on its own (passphrase proof or join code),
     with its own security code, transfers and offers; a batch goes only to ticked devices that
     pass their own checks, and the Send gate names the device that blocks it
@@ -537,5 +538,64 @@
     goes is kept as one that waits in line is, and goes on with the same device only
   - Whatever will not go on has a line that says it was not sent, and why
   - An offer goes to the device it was made for, and once the connection has passed every check
+- Everyone Sends to Everyone (Stage 53):
+  - Two guests are connected with each other only where the device that made the room has turned it on
+    and both have joined in. Each is asked first, and told what the others will see of it
+  - They are introduced over connections that are checked, with a secret of 16 random bytes made for that
+    pair, and check their own with it before anything else goes over it. The server is told nothing of it
+  - What goes through the device that made the room is sealed between the two. It learns how much passes
+    and when, and has none of it to read
+  - Each pair has a security code of its own, which shows whether that device stands between them
+  - A yes or no counts for as long as the room. Whoever leaves, and everybody once it is turned off, is
+    connected with the device that made the room alone
+  - Everybody in a call is told how many others are in it, also those that a guest brought in: each device in
+    the middle adds up the ones behind it, and says it again whenever somebody comes or goes
+- Printed and Not Kept (Stage 53):
+  - What is sent to be printed goes only to a device that can print it, is held in the memory of its
+    page alone and let go once the person says it is done, or with the session. The page never offers it
+    as a file, and says that a print window can make one
+  - The printer is told no name but "Page"
+- Scan a Paper (Stage 53):
+  - Photos and pages are in the memory of the page alone and go with the sheet; nothing is saved to the
+    device
+  - What is blacked out is black in the photo itself from that moment on
+  - The PDF holds pictures and nothing else: not when, where, by whom or with what it was made
+- By Light (Stage 53):
+  - Nothing goes over a network of any kind, and nothing comes back to the sender
+  - What arrives is shown only once its SHA-256 is the one that was sent with it
+  - The sheet says that the picture flickers, offers three codes a second, and says that whoever films the
+    screen can read it
+- Other Ways to Call (Stage 53):
+  - A microphone behind a button to hold is on from the press to its end and never longer, whatever takes
+    the press away
+  - Watching a room is begun on the device that stays in the room, never from afar. That device says for as
+    long as it watches that it does; the one who watches is heard there only while a button is held, and is
+    told from the start where it comes through the relay and so cannot last
+  - Neither is offered to a device that does not know it
+- A Voice, and What It Says (Stage 53):
+  - Nothing of the wave that came in is in a disguised voice, and the page says that it is hard to
+    recognise, not that it cannot be
+  - A voice is written down on a device of the call or not at all, never by a server. The lines go to
+    those devices only that ask for them, sealed like the call, and stay on the screen for seconds
+  - In Chrome and Edge what is said goes out, and is recorded, from the first word on, whatever the sound output of this
+    device does, and a call says when nothing comes out of that. Firefox and Safari cannot run a page's sound without an
+    output: there it holds for a voice that does not go through the page, as in a direct call of two or a recording that
+    is not disguised
+- Nothing Missing Without a Server (Stage 53):
+  - Whatever two connected devices do with each other they can do with no server in reach. What they need for
+    it later is fetched while there is a network, or the page does without it
+  - A room is never silent for want of something that listens to it
+- Nothing Kept by the Browser Either (Stage 53):
+  - Every control refuses to be remembered: a field of one line by itself, everything else through the form
+    `nothing-kept`. None is a password field, and none asks for a spelling check
+  - A page that is opened again, with Back or in a tab brought back, starts as a new one: no tick stands there that
+    the app does not know of
+- Always at Hand (Stage 53):
+  - The button to hold and the one that ends a call are in sight in every window, however low, without scrolling
+  - In a call of several, one's own picture covers nobody's face
+  - A call can be answered, declined and ended whatever is open, and the buttons of what is open stay in reach beside it
+  - Nothing is answered by a press that began before the call could be seen
+  - A call that ends, and not by this person's doing, says why in its place
+  - Whatever arrives behind an open window is told over it, and nothing but the person closes the window
 
 If a behavior is not listed here, it is forbidden.

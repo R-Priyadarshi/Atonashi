@@ -106,7 +106,7 @@ async function launchEngine(playwright, name, { hideAddresses = false } = {}) {
           ...(hideAddresses ? [] : ['--disable-features=WebRtcHideLocalIpsWithMdns']),
         ],
       });
-      return { browser };
+      return { browser: atAPersonsPace(browser) };
     }
 
     if (name === 'firefox') {
@@ -116,16 +116,18 @@ async function launchEngine(playwright, name, { hideAddresses = false } = {}) {
           'media.peerconnection.ice.obfuscate_host_addresses': false,
         },
       });
-      return { browser };
+      return { browser: atAPersonsPace(browser) };
     }
 
     if (name === 'webkit') {
       // On a computer with an NVIDIA chip its Linux build leaves VP8 to the decoder GStreamer has
       // for it, which draws at whole frames only and now and then stands still at the first one
       // (1.24.2). The build's own decoder, which it uses anywhere else, does neither.
-      const env = { ...process.env, GST_PLUGIN_FEATURE_RANK: 'vp8dec:MAX' };
+      // It also paints with Skia, which Safari does not have, and there the cache for the graphics card
+      // now and then stops the process of a page. Here it paints without the card.
+      const env = { ...process.env, GST_PLUGIN_FEATURE_RANK: 'vp8dec:MAX', WEBKIT_SKIA_ENABLE_CPU_RENDERING: '1' };
       const browser = await playwright.webkit.launch({ headless: true, env });
-      return { browser };
+      return { browser: atAPersonsPace(browser) };
     }
 
     return { skip: `unknown engine "${name}"` };
@@ -239,31 +241,70 @@ async function snapshot(page) {
 
 // Cards and rows rise in as they arrive (Stage 48), and a person presses a button once it has
 // come to rest. Pressed while it still moves, Playwright scrolls to it again, smoothly on this
-// page, and WebKit and Firefox can then lose the press.
+// page, and WebKit and Firefox can then lose the press. What is folded away is left out: Chrome
+// does not move it, and never says that it has come to its end.
 function settled(page) {
   return page.evaluate(() => Promise.race([
     Promise.all(document.getAnimations()
-      .filter((a) => a.effect && a.effect.getComputedTiming().iterations !== Infinity)
+      .filter((a) => a.effect && a.effect.getComputedTiming().iterations !== Infinity && a.effect.target.checkVisibility())
       .map((a) => a.finished.catch(() => {}))),
     new Promise((resolve) => { setTimeout(resolve, 3000); }),
-  ]));
+  ]).then(() => {}));
 }
 
 /**
- * The page glides to whatever it scrolls to, Playwright's own scrolling included, and a press that
- * falls into the glide can begin on a button and end beside it. In every context of `browser` the
- * page scrolls at once. What the app itself asks to glide still does.
+ * A robot presses otherwise than a person, and here it learns two things, in every context of
+ * `browser`. The page glides to whatever it scrolls to, Playwright's own scrolling included, and a
+ * press that falls into the glide can begin on a button and end beside it: it scrolls at once
+ * here. What the app itself asks to glide still does. And the page takes a second press in the
+ * same place within half a second for one of habit (client/button-answer.js), where a robot has
+ * already gone on to what came there: here each press waits until the page has forgotten one
+ * near it, by the clock of the page, which is behind when the page is busy.
  */
-function scrollAtOnce(browser) {
+function atAPersonsPace(browser) {
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (options) => {
     const context = await newContext(options);
     await context.addInitScript(() => {
       document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.scrollBehavior = 'auto'; });
+      let timer = 0;
+      const pressed = ({ detail, clientX: x, clientY: y }) => {
+        if (!detail) return; // a key, or the page itself
+        window.__e2ePressed = { x, y };
+        clearTimeout(timer);
+        timer = setTimeout(() => { window.__e2ePressed = null; }, 520);
+      };
+      for (const type of ['mousedown', 'click']) window.addEventListener(type, pressed, true);
+    });
+    context.on('page', (page) => {
+      // Whatever a test presses with, a page's or a locator's own, ends here.
+      const frame = page.mainFrame();
+      for (const name of ['click', 'check', 'uncheck', 'tap']) {
+        const now = frame[name].bind(frame);
+        frame[name] = async (selector, more = {}) => {
+          if (!more.trial) await rested(frame, selector, more);
+          return now(selector, more);
+        };
+      }
     });
     return context;
   };
   return browser;
+}
+
+async function rested(frame, selector, { force, timeout }) {
+  if (!await frame.evaluate(() => !!window.__e2ePressed).catch(() => false)) return;
+  const next = frame.locator(selector).first();
+  if (!force) await next.scrollIntoViewIfNeeded({ timeout });
+  await next.evaluate(async (el) => {
+    const near = (at, from, to) => at > from - 24 && at < to + 24;
+    const isNear = () => {
+      const last = window.__e2ePressed;
+      const { left, right, top, bottom } = el.getBoundingClientRect();
+      return !!last && near(last.x, left, right) && near(last.y, top, bottom);
+    };
+    while (isNear()) await new Promise((resolve) => { setTimeout(resolve, 20); });
+  }, null, { timeout });
 }
 
 // Brought into view at once first, as a person scrolls to a button before pressing it: when
@@ -377,11 +418,12 @@ async function sendAndVerify({ label, from, to, files }) {
   const startedAt = Date.now();
   try {
     await press(from.locator('#send-file'));
-    // The receiving device asks before each batch. It lists what is coming, names intact,
+    // The receiving device asks before each batch. It names what is coming, names intact,
     // and a click takes it, in every engine.
     const accept = to.locator('#transfers').getByRole('button', { name: 'Accept', exact: true });
     await accept.waitFor({ state: 'visible', timeout: 30_000 });
-    const listed = await to.locator('#transfers .transfer-in .offer-name').allTextContents();
+    const offered = to.locator('#transfers .transfer-in', { has: to.getByRole('button', { name: 'Accept', exact: true }) });
+    const listed = await offered.locator(files.length > 1 ? '.offer-name' : '.transfer-title').allTextContents();
     assert.deepStrictEqual(listed.slice().sort(), files.map((file) => file.name).sort(), `${label}: the offer listed ${JSON.stringify(listed)}`);
     await press(accept);
     await from.waitForFunction(
@@ -463,12 +505,47 @@ function watchRequests(page, baseUrl) {
 }
 
 
+// How many times a second the voice hums that comes to `page` in its call.
+function humsAt(page) {
+  return page.evaluate(async () => {
+    const ctx = window.__ears || (window.__ears = new AudioContext({ sinkId: { type: 'none' } }));
+    await ctx.resume();
+    const source = ctx.createMediaStreamSource(document.querySelector('#call-speakers audio').srcObject);
+    const ear = new AnalyserNode(ctx, { fftSize: 8192 });
+    source.connect(ear);
+    await new Promise((resolve) => { setTimeout(resolve, 500); });
+    const samples = new Float32Array(ear.fftSize);
+    ear.getFloatTimeDomainData(samples);
+    source.disconnect();
+    let most = 0;
+    let hz = 0;
+    for (let lag = Math.floor(ctx.sampleRate / 400); lag < ctx.sampleRate / 80; lag += 1) {
+      let sum = 0;
+      for (let i = 0; i < 6000; i += 1) sum += samples[i] * samples[i + lag];
+      if (sum > most * 1.02) {
+        most = sum;
+        hz = ctx.sampleRate / lag;
+      }
+    }
+    return Math.round(hz);
+  });
+}
+
+// Waits until that voice hums between `from` and `to` times a second.
+async function humsWithin(what, page, from, to) {
+  for (const end = Date.now() + 8000; ;) {
+    const hz = await humsAt(page);
+    if (hz >= from && hz <= to) return;
+    assert.ok(Date.now() < end, `${what}: a voice of ${hz} Hz`);
+  }
+}
+
 // How loud the voices come to `page` in its call, over two seconds, however loud it plays them.
 function comesIn(page) {
   return page.evaluate(async () => {
     const ctx = window.__ears || (window.__ears = new AudioContext({ sinkId: { type: 'none' } }));
     await ctx.resume();
-    const source = ctx.createMediaStreamSource(document.querySelector('#call-faces audio').srcObject);
+    const source = ctx.createMediaStreamSource(document.querySelector('#call-speakers audio').srcObject);
     const ear = new AnalyserNode(ctx, { fftSize: 8192 });
     const samples = new Float32Array(ear.fftSize);
     source.connect(ear);
@@ -560,7 +637,7 @@ function inOneRoom(talker, player) {
   let together = true;
   const room = (async () => {
     while (together) {
-      const played = await player.evaluate(() => document.querySelector('#call-faces audio').volume);
+      const played = await player.evaluate(() => document.querySelector('#call-speakers audio').volume);
       await talker.evaluate((times) => { window.__e2eRoom.value = times * window.__e2eSent; }, 2 * played);
       await player.waitForTimeout(100);
     }
@@ -573,17 +650,40 @@ function inOneRoom(talker, player) {
   };
 }
 
+// A photo of a sheet of A4 that lies a little askew on a table.
+async function photoOfPaper(page) {
+  const jpeg = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 1600;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#4a3a2e';
+    ctx.fillRect(0, 0, 1200, 1600);
+    ctx.translate(600, 800);
+    ctx.rotate(0.12);
+    ctx.fillStyle = '#f4f2ec';
+    ctx.fillRect(-420, -594, 840, 1188);
+    ctx.fillStyle = '#333';
+    for (let y = -500; y < 500; y += 44) ctx.fillRect(-340, y, 500 + (y * 7919) % 160, 12);
+    return canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
+  });
+  return { name: 'paper.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') };
+}
+
 module.exports = {
+  atAPersonsPace,
   comesIn,
   hears,
+  humsWithin,
   inOneRoom,
   launchEngines,
   letWorkletsRun,
   parseList,
+  photoOfPaper,
   playsOn,
   press,
-  scrollAtOnce,
   sendAndVerify,
+  settled,
   sha256,
   snapshot,
   speaksEvenly,

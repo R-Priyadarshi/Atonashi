@@ -13,7 +13,12 @@ const SHADES = [
   ['coast-sky', 0, 1, '#35557a', '#b8748a', '#f0a077', '#ffd9a3'],
   ['coast-sea', 0, 1, '#d98f78', '#5a6f86', '#1d4a60'],
   ['light-sky', 0, 1, '#4f9fbe', '#a9dbe2', '#e6f3ea'],
-  ['light-sea', 0, 1, '#3f95a6', '#17566b']
+  ['light-sea', 0, 1, '#3f95a6', '#17566b'],
+  ['night-wall', 0.4, 1, '#22396a', '#101d3c'],
+  ['night-sky', 0, 1, '#2f5590', '#7a94c4'],
+  ['table-wood', 1, 1, '#94623c', '#5c371f'],
+  ['table-round', 1, 0.7, '#c99a6b', '#9c6c44'],
+  ['code-light', 1, 0, '#ffffff70', '#ffffff14']
 ];
 
 export function Shades() {
@@ -264,7 +269,7 @@ export function Plan() {
         <circle className="plan-point" r="6" />
       </svg>
       <p className="plan-typed" data-ink="red"><span>Lunch up here?</span></p>
-      <p className="plan-typed" data-ink="blue"><span>Yes, at one</span></p>
+      <p className="plan-typed" data-ink="blue"><span>{'Yes, at\u00a0one'}</span></p>
     </>
   );
 }

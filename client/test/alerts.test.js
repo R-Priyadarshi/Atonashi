@@ -298,6 +298,54 @@ async function testPopupsRefused() {
   check(granted.alerts.alert('received').popup, 'pop-ups allowed on an earlier visit work at once');
 }
 
+// Stage 53: when it gets loud in a room this device watches, somebody may have to be woken.
+async function testAlarm() {
+  const { setInterval: every, clearInterval: noMore } = globalThis;
+  const rings = new Map();
+  let id = 0;
+  globalThis.setInterval = (fn, ms) => { check(ms >= 2000 && ms <= 4000, `again after ${ms} ms`); rings.set(id += 1, fn); return id; };
+  globalThis.clearInterval = (one) => { rings.delete(one); };
+  const ring = () => { for (const fn of rings.values()) fn(); };
+  try {
+    const { alerts, doc, win, away } = world();
+    win.fire('click');
+    alerts.setSound(false);
+    away();
+    check(alerts.alarm('loud').counted && doc.title === '(1) Atonashi', 'it counts as any other');
+    check(win.vibrations.length === 1 && rings.size === 1, 'a phone shakes, also where the alarm was not made ready');
+    alerts.hush();
+    check(!rings.size, 'and stops when it is seen to');
+
+    alerts.wakeAlarm();
+    alerts.wakeAlarm();
+    const [chime, alarm] = win.elements;
+    check(win.elements.length === 2 && alarm.plays === 0, 'made ready in a press, once and silently');
+    alerts.alarm('loud');
+    check(alarm.plays === 1 && chime.plays === 0, 'it rings also where the person wants no sound for the rest');
+    ring();
+    ring();
+    check(alarm.plays === 3 && win.vibrations.length === 4, 'again and again');
+    alerts.alarm('loud');
+    alerts.hush();
+    check(!rings.size && alarm.plays === 4, 'and one hush is enough for two');
+
+    const file = Buffer.from(await resolveObjectURL(alarm.src).arrayBuffer());
+    const samples = Array.from({ length: (file.length - 44) / 2 }, (_, i) => file.readInt16LE(44 + i * 2) / 32768);
+    const loudest = samples.reduce((top, level) => Math.max(top, Math.abs(level)), 0);
+    check(loudest > 0.55 && loudest < 0.65, `far louder than the chime, and nothing is cut off (${loudest})`);
+    check(samples.length / file.readUInt32LE(24) > 0.8, 'and longer');
+  } finally {
+    globalThis.setInterval = every;
+    globalThis.clearInterval = noMore;
+  }
+  const silent = world({ audio: false, vibrate: false });
+  silent.win.fire('click');
+  silent.alerts.wakeAlarm();
+  silent.away();
+  check(silent.alerts.alarm('loud').counted, 'a browser with neither still counts it');
+  silent.alerts.hush();
+}
+
 export async function runAlertsTest() {
   console.log('--- STARTING ALERTS TEST ---');
   await testCountAndChime();
@@ -307,5 +355,6 @@ export async function runAlertsTest() {
   await testSoundOff();
   await testPopups();
   await testPopupsRefused();
+  await testAlarm();
   console.log('--- ALERTS TEST PASSED ---');
 }

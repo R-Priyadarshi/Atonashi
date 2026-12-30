@@ -101,7 +101,8 @@ async function drawSvg(browser, svg, size, file) {
 
 // In the dark, as the app's own colours in the manifest and the page its install button is on.
 async function shootDashboard(browser, base, options, file) {
-  const context = await browser.newContext({ ...options, colorScheme: 'dark' });
+  // With less motion everything drawn on the page stands finished.
+  const context = await browser.newContext({ ...options, colorScheme: 'dark', reducedMotion: 'reduce' });
   try {
     const page = await context.newPage();
     await page.goto(`${base}?dashboard=1`, { waitUntil: 'load' });

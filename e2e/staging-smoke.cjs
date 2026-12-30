@@ -19,7 +19,7 @@
 const fs = require('fs');
 const path = require('path');
 const { randomUUID } = require('crypto');
-const { scrollAtOnce } = require('./browsers.cjs');
+const { atAPersonsPace } = require('./browsers.cjs');
 
 const DEFAULT_TRANSFER_TIMEOUT_MS = 60_000;
 const DEFAULT_ABORT_TIMEOUT_MS = 25_000;
@@ -280,7 +280,7 @@ async function main() {
   }
 
   try {
-    browser = scrollAtOnce(await chromium.launch({
+    browser = atAPersonsPace(await chromium.launch({
       headless: true,
       executablePath: chromePath,
       args: [

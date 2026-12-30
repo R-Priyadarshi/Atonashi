@@ -52,7 +52,7 @@ export function Screen({ first }) {
       <Page />
       <p className="scene-note">{first ? 'They see your screen now, live. Nothing of it is recorded.' : 'Live from the other device and never recorded.'}</p>
       <div className="scene-keys">
-        {first ? <span data-tone="end">Stop showing my screen</span> : <><span>Full screen</span><span>Stop watching</span></>}
+        {first ? <span data-tone="end">Stop showing</span> : <><span>Full screen</span><span>Stop watching</span></>}
       </div>
     </>
   );

@@ -18,6 +18,9 @@ export default function LandingNav({ onLaunchDashboard, scrollToSection }) {
             <p className="landing-card-title">Atonashi</p>
           </div>
 
+          <button type="button" onClick={() => scroll('everything')} className="landing-button landing-button-quiet hidden lg:inline-flex">
+            What it does
+          </button>
           <button type="button" onClick={() => scroll('how-to-use')} className="landing-button landing-button-quiet hidden md:inline-flex">
             How it works
           </button>

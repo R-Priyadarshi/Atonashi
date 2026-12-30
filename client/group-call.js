@@ -50,16 +50,26 @@ export class VoiceMix {
 const sizeOf = (picture) => [picture.videoWidth ?? picture.width, picture.videoHeight ?? picture.height];
 
 /**
- * In how many columns pictures of these sizes ([width, height] each) come out largest, each
- * whole, in a space of `width` by `height`.
+ * How pictures of these sizes ([width, height] each) come out largest side by side, each whole, in a space of
+ * `width` by `height`: in how many columns and rows, and how much of that space they take, from its top left. Two
+ * or more keep out of its lower right `corner` ([width, height]), where this device's own picture lies.
  */
-export function bestColumns(sizes, width, height) {
-  let best = 1;
+export function arrange(sizes, width, height, corner) {
+  const several = sizes.length > 1;
+  const [aside, below] = (several && corner) || [0, 0];
+  let best = { columns: 1, rows: Math.max(1, sizes.length), width, height };
   let most = 0;
-  for (let columns = 1; columns <= sizes.length; columns += 1) {
-    const rows = Math.ceil(sizes.length / columns);
-    const area = sizes.reduce((sum, [w, h]) => sum + w * h * Math.min(width / columns / w, height / rows / h) ** 2, 0);
-    if (area > most) [best, most] = [columns, area];
+  // All of it, or with a strip for the corner left out: at the foot, or at the side.
+  for (const [wide, high] of aside ? [[width, height], [width, height - below], [width - aside, height]] : [[width, height]]) {
+    for (let columns = 1; columns <= sizes.length; columns += 1) {
+      const rows = Math.ceil(sizes.length / columns);
+      const [w, h] = [wide / columns, high / rows];
+      const shown = sizes.map((size) => size.map((side) => side * Math.min(w / size[0], h / size[1])));
+      const covered = aside && shown.some((size, i) => ((i % columns) + 0.5) * w + size[0] / 2 > width - aside + 0.5
+        && (Math.floor(i / columns) + 0.5) * h + size[1] / 2 > height - below + 0.5);
+      const area = covered ? 0 : shown.reduce((sum, size) => sum + size[0] * size[1], 0);
+      if (area > most * 1.001) [best, most] = [{ columns, rows, width: wide, height: high }, area];
+    }
   }
   return best;
 }
@@ -68,13 +78,15 @@ export function bestColumns(sizes, width, height) {
 // browser follows a picture that changes its shape on the way.
 const WIDTH = 960;
 const HEIGHT = 720;
+// What a device's own picture takes of its corner there (.is-group .call-self).
+const OWN = Object.freeze([WIDTH / 4, HEIGHT / 4]);
 
 /** Everybody's camera for each device, without its own, side by side in one picture. */
 export class PictureWall {
   constructor() {
     this._pictures = new Map(); // device → the element that shows its camera
-    this._walls = new Map(); // device → { draw, track }
-    this._draw = (spare) => { if (spare) for (const [device, wall] of this._walls) this._paint(device, wall.draw); };
+    this._walls = new Map(); // device → { draw, track, corner }
+    this._draw = (spare) => { if (spare) for (const [device, wall] of this._walls) this._paint(device, wall); };
     beat(this._draw);
   }
 
@@ -83,17 +95,20 @@ export class PictureWall {
     this._pictures = pictures;
   }
 
-  /** The cameras of everybody but `device`, as one track; null while none of them is on. */
-  without(device) {
+  /**
+   * The cameras of everybody but `device`, as one track; null while none of them is on. While its own is on
+   * that device shows it in the lower right `corner`.
+   */
+  without(device, corner = true) {
     if (![...this._pictures.keys()].some((other) => other !== device)) return null;
     let wall = this._walls.get(device);
     if (!wall) {
       const canvas = document.createElement('canvas');
       canvas.width = WIDTH;
       canvas.height = HEIGHT;
-      wall = { draw: canvas.getContext('2d', { alpha: false }), track: canvas.captureStream().getVideoTracks()[0] };
+      wall = { draw: canvas.getContext('2d', { alpha: false }), track: canvas.captureStream().getVideoTracks()[0], corner };
       this._walls.set(device, wall);
-      this._paint(device, wall.draw);
+      this._paint(device, wall);
     }
     return wall.track;
   }
@@ -112,20 +127,21 @@ export class PictureWall {
     this._pictures = new Map();
   }
 
-  // Row by row, each picture whole in its part, and a last row that is not full in the middle.
-  _paint(device, draw) {
+  // Row by row, each picture whole in its part. A last row that is not full stands in the middle, but beside
+  // the device's own picture.
+  _paint(device, { draw, corner }) {
     const shown = [...this._pictures].filter(([other, picture]) => other !== device && sizeOf(picture)[0]).map(([, picture]) => picture);
     draw.fillStyle = '#000';
     draw.fillRect(0, 0, WIDTH, HEIGHT);
-    const columns = bestColumns(shown.map(sizeOf), WIDTH, HEIGHT);
-    const rows = Math.ceil(shown.length / columns);
+    const own = corner && this._pictures.has(device) ? OWN : undefined;
+    const { columns, rows, width, height } = arrange(shown.map(sizeOf), WIDTH, HEIGHT, own);
     shown.forEach((picture, i) => {
       const [w, h] = sizeOf(picture);
-      const scale = Math.min(WIDTH / columns / w, HEIGHT / rows / h);
+      const scale = Math.min(width / columns / w, height / rows / h);
       const row = Math.floor(i / columns);
-      const inRow = Math.min(columns, shown.length - row * columns);
-      const middle = WIDTH / 2 + ((i % columns) - (inRow - 1) / 2) * (WIDTH / columns);
-      draw.drawImage(picture, middle - (w * scale) / 2, ((row + 0.5) * HEIGHT) / rows - (h * scale) / 2, w * scale, h * scale);
+      const inRow = own ? columns : Math.min(columns, shown.length - row * columns);
+      const middle = width / 2 + ((i % columns) - (inRow - 1) / 2) * (width / columns);
+      draw.drawImage(picture, middle - (w * scale) / 2, ((row + 0.5) * height) / rows - (h * scale) / 2, w * scale, h * scale);
     });
   }
 }

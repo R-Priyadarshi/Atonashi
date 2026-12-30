@@ -13,6 +13,8 @@
  *   has no camera), the second one after a pause, as a person takes;
  * - both devices arrive at the same security code, say "Connected without
  *   internet", and move files both ways, checked byte for byte;
+ * - a paper is scanned, a room is watched until it gets loud there, and a call is
+ *   made with the voice disguised: all of it with what was fetched before;
  * - the connection is cut in the middle of a file: the devices swap codes again
  *   and the file continues from where it stopped, with one fingerprint on both;
  * - one device leaves, and the other is told rather than left reconnecting.
@@ -36,8 +38,12 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {
+  hears,
+  humsWithin,
   launchEngines,
+  letWorkletsRun,
   parseList,
+  photoOfPaper,
   press,
   sendAndVerify,
   sha256,
@@ -63,6 +69,10 @@ const PAGE_QUERY = 'dashboard=1&e2e=1&askEachBatch=1&qrScanMode=jsqr&recvDelayMs
 // The server being gone is reported by the browser itself; nothing else may be.
 const SERVER_GONE = /WebSocket|can.t establish a connection|Could not connect to the server|connection to ws:\/\/\S+\/signal was interrupted|^failed: \S+\/signal$/i;
 
+// The file that disguises a voice on the browser's audio thread belongs to one call at a time, and so
+// is asked for then; without it the page disguises the voice itself. Safari asks for one more.
+const FOR_THE_VOICE = /^failed: \S+\/(disguise-worklet|live-ear)\.js$|Failed to load resource/;
+
 function text(page, selector) {
   return page.evaluate((s) => String(document.querySelector(s).textContent || '').replace(/\s+/g, ' ').trim(), selector);
 }
@@ -75,6 +85,15 @@ function waitStep(page, step) {
   return page.waitForFunction(
     (s) => !!window.__atonashiE2E.offline && window.__atonashiE2E.offline.step === s,
     step,
+    { timeout: STEP_TIMEOUT_MS },
+  );
+}
+
+// What works beside the page has been fetched: on fingerprints, scans and light codes.
+function waitHelpers(page) {
+  return page.waitForFunction(
+    () => window.__atonashiE2E.fingerprintWorker === 'ready' && window.__atonashiE2E.helpers === 'ready',
+    null,
     { timeout: STEP_TIMEOUT_MS },
   );
 }
@@ -140,6 +159,64 @@ async function swapCodes({ first, second, dir, round }) {
   return { offer, answer, remade: answer !== firstAnswer };
 }
 
+// An init script: a device without a camera, whose microphone hears a voice that hums 230 times a
+// second, more often than any the app makes of one that is to be disguised.
+function voiceAndNoCamera() {
+  MediaDevices.prototype.getUserMedia = async ({ video }) => {
+    if (video) throw new DOMException('', 'NotFoundError');
+    const ctx = new AudioContext({ sinkId: { type: 'none' } });
+    await ctx.resume();
+    const voice = new OscillatorNode(ctx, { type: 'sawtooth', frequency: 230 });
+    const out = ctx.createMediaStreamDestination();
+    voice.connect(new GainNode(ctx, { gain: 0.2 })).connect(out);
+    voice.start();
+    (window.__voices ||= []).push(ctx);
+    return out.stream;
+  };
+}
+
+async function scansPaper(label, page) {
+  await press(page.locator('#open-scan'));
+  await page.locator('#scan-photos').setInputFiles([await photoOfPaper(page)]);
+  await page.waitForFunction(() => window.__atonashiE2E.scan === 'shown', null, { timeout: STEP_TIMEOUT_MS })
+    .catch(async () => { throw new Error(`${label}: no page came of the photo: ${await text(page, '#scan-status')}`); });
+  assert.strictEqual(await text(page, '#scan-status'), 'Page 1 of 1 · A4', `${label}: the page that was scanned`);
+  await press(page.locator('#scan-close'));
+  await press(page.locator('#scan-close'));
+}
+
+async function live(page) {
+  await page.waitForFunction(() => !document.getElementById('call-clock').hidden, null, { timeout: STEP_TIMEOUT_MS });
+}
+
+async function over(...pages) {
+  await Promise.all(pages.map((page) => page.waitForFunction(() => document.getElementById('call-view').hidden && document.getElementById('room-view').hidden, null, { timeout: STEP_TIMEOUT_MS })));
+}
+
+// The one who watches is told that it is loud there, which the page finds out by listening again and again.
+async function watchesRoom(label, room, watcher) {
+  await press(room.locator('#watch-room'));
+  await room.locator('#room-picture').uncheck();
+  await press(room.locator('#room-start'));
+  await press(watcher.locator('#call-answer'));
+  await live(watcher);
+  await watcher.waitForFunction(() => / · loud at /.test(document.querySelector('#call-view').textContent), null, { timeout: STEP_TIMEOUT_MS })
+    .catch(() => { throw new Error(`${label}: it is loud in the room, and the one who watches is not told`); });
+  await press(watcher.locator('#call-end'));
+  await over(room, watcher);
+}
+
+async function callsDisguised(label, caller, listener, clear) {
+  await caller.locator('#disguise').check();
+  await press(caller.locator('#talk-live'));
+  await press(listener.locator('#call-answer'));
+  await live(listener);
+  if (clear) await humsWithin(`${label}: the disguised voice`, listener, 85, 180);
+  else await hears(`${label}: the disguised voice`, listener, null);
+  await press(listener.locator('#call-end'));
+  await over(caller, listener);
+}
+
 // A browser that is offline says so, and offers connecting without the server.
 async function runNoInternet({ baseUrl, engine }) {
   const label = `no internet ${engine.name}`;
@@ -151,6 +228,7 @@ async function runNoInternet({ baseUrl, engine }) {
     await page.goto(`${baseUrl}/?${PAGE_QUERY}`, { waitUntil: 'load' });
     await page.locator('#offline-card').waitFor({ state: 'visible', timeout: STEP_TIMEOUT_MS });
     assert.strictEqual(await page.locator('#room-controls').getAttribute('data-no-server'), 'false', `${label}: online, the server was reported out of reach`);
+    await waitHelpers(page);
 
     await context.setOffline(true);
     // Firefox under Playwright turns navigator.onLine false without the event a real change
@@ -197,7 +275,9 @@ async function runPair({ first: firstEngine, second: secondEngine }) {
     for (const [role, engine] of [['first', firstEngine], ['second', secondEngine]]) {
       const context = await engine.browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
       contexts.push(context);
+      await context.addInitScript(voiceAndNoCamera);
       const page = await context.newPage();
+      await letWorkletsRun(page);
       watchErrors(page, errors[role]);
       page.on('requestfailed', (request) => errors[role].push(`failed: ${request.url()}`));
       if (role === 'first') first = page;
@@ -218,12 +298,7 @@ async function runPair({ first: firstEngine, second: secondEngine }) {
     for (const watched of requests) {
       assert.deepStrictEqual(watched.vendor().sort(), ['/vendor/jsQR.js', '/vendor/qrcode-generator.js'], `${label}: what was fetched for the codes`);
     }
-    // And the worker that fingerprints files, so without the server it still does.
-    await Promise.all([first, second].map((page) => page.waitForFunction(
-      () => window.__atonashiE2E.fingerprintWorker === 'ready',
-      null,
-      { timeout: STEP_TIMEOUT_MS },
-    )));
+    await Promise.all([first, second].map(waitHelpers));
 
     // 2. The server goes away. Each page notices, and puts connecting without it first.
     await stopProcess(app.proc);
@@ -277,7 +352,13 @@ async function runPair({ first: firstEngine, second: secondEngine }) {
       files: [{ name: `offline-${secondEngine.name}.bin`, mimeType: 'application/octet-stream', buffer: crypto.randomBytes(2 * MIB) }],
     });
 
-    // 6. The connection is cut in the middle of a file. The codes are swapped again and the
+    // 6. What else two devices do together, of which nothing can be fetched any more. WebKit's build
+    //    for Linux makes noise of what it is given to send.
+    await scansPaper(label, first);
+    await watchesRoom(label, first, second);
+    await callsDisguised(label, first, second, firstEngine.name !== 'webkit' && secondEngine.name !== 'webkit');
+
+    // 7. The connection is cut in the middle of a file. The codes are swapped again and the
     //    file continues from where it stopped.
     const cutName = 'cut-off.bin';
     const cutBody = crypto.randomBytes(16 * MIB);
@@ -323,7 +404,7 @@ async function runPair({ first: firstEngine, second: secondEngine }) {
       { timeout: STEP_TIMEOUT_MS },
     )));
 
-    // 7. The second device leaves; the first is told, not left waiting for codes.
+    // 8. The second device leaves; the first is told, not left waiting for codes.
     await press(second.locator('#disconnect'));
     await Promise.all([first, second].map((page) => page.waitForFunction(
       () => window.__atonashiE2E.offline === null && !document.querySelector('#room-controls').hidden,
@@ -334,7 +415,7 @@ async function runPair({ first: firstEngine, second: secondEngine }) {
 
     for (const watched of requests) assert.deepStrictEqual(watched.outside(), [], `${label}: requests that left the site`);
     for (const [role, sink] of Object.entries(errors)) {
-      assert.deepStrictEqual(sink.filter((entry) => !SERVER_GONE.test(entry)), [], `${label}: errors on the ${role} device`);
+      assert.deepStrictEqual(sink.filter((entry) => !SERVER_GONE.test(entry) && !FOR_THE_VOICE.test(entry)), [], `${label}: errors on the ${role} device`);
     }
     const rate = (r) => `${(r.bytes / MIB).toFixed(1)} MiB in ${(r.ms / 1000).toFixed(1)}s`;
     console.log(`PASS ${label}: first sent ${rate(forward)}, second sent ${rate(backward)}, a cut-off file continued at ${(resumedAt / MIB).toFixed(1)} MiB${round1.remade ? '; the second code was made again while it waited' : ''}`);

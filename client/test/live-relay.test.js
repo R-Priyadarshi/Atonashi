@@ -17,12 +17,13 @@
  *   answer is lost goes on;
  * - a message that is not one of these is refused.
  *
- * Also: the page's sound, made anew once the browser has lost the device's output (Stage 52);
- * how pictures are laid out side by side (client/group-call.js).
+ * Also: the page's sound, which needs no output of the device, and the watch over that one (Stage 53);
+ * the clock of the beat, fetched before it is wanted (Stage 53); how pictures are laid out side
+ * by side (client/group-call.js).
  */
 
 import { RelayMedia } from '../live-relay.js';
-import { bestColumns } from '../group-call.js';
+import { arrange } from '../group-call.js';
 
 function assert(condition, message) {
   if (!condition) throw new Error(`FAIL: ${message}`);
@@ -39,6 +40,7 @@ const PACK_MS = 20;
 
 let now = 0;
 let clock = null;
+let beating = 0;
 let frames = 0;
 
 const pattern = (length, seed) => Uint8Array.from({ length }, (_, i) => (i * 31 + seed * 7) & 0xff);
@@ -50,8 +52,8 @@ let packing = [];
 const stand = {
   Worker: class {
     constructor() { clock = this; }
-    postMessage() {}
-    terminate() { clock = null; }
+    postMessage(every) { beating = every; }
+    terminate() {}
   },
   MediaStream: class {},
   HTMLMediaElement: { HAVE_CURRENT_DATA: 2 },
@@ -90,6 +92,8 @@ function played(run) {
   try {
     run();
   } finally {
+    // The page keeps its clock, unless that is lost: other tests make their own.
+    clock.onerror();
     delete performance.now;
     for (const [name, was] of Object.entries(before)) {
       if (was) Object.defineProperty(globalThis, name, was);
@@ -127,7 +131,7 @@ function join({ rate = Infinity, delay = 30, jitter = 0, parts = 1, deaf = false
         while (queue.length && queue[0].at <= now) ends[1 - i].onlive(queue.shift().message);
       });
       each();
-      if (now % 50 === 0 && clock) clock.onmessage({ data: Date.now() - (now % (50 * busy) ? 1000 : 0) });
+      if (now % 50 === 0 && beating) clock.onmessage({ data: Date.now() - (now % (50 * busy) ? 1000 : 0) });
     }
   };
   return { a, b, ends, line, run };
@@ -211,9 +215,9 @@ function testVoiceFirst() {
     inOrder(seen);
     assert(sender._steps[sender._step][0] >= width, `${label}: pictures of ${sender._steps[sender._step][0]}, not less than ${width}`);
     a.line('call-picture').release();
-    assert(clock, 'the clock runs for the voice');
+    assert(beating === 50, 'the clock runs for the voice');
     stop(a);
-    assert(!clock, 'and stops with it');
+    assert(!beating, 'and rests after it');
   }
 }
 
@@ -402,36 +406,60 @@ function testRefused() {
   refuses(huge, 'an entry larger than any picture');
 }
 
-function testColumns() {
+// The cameras in a call of several come out as large as the space lets them, and none of them lies under
+// this device's own picture, whatever shape the space has.
+function testArranged() {
   const camera = [640, 480];
   const phone = [480, 640];
-  assert(bestColumns([camera], 960, 720) === 1, 'one fills the space');
-  assert(bestColumns([camera, camera, camera, camera], 960, 720) === 2, 'four go two by two');
-  assert(bestColumns([phone, phone], 960, 720) === 2, 'upright ones side by side');
-  assert(bestColumns([camera, camera], 480, 1200) === 1, 'in a tall space one above the other');
-  assert(bestColumns(Array.from({ length: 7 }, () => camera), 960, 720) === 3, 'seven in three columns');
+  const of = (n, size = camera) => Array.from({ length: n }, () => size);
+  const grid = (...args) => { const { columns, rows } = arrange(...args); return `${columns}x${rows}`; };
+  assert(grid(of(1), 960, 720) === '1x1', 'one fills the space');
+  assert(grid(of(4), 960, 720) === '2x2', 'four go two by two');
+  assert(grid(of(2, phone), 960, 720) === '2x1', 'upright ones side by side');
+  assert(grid(of(2), 480, 1200) === '1x2', 'in a tall space one above the other');
+  assert(grid(of(7), 960, 720) === '3x3', 'seven in three columns');
+
+  const own = [94, 72];
+  const alone = arrange(of(1), 390, 292, own);
+  assert(alone.width === 390 && alone.height === 292, 'a single one fills the space, with the own picture on it');
+  for (const [width, height] of [[390, 292], [390, 245], [390, 160], [390, 90], [266, 200], [1900, 900], [360, 620], [300, 300]]) {
+    for (const size of [camera, phone, [1280, 720]]) {
+      for (let n = 2; n <= 8; n += 1) {
+        const what = `${n} of ${size.join('x')} in ${width}x${height}`;
+        const at = arrange(of(n, size), width, height, own);
+        const free = arrange(of(n, size), width, height);
+        const [w, h] = [at.width / at.columns, at.height / at.rows];
+        const scale = Math.min(w / size[0], h / size[1]);
+        assert(at.columns * at.rows >= n && at.width <= width && at.height <= height, `${what}: all have a place`);
+        for (let i = 0; i < n; i += 1) {
+          const right = ((i % at.columns) + 0.5) * w + (size[0] * scale) / 2;
+          const foot = (Math.floor(i / at.columns) + 0.5) * h + (size[1] * scale) / 2;
+          assert(right <= width - own[0] + 1 || foot <= height - own[1] + 1, `${what}: number ${i + 1} lies under the own picture`);
+        }
+        const largest = Math.min(free.width / free.columns / size[0], free.height / free.rows / size[1]);
+        assert(scale >= largest * 0.5, `${what}: they are drawn at ${(scale / largest).toFixed(2)} of the size they could have`);
+      }
+    }
+  }
 }
 
-// Chrome tells a page that the device's sound output is refused, or broke off, and never runs
-// that sound again. The page's sound is made anew without an output, once, and all that was
-// under way goes on in it.
-async function testOutputLost() {
+// Stage 53: the page's sound does without the output of the device where the browser can, in steps that
+// the coarsest timer keeps. What is heard, sent and recorded goes on whatever becomes of the output. In a
+// call that is watched, and the page is told when nothing comes out of it and when something does again.
+async function testWithoutOutput() {
   const made = [];
   const listening = [];
+  let look = null;
   class Context {
     constructor(options) {
       Object.assign(this, { options, sampleRate: 48_000, currentTime: 0, state: 'running', played: [] });
-      // As in Chrome, which gives up a script it is still loading for a sound that is closed.
-      this.audioWorklet = { addModule: () => new Promise((resolve, reject) => { Object.assign(this, { loaded: resolve, givenUp: reject }); }) };
+      this.audioWorklet = { addModule: () => new Promise((resolve) => { this.loaded = resolve; }) };
       made.push(this);
     }
 
-    async resume() {}
+    async resume() { this.asked = (this.asked || 0) + 1; }
 
-    async close() {
-      this.state = 'closed';
-      if (this.givenUp) this.givenUp(new Error('closed'));
-    }
+    async close() { this.state = 'closed'; }
 
     createMediaStreamSource() { return { connect: (node) => node, disconnect() {} }; }
 
@@ -445,12 +473,21 @@ async function testOutputLost() {
     createBufferSource() { return { connect: (node) => { this.through = node; }, start: (at) => this.played.push(at) }; }
   }
   const standing = {
+    navigator: { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36' },
     AudioContext: Context,
     GainNode: class {
       constructor(ctx) { this.ctx = ctx; }
 
       connect(node) { [this.track] = node.stream.getAudioTracks(); }
     },
+    ConstantSourceNode: class {
+      constructor(ctx, { offset }) { this.play = () => { ctx.plays = offset; }; }
+
+      connect(node) { node.hears = this; }
+
+      start() { this.play(); }
+    },
+    AnalyserNode: class { constructor(ctx) { ctx.ear = this; } },
     AudioWorkletNode: class {
       constructor(ctx) {
         this.port = { postMessage() {} };
@@ -467,51 +504,183 @@ async function testOutputLost() {
 
       terminate() {}
     },
+    setInterval: (fn, ms) => { look = ms === 1000 ? fn : look; return ms; },
+    clearInterval: (ms) => { if (ms === 1000) look = null; },
   };
   const before = Object.keys(standing).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
-  Object.assign(globalThis, standing);
+  for (const [name, value] of Object.entries(standing)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  Context.prototype.setSinkId = () => {};
+  Context.prototype.onerror = null;
   try {
-    // One of its own, as it does without an output from then on.
-    const { RelayMedia: Media, holdSound, onNewSound } = await import('../live-relay.js?output-lost');
-    let renewed = 0;
+    // One of its own, as what is lost stays so.
+    const { RelayMedia: Media, holdSound } = await import('../live-relay.js?without-output');
     let told = 0;
-    onNewSound(() => { told += renewed; });
-    const hold = holdSound(() => { renewed += 1; });
+    const hold = holdSound(() => { told += 1; });
+    const [page, watch] = made;
+    assert(page.options.sinkId.type === 'none' && page.options.latencyHint === 0.02 && page.options.sampleRate === 48_000, 'the page has a sound without the output, in steps of 20 ms');
+    assert(made.length === 2 && !watch.options.sinkId && watch.plays === 0 && watch.ear.hears && look, 'in a call the output is watched, by a silence that something listens to');
+
     const line = new Media({ readyState: 'open', bufferedAmount: 0, maxLiveBytes: 131_000, sendLive() {} }).line('screen-sound');
-    const block = new Uint8Array(480);
     const { receiver } = line;
-    const { track } = receiver;
-    const heardAt = (ctx) => ctx.through === receiver.node && receiver.node.ctx === ctx && receiver.node.track === receiver.track;
-    const [first] = made;
-    first.currentTime = 100;
-    receiver.take(2, 1000, block);
+    page.currentTime = 100;
+    receiver.take(2, 1000, new Uint8Array(480));
     const sending = line.sender.replaceTrack({});
-    assert(made.length === 1 && !first.options.sinkId && first.played.length === 1 && first.played[0] > 100, 'one sound for all, with the output of the device');
-    assert(heardAt(first), 'what comes goes through where the page listens to it');
-
-    first.onerror();
-    const [, second] = made;
-    assert(first.state === 'closed' && second.options.sinkId.type === 'none', 'one without an output takes its place');
-    assert(hold.ctx === second && renewed === 1 && told === 1, 'whoever holds it has the new one, and the page is told after that');
+    page.loaded();
     await sending;
-    second.loaded();
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
-    assert(listening.length === 1 && listening[0] === second, 'what is sent is taken from the new one');
-    receiver.take(2, 1020, block);
-    assert(receiver.track !== track && second.played.length === 1 && second.played[0] < 1, 'what comes is heard from the new one, at once');
-    assert(heardAt(second), 'and is listened to there');
-    second.onerror();
-    assert(made.length === 2, 'it is made anew once');
+    assert(made.length === 2 && page.played.length === 1 && page.played[0] > 100 && listening.length === 1 && listening[0] === page, 'one sound for all that is heard and sent');
+    assert(page.through === receiver.node && receiver.node.ctx === page && receiver.node.track === receiver.track, 'what comes goes through where the page listens to it');
 
-    line.release();
-    assert(second.state === 'running', 'it goes on for whoever still holds it');
-    hold.release();
-    hold.release();
-    assert(second.state === 'closed', 'and ends with the last of them');
-    holdSound().release();
-    assert(made[2].options.sinkId && made[2].state === 'closed', 'the page does without an output from then on');
+    const looks = (n, moves) => { for (let i = 0; i < n; i += 1) { watch.currentTime += moves; look(); } };
+    looks(20, 1);
+    looks(4, 0);
+    assert(!hold.outputFailed && !told, 'one that stands still for a moment has not failed');
+    looks(1, 0);
+    assert(hold.outputFailed && told === 1, 'one that goes on standing still has');
+    looks(5, 0);
+    assert(told === 1, 'which is told once');
+    looks(1, 1);
+    assert(!hold.outputFailed && told === 2, 'until it goes on');
+    watch.state = 'interrupted';
+    looks(20, 0);
+    assert(!hold.outputFailed && told === 2, 'a phone that rings is no failure');
+    for (const ctx of [page, watch]) {
+      const { asked } = ctx;
+      ctx.state = 'suspended';
+      ctx.onstatechange();
+      assert(ctx.asked === asked + 1, 'after it rang, both are asked to go on');
+      ctx.state = 'running';
+      ctx.onstatechange();
+      assert(ctx.asked === asked + 1, 'and once only');
+    }
+    looks(1, 1);
+
+    watch.onerror();
+    assert(hold.outputFailed && told === 3 && watch.state === 'closed' && !look, 'one that breaks off has failed, and is watched no more');
+    receiver.take(2, 1020, new Uint8Array(480));
+    assert(page.state === 'running' && page.played.length === 2, 'what is heard and sent goes on without it');
+    const next = holdSound(() => { told += 1; });
+    assert(next.outputFailed && made.length === 2 && told === 3, 'the browser takes it up again only for a page opened anew');
+    assert(!holdSound().outputFailed, 'whoever does not ask is not told');
+
+    const { holdSound: another } = await import('../live-relay.js?without-output-again');
+    const usual = another(() => {});
+    const [, , theirs, watched] = made;
+    usual.release();
+    usual.release();
+    assert(theirs.state === 'closed' && watched.state === 'closed' && watched.onerror === null && !look, 'both end with the call');
+
+    // Chrome from before 2023, or on an address without encryption; and a browser that says nothing of outputs.
+    delete Context.prototype.setSinkId;
+    const { holdSound: older } = await import('../live-relay.js?an-older-one');
+    older();
+    assert(!made.at(-1).options.sinkId, 'where the browser cannot do without the output, the sound has it');
+    delete Context.prototype.onerror;
+    const count = made.length;
+    const { holdSound: silent } = await import('../live-relay.js?a-silent-one');
+    assert(!silent(() => {}).outputFailed && made.length === count + 1 && !look, 'and one that never tells is not asked');
   } finally {
     for (const [name, was] of before) {
+      delete globalThis[name];
+      if (was) Object.defineProperty(globalThis, name, was);
+    }
+  }
+}
+
+// Stage 53: the page's sound in Safari stands still when it is given a first file for its audio
+// thread, for as long as it has been on before. There it gets one the moment it is made.
+async function testFirstFile() {
+  const kept = ['navigator', 'AudioContext'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+  const put = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  try {
+    for (const [browser, userAgent, atOnce] of [
+      ['Safari', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15', 1],
+      ['iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', 1],
+      ['Chrome', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36', 0],
+      ['Firefox', 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0', 0],
+    ]) {
+      const files = [];
+      let lost = false;
+      put('navigator', { userAgent });
+      put('AudioContext', class {
+        constructor() { this.sampleRate = 48_000; this.audioWorklet = { addModule: async (href) => { files.push(href); if (lost) throw new Error('lost'); } }; }
+
+        async resume() {}
+
+        async close() {}
+      });
+      const { holdSound } = await import(`../live-relay.js?first-file-${browser}`);
+      const [one, two] = [holdSound(), holdSound()];
+      assert(files.length === atOnce && files.every((href) => /live-ear\.js$/.test(href)), `${browser} gets ${atOnce ? 'its first file at once' : 'none before it is needed'}: ${files}`);
+      const own = new URL('./disguise-worklet.js', import.meta.url);
+      await Promise.all([one.load(own), two.load(own)]);
+      assert(files.length === atOnce + 1, `${browser} gets each file once`);
+      lost = true;
+      const other = new URL('./another.js', import.meta.url);
+      assert(await one.load(other).then(() => false, () => true), `${browser} tells of one that is lost`);
+      lost = false;
+      await one.load(other);
+      assert(files.length === atOnce + 3, `${browser} asks for that one again`);
+      one.release();
+      two.release();
+      await holdSound().load(own);
+      assert(files.length === 2 * atOnce + 4, `${browser}, with its sound made anew, needs them anew`);
+    }
+  } finally {
+    for (const [name, was] of kept) {
+      delete globalThis[name];
+      if (was) Object.defineProperty(globalThis, name, was);
+    }
+  }
+}
+
+// The clock is fetched while there is a network, and rests until somebody wants the beat. One whose
+// file is lost is fetched again for as long as somebody does, and otherwise not before.
+async function testClock() {
+  const kept = ['Worker', 'setTimeout'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+  const made = [];
+  let later = null;
+  globalThis.Worker = class {
+    constructor(url) {
+      Object.assign(this, { url: String(url), every: null, ended: false });
+      made.push(this);
+    }
+
+    postMessage(every) { this.every = every; }
+
+    terminate() { this.ended = true; }
+  };
+  globalThis.setTimeout = (fn) => { later = fn; };
+  try {
+    const { beat, unbeat, warmBeat } = await import('../live-relay.js?clock');
+    const beats = [0, 0];
+    const [one, other] = [() => { beats[0] += 1; }, () => { beats[1] += 1; }];
+    warmBeat();
+    warmBeat();
+    assert(made.length === 1 && /live-clock\.js$/.test(made[0].url) && made[0].every === 0, 'fetched once, and at rest');
+    beat(one);
+    assert(made.length === 1 && made[0].every === 50, 'it beats as soon as somebody wants it to, with nothing to fetch');
+    beat(other);
+    made[0].onmessage({ data: Date.now() });
+    unbeat(one);
+    made[0].onmessage({ data: Date.now() });
+    assert(made[0].every === 50 && beats.join() === '1,2', `for each for as long as that one wants it (${beats})`);
+    unbeat(other);
+    unbeat(other);
+    assert(made.length === 1 && made[0].every === 0 && !made[0].ended, 'and rests after the last');
+
+    made[0].onerror();
+    assert(made[0].ended && !later && made.length === 1, 'one that is lost at rest is not missed');
+    beat(one);
+    assert(made.length === 2 && made[1].every === 50, 'until it is wanted');
+    made[1].onerror();
+    later();
+    assert(made.length === 3 && made[2].every === 50, 'and then it is fetched again and again');
+    made[2].onerror();
+    unbeat(one);
+    later();
+    assert(made.length === 4 && made[3].every === 0, 'as long as it is');
+  } finally {
+    for (const [name, was] of kept) {
       delete globalThis[name];
       if (was) Object.defineProperty(globalThis, name, was);
     }
@@ -533,9 +702,11 @@ export async function runLiveRelayTest() {
     testAnswerLost();
     testRefused();
   });
-  testColumns();
-  await testOutputLost();
-  console.log('PASS: entries whole and in order, voice before pictures, a line that narrows, a file beside a voice, pictures given up, costs, a busy page, no answer, a screen after a call, refusals, columns\n');
+  testArranged();
+  await testClock();
+  await testWithoutOutput();
+  await testFirstFile();
+  console.log('PASS: entries whole and in order, voice before pictures, a line that narrows, a file beside a voice, pictures given up, costs, a busy page, no answer, a screen after a call, refusals, the clock, columns\n');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

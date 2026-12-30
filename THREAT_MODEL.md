@@ -3,7 +3,7 @@
 **Document Type:** Security Analysis  
 **Scope:** Architecture-level reasoning  
 **First written:** 2025-12-24  
-**Revised:** 2026-11-27 (Stages 21-24: nonce domains, flow control, download mode, session recovery); 2026-12-16 (Stages 33-34: join codes, several devices); 2026-12-25 (through Stage 49: calls and screens, also through the relay); 2026-12-27 (Stage 51: what a connection has on its way, back from another network)
+**Revised:** 2026-11-27 (Stages 21-24: nonce domains, flow control, download mode, session recovery); 2026-12-16 (Stages 33-34: join codes, several devices); 2026-12-25 (through Stage 49: calls and screens, also through the relay); 2026-12-27 (Stage 51: what a connection has on its way, back from another network); 2026-12-29 (Stage 53: guests connected with each other, printing, light, other ways to call)
 
 ---
 
@@ -370,8 +370,8 @@ passphrase, so a code is never used as one: the two devices check it with CPace
 
 The device that made a room can add seats to it, one device at a time, up to eight guests. Each
 guest has its own connection to the host, checked on its own: its own passphrase proof or join
-code, its own security code, its own transfers and offers. Guests never connect to each other,
-and the server tells only the host about a guest arriving or leaving.
+code, its own security code, its own transfers and offers. The server tells only the host about a
+guest arriving or leaving, and guests connect to each other only once they have agreed to (2.16).
 
 | Attack | Outcome |
 |--------|---------|
@@ -519,8 +519,10 @@ everything sealed end to end.
 
 Through Atonashi's relay the page packs sound and pictures itself (`client/live-relay.js`) and sends
 them as records of the same sealed connection as everything else (1.8). Directly they stay WebRTC
-media. In a call of several, the device that made the room holds a call with each of the others,
-and gives each of them the voices and the pictures of the rest (`client/group-call.js`).
+media. In a call of several, the device that calls holds a call with each of the others, and gives
+each of them the voices and the pictures of the rest (`client/group-call.js`). Where guests are
+connected with each other as well (2.16), one that was called can bring another one in, and stands in
+the middle for that one.
 
 | Attack | Outcome |
 |--------|---------|
@@ -531,8 +533,8 @@ and gives each of them the voices and the pictures of the rest (`client/group-ca
 | Tell when somebody speaks | Directly, silence goes as sound does. Through the relay it does not go, since its allowance is counted in messages: with no camera on, the relay can tell |
 | Send malformed or oversized live messages | Anything else than a known line, a length past the end of the message (128 KiB at most) or an entry over 4 MiB ends the connection |
 | Report a false state of the way | It changes how large the pictures sent to that device are, and how fast its files come; nothing else |
-| Ring somebody without saying that others listen | The ring says how many others there are, and each device is told when that changes. Both are the word of the device in the middle |
-| Listen in from the middle of a call of several | The device that made the room hears and sees everyone, as all in the call do, and could keep it or pass it on, as any of them could. Every other device has checked its connection to it by the security code |
+| Ring somebody without saying that others listen | The ring says how many others there are, and each device is told when that changes. With several devices in the middle each adds up those behind it, so the number is right for everybody (Stage 53). All of it is the word of the devices in the middle |
+| Listen in from the middle of a call of several | A device in the middle hears and sees everyone, as all in the call do, and could keep it or pass it on, as any of them could. Every device it is connected with has checked that connection by the security code |
 | Give away a screen's sound unasked | The browser's own window for choosing a screen decides whether its sound goes along; the other device hears it only after it presses Watch |
 
 ### 2.15 One page for several devices, words among three people (Stage 52)
@@ -559,6 +561,44 @@ line modulo a prime, and two points give the line back.
 | Find the seven words from one person's eight | Every seven words there are fit them, each as likely as the next, so nothing can be computed or ruled out: 72 bits are left, as without them |
 | Take part in opening a sealed file with a set made up for it | The words come out wrong and the file does not open. Which of the two sets was wrong cannot be told |
 
+### 2.16 Everyone sends to everyone (Stage 53)
+
+The device that made a room of several can introduce its guests to each other (`client/circle.js`). Over
+the connections it has checked with both it hands each pair a secret of 16 random bytes and passes on what
+the two need to find each other. They check their connection with that secret in a CPace run of its own
+label, as an invite link's (2.11), and make their own keys (2.10). Where they have no direct way, or one of
+them hides its address, their sealed records (1.8) go through that device in place of the relay.
+
+| Attack | Outcome |
+|--------|---------|
+| Connect two people who did not want it | Each is asked, and told first what the others will see. One that has not joined in is named to nobody |
+| Learn of it at the server | The server is told nothing: what is said goes over the devices' own connections |
+| Read what two guests send through the device that made the room | Sealed between the two with AES-256-GCM. It learns how much passes and when |
+| Stand between two guests as the device that made the room | It made their secret, so it could. Then their security codes differ, as each pair's code comes from the connection's own keys. Comparing them, or scanning one, shows it |
+| Send as a guest into a pair that is not one's own | The device in the middle passes a word or a frame on only between the two that the pair's id stands for |
+| Bring back a session from before | Each session has a name of its own; what belongs to another is dropped, and records are numbered in their nonce |
+| Fill the memory of the device in the middle | What waits for a slow guest is at most 64 MiB; then that session ends and the two begin another |
+| Introduce more devices than there are, or nonsense | A guest meets at most seven others, and takes an introduction only in its exact form |
+| Learn a guest's network address | Two that connect directly learn each other's, as in any direct connection, and each was told so before it joined in. A device that hides its address goes through the one in the middle and shows it to neither |
+
+### 2.17 Paper, print, light and other ways to call (Stage 53)
+
+| Attack | Outcome |
+|--------|---------|
+| Find out from a scan who made it, when or with what | The PDF holds pictures and nothing else. The photo is drawn anew, so nothing that a camera writes into it is there |
+| Bring back what was blacked out on a scan | The black is painted into the photo the page is made from, at once |
+| Keep what was sent to be printed | The page never makes a file of it and lets it go. The person there can print it into a PDF or copy the paper, and the page says so to the one who sends it |
+| Learn from the printer's list of jobs what was printed | The list says "Page" |
+| Have a PDF sent for printing do something in the page | It is opened only by the browser's own reader, in a hidden frame, and only from this page's memory (`frame-src blob:`). A scan is read by the page itself, strictly in the form that it writes |
+| Read a screen that sends by light | Whoever can film it can: light goes to everybody in the room. The sheet says so, and to seal a secret first |
+| Slip something else into what is read by light | Each code has a check of its own against errors, and the whole is compared with its SHA-256. That finds damage, not a liar: whoever holds another screen in front of the camera sends what they like, and the person sees which screen the camera looks at |
+| Have a small thing read by light unpack to a huge one | It is unpacked only as far as the size it states, at most 2 MB |
+| Turn on a camera or a microphone from afar | Watching a room begins on the device in the room, by a press there, and the other device is asked. A call never answers by itself; only a watched room goes on by itself after a break, on the device that was watching it already |
+| Listen through a button that seems let go | The microphone is off from the moment the press ends, whatever ends it, and the other device is told |
+| Know a disguised voice again | Much harder, not impossible: a program that knows voices found the right one of 40 people 15 times in 100, where guessing finds two or three, and 43 when it was told how far the ranges had been moved. How somebody speaks, and what they say, stays theirs |
+| Have a voice sent to the browser's maker for subtitles | The browser is told to write it down on the device, and one that cannot is never asked. Fetching a language tells the browser's maker that this browser wants that language, once |
+| Read subtitles that others asked for | They go to the devices only that asked for them, sealed like the call's other messages |
+
 ---
 
 ## 3. Memory Safety Analysis
@@ -576,6 +616,11 @@ line modulo a prime, and two points give the line back.
 | **Download receive** (`MemoryDownloadSink`) | Blob owned by the tab | **Whole file**, until removed, session end, or unload |
 | `app.js` | File reference | Released after the stream is taken |
 | `Board` and `BoardSession` (Stage 52) | What is on the shared page, and what this device took off it, for Undo | Until the page is closed here or the session ends |
+| `ScanSheet` (Stage 53) | The photos and the pages made of them, at most 50 | Until the scan is added to the send list or its sheet closes |
+| `PrintRoom` (Stage 53) | What was sent to be printed, at most 200 MB | Until the person says it is done, or the session ends |
+| `Lamp` and `Catcher` (Stage 53) | What is sent or read by light, at most 2 MB | Until the sheet closes |
+| `CircleHost` (Stage 53) | What one guest sends another that takes it slower, sealed, at most 64 MiB | Until it is handed on or that session ends |
+| `Subtitles` and `Words` (Stage 53) | The last three lines that were said | Seven seconds |
 | **Interrupted transfers** (Stage 26, see 3.5) | Sender: the file reference and an offset. Receiver: the half-received file, still open | Until continued, discarded, 10 minutes, or session end |
 
 ### 3.2 Download mode is the exception
@@ -603,6 +648,13 @@ management; Atonashi cannot read it back and does not create it deliberately.
 
 **File references:**
 - Picker values are cleared once files are staged; the staged list is cleared on send and on cleanup
+
+**What the browser would keep by itself (Stage 53):**
+- Browsers write what is typed, ticked and chosen to their files on the disk, names and folders of files included, to
+  suggest it again and to bring it back with Back or in a tab opened again. Every control of the page refuses that,
+  itself or through its form, and `npm run scan` fails for one that does not
+- No field is a password field, which browsers offer to save, and none asks for a spelling check, which some of them do
+  on a server of their maker
 
 **Transport state:**
 - `destroy()` nullifies all handlers and references
@@ -774,6 +826,7 @@ connect by swapping QR codes (Stage 36)
 | Keys bound to the connection | Fresh nonces from both devices and the direction go into every passphrase key; echoed or replayed frames do not open (Stage 25) |
 | A file is whole or absent | The receiver compares what arrived with the size the sender stated (authenticated in passphrase mode) and keeps nothing on a mismatch |
 | Deterministic cleanup | Explicit `destroy()` / `cleanup()` paths; no lazy teardown |
+| Nothing of a session in the browser's files | Every control refuses to be kept (3.3). Checked by searching ordinary profiles of Chrome and Firefox on the disk (Stage 53) |
 | Ephemeral rooms | Waiting-room TTL enforced (0-1 peer); auto-destroy when empty |
 | Honest delivery state | "Delivered" only after the receiver's receipt; a partial file is never reported as received |
 | A paused transfer continues only to the same device | Per-session marker checked on the new connection, after the checks every transfer needs (Stage 26) |
@@ -798,12 +851,17 @@ connect by swapping QR codes (Stage 36)
 | That a screen is quantum-safe | Directly it has WebRTC's own encryption, not Atonashi's layer: frame-level encryption is not in every browser yet (Stage 45). Through Atonashi's relay it is under that connection's quantum-safe keys (Stage 49) |
 | That lost words for a sealed file can be found | Nobody holds them, Atonashi included. Split among three people, one set may be lost and not two (Stage 52) |
 | That a shared page cannot be kept | Whoever has it open can save it, or take a picture of their screen (Stage 52) |
+| That something sent to be printed is on paper only | A print window can make a PDF of it, and paper can be copied (Stage 53) |
+| That a disguised voice cannot be recognised | It is much harder, and stays possible (Stage 53, see 2.17) |
+| That the device that made a room is not between two of its guests | Their security code shows whether it is (Stage 53, see 2.16) |
+| That a watched room is safe | A connection, a battery or a page can fail, and the relay ends once its day's allowance is used up. The one who watches is told, and looks in as well (Stage 53) |
 | That a call cannot be recorded | Either device can record what it plays; Atonashi records nothing (Stage 46) |
 | That a call is quantum-safe | As a screen: through Atonashi's relay it is, directly it has WebRTC's own encryption (Stages 46 and 49) |
 | That the relay cannot tell when somebody speaks | It carries no silence, so while no camera is on it can; it never learns what is said (Stage 49) |
 | That those in a call of several keep it to themselves | Each hears and sees the others, and the device in the middle passes everything on; how many there are is its word (Stage 49) |
 | That a sealed note's link forgets itself | It cannot: anyone with the link and the words can open it again, and the link stays wherever it was sent (Stage 46) |
-| That clearing a page clears what was saved | A page that clears itself clears what it shows and holds; files saved or downloaded stay where they were put, and the browser's list of downloads is the browser's |
+| That the browser's history forgets a visit | It lists this site like any other, and the link of an opened invite or a sealed note with it. An invite opens nothing once its room is closed, and a note stays sealed. The join code leaves no link, and a private window no history (Stage 53) |
+| That clearing a page clears what was saved | A page that clears itself clears what it shows and holds; files saved or downloaded stay where they were put, and the browser's list of downloads is the browser's, as is the folder last picked on a site, which Chrome remembers |
 | That every harmful file is caught | Only a file dressed as something it is not is named; Atonashi is not a virus scanner |
 
 ---

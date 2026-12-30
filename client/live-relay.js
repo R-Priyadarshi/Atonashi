@@ -151,6 +151,12 @@ let restUntil = 0;
 export function beat(fn) {
   onBeat.add(fn);
   if (!clock) startClock();
+  else if (onBeat.size === 1) clock.postMessage(BEAT_MS);
+}
+
+/** Has the clock there, at rest, while there is a network: later there may be none to fetch it. */
+export function warmBeat() {
+  if (!clock) startClock();
 }
 
 function startClock() {
@@ -164,25 +170,33 @@ function startClock() {
   // Its script was lost on the way: once more, for as long as a beat is wanted.
   own.onerror = () => {
     own.terminate();
-    setTimeout(() => { if (clock === own) startClock(); }, CLOCK_AGAIN_MS);
+    if (onBeat.size) setTimeout(startClock, CLOCK_AGAIN_MS);
+    else clock = null;
   };
-  own.postMessage(BEAT_MS);
+  own.postMessage(onBeat.size ? BEAT_MS : 0);
   clock = own;
 }
 
 export function unbeat(fn) {
-  if (!onBeat.delete(fn) || onBeat.size) return;
-  clock.terminate();
-  clock = null;
+  if (onBeat.delete(fn) && !onBeat.size) clock.postMessage(0);
 }
 
 /* ---------- The page's sound ---------- */
 
-// One audio context for everything heard and said here, at 48 kHz. Firefox joins no two
-// streams of different rates, so there it is at the rate of the device, which a microphone's
-// stream has too, and blocks are brought to 48 kHz (live-ear.js) and back (fitted).
+const { userAgent = '' } = globalThis.navigator || {};
+const CHROME = /Chrome\//.test(userAgent);
+
+// One audio context for everything heard and said here, at 48 kHz. Nothing is played by it, elements
+// of the page do that. So Chrome runs it without the output of the device, and one that wakes slowly,
+// stands still or fails costs nobody a word. A timer keeps its steps then: a step that comes later
+// than the next is due is left out for good, and on Windows a timer may be 16 ms late. So a step is
+// 20 ms, as long as a packet of a call. Firefox joins no two streams of different rates, so there it is
+// at the rate of the device, which a microphone's stream has too, and blocks are brought to 48 kHz
+// (live-ear.js) and back (fitted).
 function openContext() {
-  if (outputLost) return new AudioContext({ latencyHint: 'interactive', sampleRate: RATE, sinkId: { type: 'none' } });
+  if (CHROME && 'setSinkId' in AudioContext.prototype) {
+    return new AudioContext({ latencyHint: 0.02, sampleRate: RATE, sinkId: { type: 'none' } });
+  }
   const own = new AudioContext({ latencyHint: 'interactive' });
   if (own.sampleRate === RATE) return own;
   const even = new AudioContext({ latencyHint: 'interactive', sampleRate: RATE });
@@ -196,66 +210,114 @@ function openContext() {
   }
 }
 
-let sound = null; // { ctx, ear }
-let outputLost = false;
-let toldNew = () => {};
+// The page's sound in Safari, given a first file for its audio thread, stands still for as long as
+// it has been on before. So there it gets this one, which any call may need, at once.
+const EAR = new URL('./live-ear.js', import.meta.url);
+const STANDS_STILL = /AppleWebKit\//.test(userAgent) && !CHROME;
+
+let sound = null; // { ctx, files }
 const holds = new Set();
 
-function startSound() {
-  const ctx = openContext();
-  // A phone stops it for a call of its own; it goes on afterwards.
-  ctx.onstatechange = () => { if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {}); };
-  // Chrome, where the device's output cannot be opened or breaks off: this one never goes on
-  // again. One without an output does, and the others still hear this device: nothing here is
-  // played by it, elements of the page do that.
-  ctx.onerror = () => {
-    if (outputLost) return;
-    outputLost = true;
-    stopSound();
-    startSound();
-    for (const hold of [...holds]) {
-      hold.ctx = sound.ctx;
-      hold.renew();
-    }
-    toldNew();
-  };
-  ctx.resume().catch(() => {});
-  sound = { ctx, ear: null };
+// Gives the audio thread the file at `href`, once.
+function loadFile({ href }) {
+  const { ctx, files } = sound;
+  if (!files.has(href)) {
+    files.set(href, ctx.audioWorklet.addModule(href).catch((err) => {
+      files.delete(href);
+      throw err;
+    }));
+  }
+  return files.get(href);
 }
 
-function stopSound() {
-  const { ctx } = sound;
-  sound = null;
+// A phone stops it for a call of its own; it goes on afterwards.
+function keepOn(ctx) {
+  ctx.onstatechange = () => { if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {}); };
+  ctx.resume().catch(() => {});
+}
+
+function endSound(ctx) {
   ctx.onstatechange = null;
   ctx.onerror = null;
   ctx.close().catch(() => {});
 }
 
-/** `told` is called once the page's sound was lost and made anew, and all that hold it have the new one. */
-export function onNewSound(told) {
-  toldNew = told;
+function startSound() {
+  const ctx = openContext();
+  keepOn(ctx);
+  sound = { ctx, files: new Map() };
+  if (STANDS_STILL && ctx.audioWorklet) loadFile(EAR).catch(() => {});
+}
+
+function stopSound() {
+  endSound(sound.ctx);
+  sound = null;
+}
+
+// Whether Chrome lost the output of this device, which it takes up again only for a page opened anew.
+let outputLost = false;
+// An output that has stood still at this many looks, a second apart, counts as failed.
+const STILL_LOOKS = 5;
+
+// Elements that play say nothing when the output of the device fails. Chrome tells a sound that is on
+// it, and nobody when it stands still. So one is kept there that plays silence, and something listens
+// to it, or Chrome would take it off the output after half a minute. Opened in a press, it also has
+// a headset awake by the time somebody speaks.
+class OutputWatch {
+  constructor(onchange) {
+    this._still = 0;
+    if (outputLost || !('onerror' in AudioContext.prototype)) return;
+    const ctx = new AudioContext({ latencyHint: 0.2 });
+    const silence = new ConstantSourceNode(ctx, { offset: 0 });
+    silence.connect(new AnalyserNode(ctx));
+    silence.start();
+    keepOn(ctx);
+    ctx.onerror = () => {
+      outputLost = true;
+      this.close();
+      onchange();
+    };
+    let at = 0;
+    this._looks = setInterval(() => {
+      const before = this.failed;
+      this._still = ctx.currentTime === at && ctx.state !== 'interrupted' ? this._still + 1 : 0;
+      at = ctx.currentTime;
+      if (this.failed !== before) onchange();
+    }, 1000);
+    this._ctx = ctx;
+  }
+
+  get failed() {
+    return outputLost || this._still >= STILL_LOOKS;
+  }
+
+  close() {
+    clearInterval(this._looks);
+    if (this._ctx) endSound(this._ctx);
+    this._ctx = null;
+  }
 }
 
 /**
  * Keeps the page's sound on until `release()`. Browsers start sound only from a press, so the
- * page asks for it as the person calls, answers or watches. `renew` is called when it was made
- * anew: what was made of `ctx` is of no use any more.
+ * page asks for it as the person calls, answers or watches. With `onoutput` it watches the output
+ * of this device as well, for what elements of the page play: `outputFailed` says whether nothing
+ * comes out of it, and `onoutput` is called when that changes.
  */
-export function holdSound(renew = () => {}) {
+export function holdSound(onoutput = null) {
   if (!sound) startSound();
   else sound.ctx.resume().catch(() => {});
+  const output = onoutput && new OutputWatch(onoutput);
   const hold = {
     ctx: sound.ctx,
-    renew,
-    ear() {
-      const own = sound;
-      return own.ear ||= own.ctx.audioWorklet.addModule(new URL('./live-ear.js', import.meta.url)).catch((err) => {
-        own.ear = null;
-        throw err;
-      });
+    load: loadFile,
+    get outputFailed() {
+      return !!output && output.failed;
     },
     release() {
-      if (holds.delete(hold) && !holds.size) stopSound();
+      if (!holds.delete(hold)) return;
+      if (output) output.close();
+      if (!holds.size) stopSound();
     },
   };
   holds.add(hold);
@@ -401,12 +463,12 @@ class SoundSender {
     this._stop();
     this.track = track;
     if (!track) return;
-    const hold = holdSound(() => this.replaceTrack(track).catch(() => {}));
+    const hold = holdSound();
     const taking = { hold, source: null, node: null, encoder: null, t: null, loudAt: -Infinity, runUp: [] };
     this._taking = taking;
     this._media.sending(this, true);
     try {
-      await hold.ear();
+      await hold.load(EAR);
     } catch (err) {
       if (this._taking === taking) throw err;
     }
@@ -497,19 +559,15 @@ class SoundReceiver {
   constructor(media, line) {
     this._media = media;
     this._line = line;
-    this._hold = holdSound(() => this._open());
+    this._hold = holdSound();
     this._channels = LINES[line] === 'screen-sound' ? 2 : 1;
     this._decoder = null;
     this._times = [];
     this._last = [0, 0];
     this._left = null;
-    this._open();
-  }
-
-  _open() {
+    this._until = 0;
     const { ctx } = this._hold;
     const out = ctx.createMediaStreamDestination();
-    this._until = 0;
     // Where the page listens to what it plays: WebKit adds noise to what is taken back out of a stream.
     this.node = new GainNode(ctx);
     this.node.connect(out);

@@ -9,7 +9,7 @@ export const DEFAULT_PROTOCOL_VERSION = 1;
 export const DEFAULT_MIN_SUPPORTED_VERSION = 1;
 
 const MAX_VERSION = 65535;
-const MAX_FEATURES = 32;
+const MAX_FEATURES = 64;
 const MAX_REQUIRED_FEATURES = 16;
 const FEATURE_RE = /^[a-z0-9][a-z0-9._-]{0,31}$/;
 
@@ -87,6 +87,20 @@ export const DEFAULT_FEATURES = Object.freeze([
   // room (Stage 52, client/howl.js). Optional: for a peer that does not advertise it, the device
   // that sends does it.
   'howl-v1',
+  // What is sent can be printed on this device and not kept: photos, texts and Atonashi's own
+  // scans (Stage 53, client/print-only.js). Optional: a peer that does not advertise it is sent
+  // nothing to print.
+  'print-v1',
+  // This device prints any other PDF so too: Chrome, Edge and Firefox do on a computer.
+  'print-pdf-v1',
+  // This device knows a call in which one talks only while a button is held, and one that goes one
+  // way, from a room that is watched (Stage 53). Optional: a peer that does not advertise it is
+  // called in the ordinary way only.
+  'call-ways-v1',
+  // In a room of several devices, this one can be connected with the other guests as well, through
+  // introductions by the device that opened the room (Stage 53, circle.js). Optional: a peer that
+  // does not advertise it goes on sending to that device only.
+  'circle-v1',
 ]);
 
 export const FEATURE_FLOW_CONTROL = 'flow-v1';
@@ -108,6 +122,10 @@ export const FEATURE_LIVE_RELAY = 'live-relay-v1';
 export const FEATURE_GROUP = 'group-call-v1';
 export const FEATURE_BOARD = 'board-v1';
 export const FEATURE_HOWL = 'howl-v1';
+export const FEATURE_PRINT = 'print-v1';
+export const FEATURE_PRINT_PDF = 'print-pdf-v1';
+export const FEATURE_WAYS = 'call-ways-v1';
+export const FEATURE_CIRCLE = 'circle-v1';
 
 export function peerSupportsFeature(peerCaps, feature) {
   const caps = sanitizeCapabilities(peerCaps);

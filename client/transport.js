@@ -9,12 +9,15 @@
  * - Safe under concurrent senders
  */
 
-import { RelayChannel, RELAY_QUIET_MS } from './relay.js';
+import { RelayChannel, RELAY_QUIET_MS, RELAY_MAX_FRAME_BYTES } from './relay.js';
 
 // Pause sending when buffer exceeds this threshold
 const BUFFER_HIGH_WATERMARK = 4 * 1024 * 1024;
 // Stage 49: through the relay, files share one queue with a call or a screen, and leave it room.
 const LIVE_HIGH_WATERMARK = 128 * 1024;
+
+// What every connection between two browsers takes in one message.
+const LEAST_MESSAGE_BYTES = 64 * 1024;
 
 // Resume sending when buffer drops below this threshold
 const BUFFER_LOW_THRESHOLD = 2 * 1024 * 1024;
@@ -429,13 +432,21 @@ class AtonashiTransport {
     this.relay = true;
   }
 
-  // Carries the connection through Atonashi's relay (client/relay.js) from here on.
-  openRelay(url, ticket) {
+  // Carries the connection through Atonashi's relay (client/relay.js) from here on. `way`: its
+  // address, or since Stage 53 a socket through the device that opened the room (circle.js).
+  openRelay(way, ticket) {
     if (this.destroyed) return;
     this._closePeerConnection();
     this.relay = true;
-    this.channel = new RelayChannel(url, ticket);
+    this.channel = new RelayChannel(way, ticket);
     this._bindChannel();
+  }
+
+  // The largest message it takes, in bytes: what both browsers have said, and never more than
+  // the relay's own limit.
+  get mostBytes() {
+    if (this.relay) return RELAY_MAX_FRAME_BYTES;
+    return Math.min((this.pc && this.pc.sctp && this.pc.sctp.maxMessageSize) || LEAST_MESSAGE_BYTES, RELAY_MAX_FRAME_BYTES);
   }
 
   // What the security code and the join-code check are worked out from: the certificates

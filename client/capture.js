@@ -7,11 +7,13 @@
  * the browser's MediaRecorder writes, which has none either.
  *
  * The camera and the microphone are on only while this is open, and only the one the mode
- * needs: a photo never asks for the microphone, a voice note never for the camera.
+ * needs: a photo never asks for the microphone, a voice note never for the camera. A voice is
+ * seen as it is heard: it swings the line it swings in a call (thread.js).
  */
 
 import { canvasReadsBack } from './photo-edit.js';
-import { Microphone, MICROPHONE, whyNot } from './microphone.js';
+import { Microphone, MICROPHONE, SHOWS_VOICE, whyNot } from './microphone.js';
+import { Thread } from './thread.js';
 
 const RECORDING_TYPES = Object.freeze({
   // MP4 first where the browser writes it: phones play it everywhere, WebM not always.
@@ -53,6 +55,10 @@ export class Capture {
     this.root = root;
     this.onFile = onFile;
     this.onState = onState;
+    // It says what is seen in it: a camera that 'starts' or is 'off' (app.css), or, 'on', what it sees or made.
+    this.stage = root.querySelector('.sheet-stage');
+    this.voiceEl = $('capture-voice');
+    this.voice = new Thread(this.voiceEl.querySelector('canvas'));
     this.preview = $('capture-preview');
     this.still = $('capture-still');
     this.clip = $('capture-clip');
@@ -64,12 +70,15 @@ export class Capture {
     this.useBtn = $('capture-use');
     this.closeBtn = $('capture-close');
     this.modes = Array.from(root.querySelectorAll('input[name="capture-mode"]'));
+    this.disguiseRow = $('capture-disguise-row');
+    this.disguiseBox = $('capture-disguise');
     this.mode = 'photo';
     this.facing = 'environment';
     this.canFlip = false;
     this.stream = null;
     this.recorder = null;
     this.made = null;
+    this.away = false;
     this.url = '';
     this.turn = 0;
     this.counts = { photo: 0, video: 0, voice: 0 };
@@ -115,7 +124,7 @@ export class Capture {
   close() {
     if (!this.isOpen) return;
     this.turn += 1;
-    this.stopRecording(true);
+    this.stopRecording();
     this.stopStream();
     this.clearMade();
     this.root.close();
@@ -134,11 +143,13 @@ export class Capture {
     this.stopStream();
     this.clearMade();
     this.show('live');
+    this.stage.dataset.state = 'starts';
     this.setStatus(this.mode === 'voice' ? 'Starting the microphone…' : 'Starting the camera…');
     this.shootBtn.disabled = true;
     const mode = this.mode;
     if (mode !== 'photo' && recordingType(mode) === null) {
-      this.setStatus('This browser cannot record here. A photo still works.');
+      this.stage.dataset.state = 'off';
+      this.setStatus('This browser cannot record here. A photo still works.', 'warn');
       return;
     }
     const ask = () => navigator.mediaDevices.getUserMedia({
@@ -150,12 +161,14 @@ export class Capture {
     try {
       if (mode === 'photo') stream = await ask();
       else {
-        mic = await Microphone.open(ask);
+        mic = await Microphone.open(ask, { disguised: this.disguiseBox.checked, seen: SHOWS_VOICE && mode === 'voice' });
         stream = mic.stream;
       }
     } catch (error) {
       if (turn === this.turn) {
-        this.setStatus(whyNot(error, DEVICES[mode]));
+        this.setStatus(whyNot(error, DEVICES[mode]), 'warn');
+        this.arm();
+        this.shootBtn.focus();
         this.onState('refused');
       }
       return;
@@ -170,22 +183,26 @@ export class Capture {
     for (const track of stream.getTracks()) {
       track.onended = () => {
         if (this.stream !== stream) return;
-        this.stopRecording(false);
+        this.stopRecording();
         this.stopStream();
-        this.setStatus(`The ${mode === 'voice' ? 'microphone' : 'camera'} was turned off. Choose ${mode === 'photo' ? 'Photo' : (mode === 'video' ? 'Video' : 'Voice')} to start it again.`);
-        this.shootBtn.disabled = true;
+        if (this.shootBtn.hidden) return;
+        this.setStatus(track.kind === 'audio' ? 'The microphone was turned off.' : 'The camera was turned off.', 'warn');
+        this.arm();
       };
     }
-    if (mode !== 'voice') {
+    if (mode === 'voice') {
+      this.stage.dataset.state = 'on';
+      this.voice.voices(() => [mic.loudness(), 0]);
+    } else {
       this.preview.srcObject = stream;
       const settings = stream.getVideoTracks()[0]?.getSettings() || {};
       this.preview.classList.toggle('capture-mirrored', settings.facingMode === 'user');
       // Not awaited: a camera that never sends a picture would hold the shutter forever.
-      this.preview.play().catch(() => {});
+      this.preview.play().then(() => { this.stage.dataset.state = 'on'; }, () => {});
       this.showFlip();
     }
     this.setStatus(mode === 'voice' ? 'Ready to record' : '');
-    this.shootBtn.disabled = false;
+    this.arm();
     this.shootBtn.focus();
     this.onState('live');
   }
@@ -199,13 +216,28 @@ export class Capture {
     this.flipBtn.hidden = !this.canFlip || this.mode === 'voice' || !this.preview.srcObject;
   }
 
+  // The button that takes or records. With nothing on, it turns the camera or the microphone on again.
+  arm() {
+    if (!this.stream) this.stage.dataset.state = 'off';
+    this.shootBtn.textContent = this.stream ? SHOOT_LABELS[this.mode] : 'Try again';
+    this.shootBtn.disabled = false;
+  }
+
+  /** Whether something is being recorded, for which the screen must stay on. */
+  get records() {
+    return !!this.recorder && this.recorder.state !== 'inactive';
+  }
+
   shoot() {
-    if (!this.stream) return;
+    if (!this.stream) {
+      this.start();
+      return;
+    }
     if (this.mode === 'photo') {
       this.takePhoto();
       return;
     }
-    if (this.recorder) this.stopRecording(false);
+    if (this.recorder) this.stopRecording();
     else this.startRecording();
   }
 
@@ -237,6 +269,10 @@ export class Capture {
     const type = recordingType(mode);
     const { mic } = this;
     const { track } = mic;
+    if (!track) {
+      this.setStatus(mic.why);
+      return;
+    }
     let recorder;
     try {
       recorder = new MediaRecorder(new MediaStream([...this.stream.getVideoTracks(), track]), type ? { mimeType: type } : undefined);
@@ -251,9 +287,14 @@ export class Capture {
     recorder.onstop = () => {
       clearInterval(this.timer);
       if (this.recorder === recorder) this.recorder = null;
+      if (turn !== this.turn) return;
       this.setModesLocked(false);
-      this.shootBtn.textContent = SHOOT_LABELS[mode];
-      if (recorder.discarded || turn !== this.turn || !chunks.length) return;
+      this.arm();
+      this.onState('stopped');
+      if (!chunks.length) {
+        if (this.away) this.close();
+        return;
+      }
       const kind = (recorder.mimeType || type || chunks[0].type || '').split(';')[0] || (mode === 'voice' ? 'audio/webm' : 'video/webm');
       const name = `${mode}-${++this.counts[mode]}.${fileEnding(kind, mode)}`;
       this.review(new File(chunks, name, { type: kind }));
@@ -265,9 +306,9 @@ export class Capture {
     this.root.classList.add('capture-recording');
     const tick = () => {
       const ms = performance.now() - began;
-      // The page's sound was made anew, and nothing comes from the one this is recorded from.
+      // Its voice can no longer be changed, and nothing more comes of what is recorded.
       if (mic.track !== track) {
-        this.stopRecording(false);
+        this.stopRecording();
         return;
       }
       const silent = ms > SILENT_AFTER_MS && (mic.muted || !mic.heard);
@@ -278,11 +319,10 @@ export class Capture {
     this.onState('recording');
   }
 
-  stopRecording(discard) {
+  stopRecording() {
     const recorder = this.recorder;
     this.root.classList.remove('capture-recording');
     if (!recorder) return;
-    recorder.discarded = discard;
     if (recorder.state !== 'inactive') {
       try { recorder.stop(); } catch {}
     }
@@ -306,9 +346,13 @@ export class Capture {
     this.made = null;
     this.onFile(file);
     this.clearMade();
+    if (this.away) {
+      this.close();
+      return;
+    }
     this.show('live');
     this.setStatus(`${file.name} is in the send list. Make another, or close.`);
-    this.shootBtn.disabled = !this.stream;
+    this.arm();
     this.shootBtn.focus();
     this.onState('used');
   }
@@ -324,9 +368,32 @@ export class Capture {
     this.shootBtn.focus();
   }
 
+  /**
+   * A call was answered, and has the camera and the microphone while it lasts (`on`). What is being recorded ends
+   * there and is kept; with nothing made yet this closes.
+   */
+  giveWay(on) {
+    this.away = on;
+    this.againBtn.disabled = on;
+    this.againBtn.title = on ? 'Not during a live call' : '';
+    if (!on || !this.isOpen || this.made) return;
+    if (this.records) {
+      this.stopRecording();
+      this.stopStream();
+    } else this.close();
+  }
+
+  /** The voice was disguised, or no longer is, wherever on the page that was ticked. */
+  disguise(on) {
+    if (this.mic) this.mic.disguise(on);
+  }
+
   // Live: the camera and the shutter. Review: what was made, and whether to send it.
   show(step) {
     const live = step === 'live';
+    if (!live) this.stage.dataset.state = 'on';
+    this.stage.dataset.mode = this.mode;
+    this.voiceEl.hidden = !live || this.mode !== 'voice' || !SHOWS_VOICE;
     this.preview.hidden = !live || this.mode === 'voice';
     this.still.hidden = live || this.mode !== 'photo';
     this.clip.hidden = live || this.mode !== 'video';
@@ -336,15 +403,17 @@ export class Capture {
     this.flipBtn.hidden = !live || !this.canFlip || this.mode === 'voice';
     this.againBtn.hidden = live;
     this.useBtn.hidden = live;
+    this.disguiseRow.hidden = !live || this.mode === 'photo' || typeof AudioWorkletNode !== 'function';
     this.setModesLocked(!live);
   }
 
   setModesLocked(locked) {
-    for (const input of this.modes) input.disabled = locked;
+    for (const control of [...this.modes, this.disguiseBox, this.flipBtn]) control.disabled = locked;
   }
 
-  setStatus(text) {
+  setStatus(text, tone = '') {
     this.status.textContent = text;
+    this.status.classList.toggle('seal-state-warn', tone === 'warn');
   }
 
   clearMade() {
@@ -364,6 +433,7 @@ export class Capture {
     clearInterval(this.timer);
     const stream = this.stream;
     this.stream = null;
+    this.voice.voices(null);
     this.preview.srcObject = null;
     this.flipBtn.hidden = true;
     if (stream) stream.getTracks().forEach((track) => track.stop());

@@ -11,11 +11,15 @@
  *    as soon as nothing needs it, and a phone never turns it on for this.
  * 4. Where the page can have no sound the microphone goes on as it comes, and a refusal is passed
  *    on with nothing left running.
- * 5. Once the page's sound is made anew the voice goes on from there, as loud as before.
+ * 5. Taken up anew in the middle of a call, the voice goes on as loud as before.
  * 6. Where another device in the call cannot turn down what it plays, every browser listens to the
  *    voice for what comes back of it (howl.js), and sends it on softer when it does; until then a
  *    browser that evens the voice out itself sends the microphone as it comes.
  * 7. What the person is told when a microphone or a camera cannot be had.
+ * 8. A disguised voice (Stage 53): nothing leaves the microphone but through what changes it, from
+ *    the first moment on, and when it is turned on in the middle of a call. Where the file for it is
+ *    lost, or does not come in time, the page changes it itself. Where it cannot be changed nothing
+ *    is sent, and the person is told.
  */
 
 import { Loudness } from '../microphone.js';
@@ -126,13 +130,16 @@ function testLoudness() {
 
 /* ---------- The page's sound, stood in for ---------- */
 
-const made = { contexts: [], peak: 0, looks: null, howl: null, louder: null };
+const made = { contexts: [], sources: [], changers: [], file: async () => {}, peak: 0, looks: null, howl: null, louder: null };
 
 function standIn() {
   class Node {
-    connect(to) { return to; }
+    connect(to) {
+      (this.to ||= new Set()).add(to);
+      return to;
+    }
 
-    disconnect() {}
+    disconnect() { this.to = null; }
   }
   class Track {
     constructor() {
@@ -140,6 +147,8 @@ function standIn() {
     }
 
     stop() { this.readyState = 'ended'; }
+
+    clone() { return Object.assign(new Track(), { enabled: this.enabled }); }
   }
   class Stream {
     constructor(tracks = []) { this._tracks = tracks; }
@@ -150,7 +159,7 @@ function standIn() {
   }
   class Context {
     constructor() {
-      Object.assign(this, { sampleRate: 48000, state: 'running', currentTime: 0 });
+      Object.assign(this, { sampleRate: 48000, state: 'running', currentTime: 0, audioWorklet: { addModule: (href) => made.file(href) } });
       made.contexts.push(this);
     }
 
@@ -158,9 +167,23 @@ function standIn() {
 
     async close() { this.state = 'closed'; }
 
-    createMediaStreamSource() { return new Node(); }
+    createMediaStreamSource(stream) {
+      const source = Object.assign(new Node(), { from: stream.getTracks()[0] });
+      made.sources.push(source);
+      return source;
+    }
 
-    createMediaStreamDestination() { return Object.assign(new Node(), { stream: new Stream([new Track()]) }); }
+    createMediaStreamDestination() {
+      const track = new Track();
+      return Object.assign(new Node(), { track, stream: new Stream([track]) });
+    }
+
+    createScriptProcessor(size) {
+      const node = Object.assign(new Node(), { name: 'atonashi-disguise', size });
+      Object.defineProperty(node, 'on', { get: () => !!node.onaudioprocess });
+      made.changers.push(node);
+      return node;
+    }
   }
   Object.assign(globalThis, {
     MediaStream: Stream,
@@ -179,6 +202,13 @@ function standIn() {
     },
     DynamicsCompressorNode: Node,
     DelayNode: Node,
+    AudioWorkletNode: class extends Node {
+      constructor(ctx, name) {
+        super();
+        Object.assign(this, { name, on: true, port: { postMessage: () => { this.on = false; } } });
+        made.changers.push(this);
+      }
+    },
   });
   return () => new Stream([new Track()]);
 }
@@ -191,7 +221,7 @@ async function guards(browser, stream) {
   const evensOut = !MICROPHONE.autoGainControl;
   let changes = 0;
   Object.assign(made, { peak: 0.02, louder: null });
-  const mic = await Microphone.open(async () => stream(), () => { changes += 1; });
+  const mic = await Microphone.open(async () => stream(), { onchange: () => { changes += 1; } });
   const talk = (looks) => {
     for (let i = 0; i < looks && made.looks; i += 1) {
       made.peak = i % 6 < 4 ? 0.02 : 0;
@@ -248,7 +278,7 @@ async function testListening(stream) {
       const own = browser.startsWith('Chrome');
       let changes = 0;
       made.peak = 0;
-      const mic = await Microphone.open(async () => stream(), () => { changes += 1; });
+      const mic = await Microphone.open(async () => stream(), { onchange: () => { changes += 1; } });
       const [raw] = mic.stream.getTracks();
       assert(!mic.heard && playing() === 1, `${browser} listens for the first sound`);
       assert((mic.track === raw) !== own, `${browser} sends ${own ? 'what the page has evened out' : 'the microphone as it comes'}`);
@@ -276,9 +306,10 @@ async function testListening(stream) {
       raw.readyState = 'ended';
       raw.onended();
       assert(mic.gone && changes === 3, `${browser} tells of one that is unplugged`);
+      const { track } = mic;
       mic.close();
       mic.close();
-      assert(!made.looks && !playing() && mic.track.readyState === 'ended', `${browser} leaves nothing running`);
+      assert(!made.looks && !playing() && track.readyState === 'ended' && !mic.track, `${browser} leaves nothing running`);
     }
 
     for (const browser of Object.keys(BROWSERS)) await guards(browser, stream);
@@ -323,8 +354,8 @@ async function testListening(stream) {
     made.peak = 0.02;
     for (let i = 0; i < 20; i += 1) made.looks();
     const loud = made.louder.value;
-    made.contexts.at(-1).onerror();
-    assert(mic.track !== track && playing() === 1 && made.louder.value === 1 && made.howl, 'taken up again in the new sound');
+    mic.disguise(true);
+    assert(mic.track !== track && playing() === 1 && made.louder.value === 1 && made.howl, 'taken up anew as its voice is disguised');
     made.looks();
     assert(loud > 5 && Math.abs(made.louder.value / loud - 1) < 0.05, `as loud as before (${made.louder.value} for ${loud})`);
     mic.close();
@@ -332,6 +363,137 @@ async function testListening(stream) {
   } finally {
     globalThis.setInterval = every;
     globalThis.clearInterval = noMore;
+  }
+}
+
+// What of the microphone gets into what is sent: 'own' as it is, 'other' through what changes it.
+function sent(mic) {
+  if (!mic.track) return 'nothing';
+  const { sources } = made;
+  if (sources.some(({ from }) => from === mic.track)) return 'own';
+  const found = new Set();
+  const walk = (node, how) => {
+    for (const to of node.to || []) {
+      const by = to.name === 'atonashi-disguise' && to.on ? 'other' : how;
+      if (to.track === mic.track) found.add(by);
+      walk(to, by);
+    }
+  };
+  for (const source of sources) if (source.from.enabled) walk(source, 'own');
+  return [...found].join(' and ') || 'nothing';
+}
+
+async function testDisguise(stream) {
+  const { setInterval: every, clearInterval: noMore, setTimeout: wait } = globalThis;
+  globalThis.setInterval = (look, ms) => { made[ms === 100 ? 'looks' : 'howl'] = look; return ms; };
+  globalThis.clearInterval = (ms) => { if (ms) made[ms === 100 ? 'looks' : 'howl'] = null; };
+  let late = null;
+  globalThis.setTimeout = (fn) => { late = fn; };
+  const settle = () => new Promise((resolve) => { wait(resolve, 0); });
+  let files = [];
+  let arrive = null;
+  const lost = async () => { throw new Error('lost on the way'); };
+  try {
+    for (const browser of ['Chrome on Linux', 'Firefox on Linux', 'Safari on a Mac', 'Chrome on Android', 'an iPhone']) {
+      const { Microphone } = await as(browser);
+      let changes = 0;
+      Object.assign(made, { peak: 0.1, sources: [], changers: [] });
+      files = [];
+      made.file = (href) => { files.push(href); return new Promise((resolve) => { arrive = resolve; }); };
+
+      // From the first moment.
+      const mic = await Microphone.open(async () => stream(), { disguised: true, onchange: () => { changes += 1; } });
+      const [raw] = mic.stream.getTracks();
+      const first = mic.track;
+      assert(mic.disguised && first && first !== raw && sent(mic) === 'nothing', `${browser} sends nothing until it can be changed: ${sent(mic)}`);
+      assert(files.length === 1 && /disguise-worklet\.js$/.test(files[0]), `${browser} gets what changes it`);
+      arrive();
+      await settle();
+      assert(mic.track === first && sent(mic) === 'other' && !mic.why, `${browser} then sends another voice: ${sent(mic)}`);
+
+      // Off, and on again.
+      mic.disguise(false);
+      assert(sent(mic) === 'own' && !made.changers[0].on && changes === 1, `${browser} sends the own voice when asked to: ${sent(mic)}`);
+      mic.disguise(false);
+      mic.disguise(true);
+      assert(sent(mic) !== 'own', `${browser} sends none of it from the moment it is asked not to`);
+      await settle();
+      assert(sent(mic) === 'other' && changes === 2, `${browser} sends another voice again: ${sent(mic)}`);
+
+      made.changers.at(-1).onprocessorerror();
+      assert(sent(mic) === 'nothing' && /cannot be changed/.test(mic.why), `${browser} sends nothing once that fails, and says so`);
+      mic.close();
+      assert(!playing() && made.changers.every((changer) => !changer.on) && raw.readyState === 'ended', `${browser} leaves nothing running`);
+
+      // In the middle of a call, in which the voice went out as it was.
+      made.file = async () => {};
+      made.sources = [];
+      const going = await Microphone.open(async () => stream());
+      const out = going.track;
+      going.disguise(true);
+      assert(sent(going) !== 'own' && going.track !== out, `${browser} takes another track for it`);
+      if (out === going.stream.getTracks()[0]) assert(!out.enabled, `${browser} makes the one that went out silent, whoever still has it`);
+      await settle();
+      assert(sent(going) === 'other', `${browser} changes it in the middle of a call: ${sent(going)}`);
+      going.turn(false);
+      assert(sent(going) === 'nothing', `${browser} is muted at the microphone`);
+      going.close();
+      assert(!playing() && made.sources.every(({ from }) => from.readyState === 'ended'), `${browser} leaves nothing of that running`);
+
+      // Where its file does not come, the page changes it.
+      for (const why of ['lost', 'late']) {
+        made.file = why === 'lost' ? lost : () => new Promise(() => {});
+        const here = await Microphone.open(async () => stream(), { disguised: true });
+        await settle();
+        if (why === 'late') {
+          assert(sent(here) === 'nothing' && !here.why, `${browser} waits for a file that is on its way: ${sent(here)}`);
+          late();
+          await settle();
+        }
+        assert(sent(here) === 'other' && !here.why, `${browser}, with its file ${why}, sends another voice all the same: ${sent(here)}`);
+        const changer = made.changers.at(-1);
+        const voice = Float32Array.from({ length: 4 * changer.size }, (_, i) => 0.3 * Math.sin((2 * Math.PI * 230 * i) / 48000));
+        const out = new Float32Array(voice.length);
+        const part = (all, at) => ({ getChannelData: () => all.subarray(at, at + changer.size) });
+        for (let at = 0; at < voice.length; at += changer.size) changer.onaudioprocess({ inputBuffer: part(voice, at), outputBuffer: part(out, at) });
+        const loud = (samples) => Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
+        const [was, is] = [voice, out].map((all) => all.subarray(changer.size));
+        const alike = Math.abs(was.reduce((sum, x, i) => sum + x * is[i], 0)) / was.length / loud(was) / loud(is);
+        assert(loud(is) > loud(was) / 2 && loud(is) < loud(was) * 2 && alike < 0.9, `${browser} makes it anew in the page: ${loud(is)} for ${loud(was)}, alike by ${alike}`);
+        here.close();
+        assert(!changer.on && !changer.to && !playing(), `${browser} leaves nothing of that running`);
+      }
+
+      // Where it cannot be done nothing goes, and the reason is there.
+      for (const [why, prepare] of [
+        ['neither can be had', () => {
+          made.file = lost;
+          globalThis.AudioContext = class extends AudioContext { createScriptProcessor() { throw new Error('not in this browser'); } };
+        }],
+        ['the page can have no sound', () => { globalThis.AudioContext = class { constructor() { throw new Error('too many'); } }; }],
+      ]) {
+        const { AudioContext } = globalThis;
+        prepare();
+        for (const from of ['the start', 'the middle']) {
+          let told = 0;
+          const none = await Microphone.open(async () => stream(), { disguised: from === 'the start', onchange: () => { told += 1; } });
+          none.disguise(true);
+          await settle();
+          assert(!none.track && /none of it is sent/.test(none.why), `${browser}, where ${why}, sends nothing from ${from}: ${none.why}`);
+          if (why === 'neither can be had') assert(told > 0, `${browser} tells of it`);
+          none.disguise(false);
+          assert(none.track && !none.why, `${browser} sends the own voice once that is asked for`);
+          none.close();
+        }
+        globalThis.AudioContext = AudioContext;
+        made.file = async () => {};
+      }
+      assert(!playing(), `${browser} leaves nothing running after all that`);
+    }
+  } finally {
+    globalThis.setInterval = every;
+    globalThis.clearInterval = noMore;
+    globalThis.setTimeout = wait;
   }
 }
 
@@ -345,12 +507,14 @@ async function testWhyNot() {
 }
 
 export async function runMicrophoneTest() {
-  const kept = ['navigator', 'MediaStream', 'AudioContext', 'AnalyserNode', 'GainNode', 'DynamicsCompressorNode', 'DelayNode']
+  const kept = ['navigator', 'MediaStream', 'AudioContext', 'AnalyserNode', 'GainNode', 'DynamicsCompressorNode', 'DelayNode', 'AudioWorkletNode']
     .map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
   try {
     await testAskedFor();
     testLoudness();
-    await testListening(standIn());
+    const stream = standIn();
+    await testListening(stream);
+    await testDisguise(stream);
     await testWhyNot();
   } finally {
     for (const [name, was] of kept) {
@@ -358,5 +522,5 @@ export async function runMicrophoneTest() {
       if (was) Object.defineProperty(globalThis, name, was);
     }
   }
-  console.log('PASS: the microphone (one loudness, the device left alone, silence noticed, reasons told)');
+  console.log('PASS: the microphone (one loudness, the device left alone, silence noticed, a disguised voice only, reasons told)');
 }

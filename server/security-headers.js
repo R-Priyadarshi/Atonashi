@@ -17,6 +17,8 @@ const CONTENT_SECURITY_POLICY = [
   "img-src 'self' data: blob:",
   // A video or a voice note made in the page (client/capture.js), played back from memory.
   "media-src 'self' blob:",
+  // A PDF sent to be printed and not kept, in the browser's own reader (client/print-only.js).
+  "frame-src blob:",
   "connect-src 'self' ws: wss:",
 ].join('; ');
 

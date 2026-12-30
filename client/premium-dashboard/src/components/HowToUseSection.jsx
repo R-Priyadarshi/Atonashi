@@ -1,3 +1,4 @@
+import { everything, guideId } from '../everything';
 import FactPicture from './FactPictures';
 
 const quickSteps = [
@@ -7,14 +8,14 @@ const quickSteps = [
     details: [
       'Open atonashi.pages.dev on both devices. Press Start a private room on Device A, and Join with a code on Device B. Any current browser works, on a computer or a phone.',
       'Keep both tabs open, and both devices awake and online, until the transfer has finished.',
-      'The four numbered steps at the top of the screen (Room, Connect, Verify, Transfer) show where you are. The heading under them always says what to do next.'
+      'The line at the top of the screen runs from this device to the other one, past four steps: Room, Connect, Verify, Transfer. It shows how far you are, and the heading under it always says what to do next.'
     ]
   },
   {
     title: 'Device A creates the room',
     short: 'A temporary, private meeting place for two browsers.',
     details: [
-      'On Device A, press Create a room. Atonashi generates a room ID, a join key and an encryption passphrase in that tab\'s memory.',
+      'On Device A, press Create a room. Atonashi generates a room ID, a join key and an encryption passphrase in that tab’s memory.',
       'Creating a room sends no file. It only tells the server that two browsers want to meet.',
       'The screen now shows a join code, the invite and the passphrase, and waits for Device B.'
     ]
@@ -45,7 +46,7 @@ const quickSteps = [
     short: 'The receiver, not the sender, decides where the bytes go.',
     details: [
       'Save to a folder writes each file straight to disk as it arrives. It is the best choice for large files and is offered in Chrome and Edge on a computer.',
-      'Download when finished works in every browser, phones included. The file is held in the tab\'s memory until it is complete and is then handed to the browser as a normal download. The size limit is shown on the button.',
+      'Download when finished works in every browser, phones included. The file is held in the tab’s memory until it is complete and is then handed to the browser as a normal download. The size limit is shown on the button.',
       'Test only receives and checks the files and keeps nothing. Files sent before Device B has picked one wait for it to choose.'
     ]
   },
@@ -90,26 +91,27 @@ const manualChapters = [
     intro: 'An invite is a temporary ticket. It names the room and proves that the joining device was invited.',
     items: [
       ['Join code', 'A short row of digits at the top of the invite, such as 427 913 802, to read out or send. Type it under Join a room on the other device. Only the first three digits reach the server; the two devices check the rest between them, so a wrong code shows on both screens and nothing is sent. A code works once, and only while its room waits. New code replaces it.'],
-      ['Invite link', 'Copy link copies it, and Share opens the device share sheet where the browser has one. Opening the link joins immediately. The secret parts sit after the # in the address, which browsers never send to a server, and Atonashi removes them from the address bar as soon as it has read them. One of them is the link\'s own secret: the device that opens the link checks the connection with it, so a server that tried to get in between is caught on both screens.'],
+      ['Invite link', 'Copy link copies it, and Share opens the device share sheet where the browser has one. Opening the link joins immediately. The secret parts sit after the # in the address, which browsers never send to a server, and Atonashi removes them from the address bar as soon as it has read them. One of them is the link’s own secret: the device that opens the link checks the connection with it, so a server that tried to get in between is caught on both screens.'],
       ['Passphrase in the link', 'Off by default. Tick the box under the link to include it, so that opening the link is all the other device has to do. Anyone who gets that link can then join and decrypt, so only do this over a channel you trust.'],
       ['Copy link and passphrase together', 'One block of text holding the room ID, the join key, the link and the passphrase. Paste it into Join a room on the other device.'],
       ['Show QR code', 'Draws the invite on this screen only; Hide QR code removes it again. The code includes the passphrase, so show it only to the person you are sending to.'],
-      ['Join a room', 'Accepts a join code, a pasted invite, a pasted link, or Atonashi\'s JSON invite format. Paste reads the clipboard when the browser allows it. A wrong or out-of-date invite is refused with an explanation, and you can simply try again.'],
+      ['Join a room', 'Accepts a join code, a pasted invite, a pasted link, or Atonashi’s JSON invite format. Paste reads the clipboard when the browser allows it. A wrong or out-of-date invite is refused with an explanation, and you can simply try again.'],
       ['Scan QR code', 'Uses the camera to read the code on the other screen and joins as soon as it is recognised. Stop camera switches the camera off. QR from a picture reads a screenshot or a photo instead.'],
-      ['Nearby devices', 'On the same network, devices with Atonashi\'s first screen open see each other, under names made up for this visit. Tap one to ask it to connect; nothing happens until it accepts. Untick Visible to stay out of sight. Nearby devices connect without a passphrase, so check that the security code is the same on both screens.'],
-      ['Connect without internet', 'On the first screen. On the same Wi\u2011Fi, or with one device on the other\'s hotspot, one device shows a QR code and the other scans it, then the other way round, and the two connect directly with no server at all. Open Atonashi on both while there is still internet, and keep the tabs open.'],
-      ['Several devices at once', 'Once one device is connected, press Add a device above Send: the invite and a new join code are for one more, up to eight. Files and messages go to every device ticked in the list, and each one accepts or declines its own batch and can send back. Remove takes a device out of the room. The devices you add connect only to yours, never to each other, and each connection has its own security code.']
+      ['Nearby devices', 'On the same network, devices with Atonashi’s first screen open see each other, under names made up for this visit. Tap one to ask it to connect; nothing happens until it accepts. Untick Visible to stay out of sight. Nearby devices connect without a passphrase, so check that the security code is the same on both screens.'],
+      ['Connect without internet', 'On the first screen. On the same Wi\u2011Fi, or with one device on the other’s hotspot, one device shows a QR code and the other scans it, then the other way round, and the two connect directly with no server at all. Open Atonashi on both while there is still internet, and keep the tabs open.'],
+      ['Several devices at once', 'Once one device is connected, press Add a device above Send: the invite and a new join code are for one more, up to eight. Files and messages go to every device ticked in the list, and each one accepts or declines its own batch and can send back. Remove takes a device out of the room. The devices you add connect only to yours, unless everyone is to send to everyone, and each connection has its own security code.'],
+      ['Everyone sends to everyone', 'Under the list of devices, once two or more are connected. Tick it, and each device is asked first. Those that join in can send to each other, call each other and show each other their screens, and each pair has a security code of its own. What two cannot send to each other directly goes through the device that opened the room, sealed. The others see a device’s name and, where two connect directly, its network address, unless it is hidden.']
     ]
   },
   {
     eyebrow: 'Rooms',
     title: 'What a room is and who controls it',
-    intro: 'A room lives only in the server\'s memory. It holds the devices invited into it, and the device that created it is its owner.',
+    intro: 'A room lives only in the server’s memory. It holds the devices invited into it, and the device that created it is its owner.',
     items: [
       ['Create a room', 'Always makes a brand-new room with a fresh ID and join key.'],
       ['While you wait', 'The room stays open for as long as the tab is. If the other device drops out before connecting, or the link to the server blips, the room comes back and the invite you already sent keeps working.'],
       ['Leave room', 'Ends the session on this device and clears its temporary state. It does not delete a file the receiver already saved.'],
-      ['Quick exit', 'At the top of the screen, or Esc twice. Leaves the room and puts a blank page in this one\'s place at once, so Back does not return to it. Nothing is asked first, so a transfer under way stops. The browser\'s own list of sites visited still has Atonashi in it: use a private window to leave none.'],
+      ['Quick exit', 'At the top of the screen, or Esc twice. Leaves the room and puts a blank page in this one’s place at once, so Back does not return to it. Nothing is asked first, so a transfer under way stops. The browser’s own list of sites visited still has Atonashi in it: use a private window to leave none.'],
       ['Room controls', 'Under Advanced. Shows the room ID and join key, and lets you create or join a room with values you type yourself.'],
       ['Change the join key', 'Owner only. Older invites stop letting anyone in, so share a new one afterwards.'],
       ['Close room for everyone', 'Owner only. Removes the room for both devices at once.'],
@@ -122,15 +124,16 @@ const manualChapters = [
     intro: 'Nothing is written anywhere until the person receiving makes a clear choice.',
     items: [
       ['Save to a folder', 'Asks the browser for a folder and writes each file into it as it arrives, without holding it in memory. Folders keep their layout. A file with the same name as an existing one is saved under a new name instead of overwriting it.'],
-      ['Download when finished', 'For browsers that cannot write into a folder, and for phones. The file is collected in the tab\'s memory and then offered as an ordinary download. Save again repeats the download; Remove frees the memory. Everything held is released when you leave the room.'],
+      ['Download when finished', 'For browsers that cannot write into a folder, and for phones. The file is collected in the tab’s memory and then offered as an ordinary download. Save again repeats the download; Remove frees the memory. Everything held is released when you leave the room.'],
       ['Size limit in download mode', 'Shown on the button and sized to the device. A file that does not fit is refused before it starts, and the sender is told why.'],
       ['One zip for a batch', 'Shown with Download when finished. Ticked, a batch of several files downloads once, as one zip, when its last file is complete, named after their folder or files.zip. It takes no more memory than the files do. On a phone, leave it unticked if photos should go straight into the gallery.'],
       ['Test only', 'Receives and verifies the files, then keeps nothing. Handy for checking that two devices can reach each other.'],
       ['Ask me before each batch of files', 'Ticked at first. Each batch the other device sends shows its names, sizes and pictures here before anything of it is sent: Accept lets in exactly those files, Decline refuses them, and the sender is told. Untick it to take every batch once you have chosen how to receive.'],
-      ['Sound and vibration when something arrives', 'Ticked at first. While Atonashi is in the background, a short chime plays and the tab counts what arrived, as in (2) Atonashi, until you come back; a phone with Atonashi open on screen vibrates. A device connecting, a batch waiting for an answer, a message, and files received or delivered all count.'],
+      ['Sound and vibration when something arrives', 'Ticked at first. While Atonashi is in the background, a short chime plays and the tab counts what arrived, as in (2) Atonashi, until you come back; a phone with Atonashi open on screen vibrates. A device that asks to connect or to talk, one that has connected, a batch waiting for an answer, a message, and files received or delivered all count.'],
       ['Pop-ups while Atonashi is in the background', 'On computers, once the browser allows them. A pop-up says only what kind of thing arrived, never a file name, a message or who sent it, as the system may keep it; it closes when you come back. Phones show pop-ups only for sites that install a part of themselves on the device, which Atonashi never does.'],
       ['Fingerprints', 'Each file gets a fingerprint, worked out on both devices. Same on both devices means what arrived is exactly what was sent; a copy that differs is shown as different on both screens.'],
       ['Seen once', 'A photo, video, recording or text sent with Show only, or a message sent to read once, arrives with no name and nothing to download. See, Play or Read shows it once, and closing it lets it go for good. A screenshot cannot be prevented.'],
+      ['Something to print', 'A photo, a text or a PDF sent with Print only arrives with no name and nothing to save. Print opens the print window, and Done lets it go; it is gone too once the devices disconnect. Paper can be copied, and a print window can also make a PDF.'],
       ['Files that are not what they say', 'A program named like a document, photo or video, a double ending such as .pdf.exe, or a name turned around with hidden characters is pointed out on the offer, before you accept, and on its row. In download mode it waits until you press Save anyway.'],
       ['Stop', 'Every incoming row can be stopped. The sender is told and stops sending; a partial file is never reported as received.'],
       ['A slow device is fine', 'The receiver tells the sender how quickly it can take data, so a slow disk or a slow phone slows the transfer down instead of breaking it.']
@@ -147,14 +150,16 @@ const manualChapters = [
       ['Location in photos and videos', 'Phones and cameras record where a photo or video was taken inside the file. With Remove location ticked, as it is each time the page opens, Atonashi blanks those few bytes before sending; the picture, its size and everything else in it stay exactly as they were. The line under the buttons says how many of the chosen files had a location. Untick it to send them as they are.'],
       ['Other hidden details', 'With Remove other hidden details ticked, the camera, names, dates and edit history go too: from photos and videos, and from PDF, Word, Excel, PowerPoint and OpenDocument files. Untick it to send them as they are.'],
       ['Show only', 'For photos (JPEG, PNG, GIF and WebP), videos (MP4, WebM and MOV), recordings (MP3, M4A, AAC, Ogg, WAV and FLAC) and texts (.txt, .md, .csv and .log): the other device can see, hear or read each one once and gets no copy. Up to ten at a time and 200 MB in all: photos up to 25 MB each, videos and recordings up to 100 MB, texts up to 1 MB.'],
+      ['Print only', 'For photos up to 25 MB, texts up to 1 MB and PDFs up to 100 MB, up to ten at a time: the other device can print them, and no file of them is saved there. A PDF that was not scanned in Atonashi needs Chrome, Edge or Firefox on a computer there.'],
       ['When Send unlocks', 'Both devices are connected and run compatible versions, the passphrases match, and at least one file is chosen. The receiver can choose how to receive before or after you press Send. The line under Send names whatever is still missing.'],
       ['Sending priority', 'Under Advanced, from 1 to 10. When several files move at once, a higher value gets more turns. It does not make the connection itself faster.'],
       ['Cancel', 'Stops that file for good and tells the other device. A cancelled file does not continue; choose it again to send it from the first byte.'],
-      ['Pause', 'Beside the line at the top while files move. It holds everything this device sends and receives, with nothing lost and nothing timing out, and the other device reads Paused by and this device\'s name. Continue carries on from where each file stood.'],
+      ['Pause', 'Beside the line at the top while files move. It holds everything this device sends and receives, with nothing lost and nothing timing out, and the other device reads Paused by and this device’s name. Continue carries on from where each file stood.'],
       ['Speed limit', 'Above the list of transfers. Keeps a large transfer from taking the whole connection, so calls and browsing stay smooth. It applies to sending and receiving, changes running transfers at once, and is forgotten with the page.'],
       ['Waiting for the other device to accept', 'Shown on a batch until the other device answers. Cancel takes the offer back, and Declined means the other device refused it; either way nothing was sent. A dropped connection does not lose an offer: it is answered once the two devices are connected again.'],
       ['Delivered', 'After the last byte, the receiver reports what it did: saved, downloaded or discarded. Only then does the row say Delivered.'],
-      ['Camera or voice', 'Take a photo, record a video or a voice note in the page, and it joins the files to send. It is never saved to the gallery, and a photo made here has no location or device details. A photo never turns the microphone on.'],
+      ['Camera or voice', 'Take a photo, record a video or a voice note in the page, and it joins the files to send. It is never saved to the gallery, and a photo made here has no location or device details. A photo never turns the microphone on. Tick Disguise my voice, and a recording has another voice in place of yours.'],
+      ['Scan a paper', 'Hold the camera over a page. Its edges are found, and once it is held still it is taken by itself and laid flat. Lay down the next one, up to 50 for one PDF, or use photos you have. A page can be in colour, grey, black and white or as a photo; it can be turned, cut at other corners or blacked out, and a line of yours can go across every page. Add to send puts the PDF with your files. It does not say with what, when or where it was made.'],
       ['Black out or crop', 'Shown when photos are chosen. Drag over anything to cover it with solid black, or crop, one photo after another; Done puts the edited copies in their place. Tick Send smaller copies for photos at most 2,048 pixels across. It all happens on your device.'],
       ['Hide file names', 'Files go as photo\u20111.jpg, video\u20111.mp4, file\u20111.pdf and so on, keeping only the ending a device needs to open them. A folder keeps its names, which are its layout.'],
       ['Paste', 'Pasting a screenshot, or files copied elsewhere, chooses them for sending as if they had been dropped.'],
@@ -164,12 +169,17 @@ const manualChapters = [
   {
     eyebrow: 'Live',
     title: 'Messages, calls, screens and a shared page',
-    intro: 'Two connected devices can also write, talk, show a screen and draw together, encrypted all the way. Nothing of it is recorded or kept.',
+    intro: 'Two connected devices can also write, talk, show a screen, watch a room and draw together, encrypted all the way. Nothing of it is recorded or kept.',
     items: [
       ['Messages', 'Type or paste text or a link under Live and press Send message, or Ctrl+Enter. It goes as soon as the devices are connected, even before the other one has chosen how to receive files, and is shown there with Copy, and Open link when it is a web address. A message is never saved. Tick Read once and it is gone from their screen when they close it.'],
-      ['Talk live', 'Under Live, once a device is connected, on a phone or a computer. The other device rings, and nothing is sent until it presses Answer; a call nobody answers stops after 45 seconds. It starts with voice: Mute, Camera on and, with two cameras, Switch camera are at hand, and Hang up ends it. Tick several devices first and it calls them all, so that everyone hears and sees everyone. Voices and pictures then go through the device that made the room, which can bring in another device or take one out at any time. Nothing of a call is recorded.'],
-      ['Show my screen', 'Under Live, on a computer, once a device is connected; any device can watch. Choose a screen, a window or a tab, and the other device is asked first: nothing is sent until it presses Watch, and it can stop watching at any moment. In Chrome and Edge its sound can go too: tick it where the browser asks what to share, and the other device can turn it off. Nothing of it is recorded. A phone\'s browser cannot show its screen live, so on a phone Send a screen recording sends one made with its own recorder, to be seen once.'],
-      ['Write and draw', 'Under Live, once a device is connected, and during a call too. The other device is asked first, or each one you ticked, and nothing is sent to it until it opens the page. Draw and Write come in five inks; with Write, press where the text should begin. Point shows a place for a moment, and Erase takes off what it touches. Undo takes back what you did yourself. Two fingers, or Ctrl and the wheel, bring the page nearer. Add a picture lays one on the page, and Point at something, beside a screen you are watching, lays a picture of that screen on it. Save keeps the page as a picture on your own device. Hide goes back to the app and leaves the page open, and once the last one closes it, the page is gone.']
+      ['Talk live', 'Under Live, once a device is connected, on a phone or a computer. The other device rings, also while a scan or a note is open there, and nothing is sent until it presses Answer; a call nobody answers stops after 45 seconds and stays there as a missed one until it is put away. It starts with voice: Mute, Camera on and, with two cameras, Switch camera are at hand, and Hang up ends it. Tick several devices first and it calls them all, so that everyone hears and sees everyone. Voices and pictures then go through the device that brings them together, which can add another one or take one out at any time. Nothing of a call is recorded.'],
+      ['Hold to talk', 'Under Live, beside Talk live: a walkie-talkie. The other device answers once, or each one you ticked. From then on they hear you at once while you hold the button, and only then; on a keyboard, hold Space on it. Hang up ends it.'],
+      ['Watch a room', 'Press it on the device that is to stay in the room. Point its camera, or send only the sound, and press Start. The other device presses Watch, and then sees and hears the room live; it is heard there only while Hold to speak into the room is held. Set on it how loud the room has to get before a sound tells you, and tick Silent until then to hear nothing earlier. If the connection breaks, a sound tells you too, and it goes on by itself once it is back. Keep both pages open and plug in the device in the room. Where the two connect directly, as on the same Wi-Fi, it can go on all night; through Atonashi’s relay, which has a daily allowance, count on an hour at most, and the device that watches says so. This is no safety device, so look in yourself as well.'],
+      ['Show my screen', 'Under Live, on a computer, once a device is connected; any device can watch. Choose a screen, a window or a tab, and the other device is asked first: nothing is sent until it presses Watch, and it can stop watching at any moment. In Chrome and Edge its sound can go too: tick it where the browser asks what to share, and the other device can turn it off. Nothing of it is recorded. A phone’s browser cannot show its screen live, so on a phone Send a screen recording sends one made with its own recorder, to be seen once.'],
+      ['Write and draw', 'Under Live, once a device is connected, and during a call too. The other device is asked first, or each one you ticked, and nothing is sent to it until it opens the page. Draw and Write come in five inks; with Write, press where the text should begin. Point shows a place for a moment, and Erase takes off what it touches. Undo takes back what you did yourself. Two fingers, or Ctrl and the wheel, bring the page nearer. Add a picture lays one on the page, and Point at something, beside a screen you are watching, lays a picture of that screen on it. Save keeps the page as a picture on your own device. Hide goes back to the app and leaves the page open, and once the last one closes it, the page is gone.'],
+      ['Disguise my voice', 'Under Live, and under More in a call. They hear your words in another voice, made on your device, and your own never leaves it. It is much harder to recognise, not impossible: an accent, and the words you choose, are still yours. Some words are harder to understand.'],
+      ['Subtitles', 'Under More in a call. Chrome on a computer writes down what is said on the device itself, and sends the voice nowhere; it fetches the language once, about 300 MB the first time. The other device can read them too, in any browser. Nothing of them is kept.'],
+      ['Small window', 'Keeps a call in sight while you use something else. Chrome, Edge and Firefox on a computer put the whole call into a window that stays on top; other browsers keep the picture on top.']
     ]
   },
   {
@@ -183,6 +193,19 @@ const manualChapters = [
     ]
   },
   {
+    eyebrow: 'No network needed',
+    title: 'Sending by light',
+    intro: 'Where there is no network at all, one screen flashes codes and the camera of the other device reads them: a text, a key or a small file, up to 2 MB. Open Atonashi on both devices while there is still internet, and keep the tabs open.',
+    items: [
+      ['Send', 'On the first screen, under Send by light. Write a text, or choose files; several go together, as one zip. The page says how long it will take, and Start begins to flash the codes.'],
+      ['Receive', 'In the same place on the other device. Point its camera at the codes so that they fill the square, and hold it still. What arrived is checked, and then there to copy or to save.'],
+      ['When it is done', 'Nothing comes back to the device that sends. The other one says when all of it is here, and then you press Stop. Codes its camera missed are made up for by those that follow.'],
+      ['Easy to read, Normal or Fast', 'How much each code carries. Choose Easy to read when the camera has trouble with the codes, and Fast when it has none.'],
+      ['Fewer flashes', 'Three codes a second in place of eight to twelve, for anyone whom flickering light can make unwell. It takes longer.'],
+      ['A secret by light', 'Whoever films the screen can read the codes too. Seal a secret first and send the sealed file; the other device opens it with its seven words.']
+    ]
+  },
+  {
     eyebrow: 'Security',
     title: 'The passphrase and what it protects',
     intro: 'WebRTC already encrypts the connection. Atonashi adds its own AES\u2011256\u2011GCM encryption to every chunk, with keys from the passphrase and, on current browsers, a quantum-safe exchange. That protection does not depend on the server being honest.',
@@ -192,9 +215,9 @@ const manualChapters = [
       ['More passphrase options', 'Make a new passphrase replaces it. Remove passphrase switches this device to no passphrase. Either change has to be matched on the other device.'],
       ['No silent downgrade', 'If one device has a passphrase and the other does not, nothing is sent. Atonashi never falls back to unencrypted on its own.'],
       ['Memory only', 'Atonashi never stores the passphrase. Leaving the room or closing the tab clears it, so keep your own way of reaching the other person until the transfer is done.'],
-      ['Clipboard and chat history', 'Copying puts the passphrase on the clipboard, and sending it puts it in a chat. Treat both as places where a secret can linger.'],
+      ['Clipboard, chats and history', 'Copying puts the passphrase on the clipboard, sending it puts it in a chat, and an invite link you open stands in the browser’s history. Treat each as a place where a secret can linger. The join code leaves no link behind.'],
       ['Quantum-safe keys', 'On current browsers the two devices also agree their keys with ML\u2011KEM\u2011768, which is built to withstand quantum computers, and the security card says Quantum-safe. With an older browser on either side, the passphrase protects the files alone.'],
-      ['The invite link\'s own check', 'A device that opens an invite link checks the connection with the link\'s secret before anything is sent. If it does not match, both screens say so and the connection ends. The secret never reaches the server.'],
+      ['The invite link’s own check', 'A device that opens an invite link checks the connection with the link’s secret before anything is sent. If it does not match, both screens say so and the connection ends. The secret never reaches the server.'],
       ['Security code', 'Once connected, both screens show the same eight characters, worked out from the connection itself. If the codes match, nobody is in between. Show as QR code and Scan theirs let the cameras compare the whole code, which is stronger still. It matters most for nearby devices, which have no passphrase. On a call, read the same code as four words; they are not a secret and are safe to say aloud.']
     ]
   },
@@ -204,13 +227,26 @@ const manualChapters = [
     intro: 'Most people never need these settings. They live under Advanced, in Network.',
     items: [
       ['Built-in STUN', 'Helps the two browsers discover a direct route through ordinary routers. It only exchanges addresses and never sees a file.'],
-      ['When the devices cannot connect directly', 'Strict firewalls, VPNs and some mobile carriers block direct connections. After a few seconds Atonashi then carries the connection through its own relay, sealed so that the relay cannot read it, and the pill at the top says Connected through a relay. Files, messages, calls and screens all go that way, with smaller pictures. If even that fails, Atonashi says so, and the room stays open so the other device can try again from a different network.'],
+      ['When the devices cannot connect directly', 'Strict firewalls, VPNs and some mobile carriers block direct connections. After a few seconds Atonashi then carries the connection through its own relay, sealed so that the relay cannot read it, and the top of the page says Connected through a relay. Files, messages, calls and screens all go that way, with smaller pictures. If even that fails, Atonashi says so, and the room stays open so the other device can try again from a different network.'],
       ['ICE servers (JSON)', 'Accepts an RTCIceServer JSON array. Invalid JSON is rejected. A change applies to the next connection, not to one that is already open.'],
-      ['Only connect through a relay', 'Forces every connection through a relay: a TURN server you add here, or else Atonashi\'s own relay.'],
+      ['Only connect through a relay', 'Forces every connection through a relay: a TURN server you add here, or else Atonashi’s own relay.'],
       ['Include this network setup in the invite link', 'Copies your network settings into the invite. Leave it off unless the other device really needs them, because anyone who has the link can read them, a relay password too.'],
-      ['Hide my address', 'On the first screen. Everything then goes through Atonashi\'s relay, so the other device sees the relay\'s address in place of yours. The relay cannot read what it carries, though like the rooms it sees the addresses of both devices.'],
+      ['Hide my address', 'On the first screen. Everything then goes through Atonashi’s relay, so the other device sees the relay’s address in place of yours. The relay cannot read what it carries, though like the rooms it sees the addresses of both devices.'],
       ['Tor Browser', 'Tor Browser turns off direct connections, so Atonashi carries everything through its own relay, sealed end to end, and the room server sees a Tor address in place of yours. Use the Standard or Safer security level: Safest turns off the scripts Atonashi runs on. Nearby devices stay off in Tor, where many people share each address. You can watch a screen there, but Tor Browser gives no page the microphone, the camera or the screen, so you cannot talk live or show your own.'],
       ['If the server link drops', 'Once the two devices are connected, losing the server does not interrupt a transfer. Atonashi reconnects in the background.']
+    ]
+  },
+  {
+    eyebrow: 'On the screen',
+    title: 'What the page shows, and what it goes by',
+    intro: 'What moves on the dashboard is what is really going on, and the page follows the settings of your device.',
+    items: [
+      ['The line between the devices', 'At the top: this device, the others, and the line between them. It grows as they come together. What you send runs along it, faster where it goes faster, a voice in a call swings it, and a small square on it is a relay in between. With nothing on its way, it is still. A device that is nearby is drawn there too, and a press on it asks it to connect.'],
+      ['The state of the connection', 'In the bar above it: not connected, waiting, connecting, or connected, whether the connection is direct or goes through a relay, and whether a passphrase is protecting the session.'],
+      ['Light and dark', 'The dashboard is light or dark as your device is set, and changes with it. With more contrast set there, its words and lines are stronger.'],
+      ['Less motion', 'If your device is set to show less motion, nothing moves that does not have to, and every drawing is there as it ends up.'],
+      ['The screen stays on', 'While files move, during a call, while you record, and while codes are sent by light, the screen of a phone does not switch itself off, where the browser allows it.'],
+      ['English and Hindi', 'The page begins in the language your browser asks for. The button at the top changes it, and what is under way goes on.']
     ]
   },
   {
@@ -218,23 +254,22 @@ const manualChapters = [
     title: 'What the extra panels are for',
     intro: 'Everything under Advanced describes the session in this tab. None of it is an account or a server-side history.',
     items: [
-      ['Check a file\'s fingerprint', 'Choose any file to see its fingerprint, with no room and nothing sent, and paste another to compare: all 64 characters, or the first 16 as the transfers show them. For a file that came another way, or a download published with its SHA-256.'],
-      ['The status pill', 'At the top of the screen: not connected, waiting, connecting, or connected, whether the connection is direct or goes through a relay, and whether a passphrase is protecting the session.'],
-      ['Browser check', 'Reports whether this browser has a secure page, folder saving, direct connections and clipboard access. Everything has a fallback: without direct connections, as in Tor Browser, Atonashi\'s relay carries everything.'],
+      ['Check a file’s fingerprint', 'Choose any file to see its fingerprint, with no room and nothing sent, and paste another to compare: all 64 characters, or the first 16 as the transfers show them. For a file that came another way, or a download published with its SHA-256.'],
+      ['Browser check', 'Reports whether this browser has a secure page, folder saving, direct connections and clipboard access. Everything has a fallback: without direct connections, as in Tor Browser, Atonashi’s relay carries everything.'],
       ['Connection details', 'The raw state of signaling, the direct channel, readiness, encryption and room role. Show live connection statistics adds numbers from the browser, with addresses and ports left out on purpose.'],
       ['Transfer log for this session', 'Groups what was sent and received into active, complete and needs-attention. Clear finished entries removes the settled ones and keeps anything still moving.'],
       ['Activity', 'A running list of what this tab did. Search it, filter it by kind, copy it, or save it as text or JSON.'],
-      ['Where it lives', 'All of this is held in the tab\'s memory and is gone when the tab closes, or when an unused page clears itself after ten minutes. Atonashi has no account, no transfer history and no server-side copy.']
+      ['Where it lives', 'All of this is held in the tab’s memory and is gone when the tab closes, or when an unused page clears itself after ten minutes. Atonashi has no account, no transfer history and no server-side copy.']
     ]
   },
   {
     eyebrow: 'End states',
     title: 'Success, failure, retry, and cleanup',
-    intro: 'A clear ending is part of a safe transfer. Atonashi does not blur "started" into "delivered".',
+    intro: 'A clear ending is part of a safe transfer. Atonashi does not blur “started” into “delivered”.',
     items: [
       ['Delivered', 'The receiver confirmed it has the complete file. The line under it says what the receiver did with it: saved it to its folder, or offered it as a download in its browser.'],
       ['Delivered in test mode', 'The receiver took the whole file and kept nothing. That is success for a test, not proof of a saved copy.'],
-      ['Refused', 'The file was too large for the receiver\'s download mode. Nothing was kept. Ask them to switch to Save to a folder.'],
+      ['Refused', 'The file was too large for the receiver’s download mode. Nothing was kept. Ask them to switch to Save to a folder.'],
       ['Declined', 'The other device declined the batch. Nothing was sent.'],
       ['Stopped or disconnected', 'A file that is stopped ends as a failure, with a message saying what happened. A dropped connection pauses its files instead, and they continue once the two devices are connected again. Nothing is left pretending to run.'],
       ['Retry', 'Connect again if needed, let the receiver choose how to receive, choose the file again, and send. Only a file cut off by a dropped connection continues by itself, while both tabs stay open; anything else starts again from the first byte.'],
@@ -247,8 +282,8 @@ const manualChapters = [
     title: 'Install Atonashi as an app',
     intro: 'Optional. Installed, Atonashi opens in a window of its own, straight to the dashboard, from an icon like any other app. It is the same Atonashi: it needs the internet, updates itself with the website, and keeps nothing on the device.',
     items: [
-      ['Windows, Mac and Linux', 'In Chrome or Edge, press Install app when it appears at the top of the page, or the install icon at the right of the address bar, or find Install Atonashi in the browser\'s menu. Atonashi then opens from the Start menu, the Dock or your list of apps.'],
-      ['Android', 'In Chrome, open the browser\'s menu and choose Install app or Add to Home screen; Chrome may also offer it by itself. Atonashi then sits with your other apps.'],
+      ['Windows, Mac and Linux', 'In Chrome or Edge, press Install app when it appears at the top of the page, or the install icon at the right of the address bar, or find Install Atonashi in the browser’s menu. Atonashi then opens from the Start menu, the Dock or your list of apps.'],
+      ['Android', 'In Chrome, open the browser’s menu and choose Install app or Add to Home screen; Chrome may also offer it by itself. Atonashi then sits with your other apps.'],
       ['iPhone and iPad', 'In Safari, press Share, then Add to Home Screen.'],
       ['Safari on a Mac', 'Choose File, then Add to Dock.'],
       ['Invites still work', 'An invite link opens in the browser or, where the device offers it, in the app. Either way the other device needs nothing installed.'],
@@ -259,16 +294,20 @@ const manualChapters = [
 
 const fixes = [
   ['Send is grey', 'Read the line under Send. Usually the devices are not connected yet, the passphrases differ, or no file is chosen.'],
-  ['"Save to a folder" is missing', 'This browser cannot write into folders. Choose Download when finished, or use Chrome or Edge on a computer for very large files.'],
-  ['Could not join that room', 'Paste the whole invite exactly as it was sent, use the newest one if the join key was changed, and check that the room\'s creator still has their tab open.'],
+  ['“Save to a folder” is missing', 'This browser cannot write into folders. Choose Download when finished, or use Chrome or Edge on a computer for very large files.'],
+  ['Could not join that room', 'Paste the whole invite exactly as it was sent, use the newest one if the join key was changed, and check that the room’s creator still has their tab open.'],
   ['No room has that code', 'Check the digits with the other device. A code works once, and only while its room waits, so ask for a new one if it was already used.'],
   ['The join code did not match', 'The code typed was not the one shown, so nothing was sent and the room closed. Create a room again for a new code.'],
   ['The passphrases do not match', 'Both boxes must hold exactly the same text, every dash included. Press Show on both devices and compare.'],
   ['The camera does not start', 'Allow camera access when the browser asks, keep the whole code in view, or use QR from a picture or paste the invite instead.'],
-  ['It never connects', 'Turn off any VPN and try a different network on one of the devices. Where networks block direct connections, Atonashi\'s own relay carries the connection; it has a daily allowance, and on a day that is used up, such networks cannot connect until midnight UTC.'],
+  ['It never connects', 'Turn off any VPN and try a different network on one of the devices. Where networks block direct connections, Atonashi’s own relay carries the connection; it has a daily allowance, and on a day that is used up, such networks cannot connect until midnight UTC.'],
   ['Too large for download mode', 'Download mode holds the file in memory and has a limit. Remove finished downloads to free space, or switch to Save to a folder.'],
   ['The invite link did not match', 'The link was changed on the way, or someone tried to get in between. Nothing was sent. Ask for a new invite and open it again.'],
   ['A file is marked Careful', 'It is named like a document, photo or video but is a program. Save it only if you trust the person who sent it.'],
+  ['The paper is not found', 'Lay it on something darker or of another colour, with all of it in the picture. Or press Take the page, then Corners, and drag each corner to where it belongs.'],
+  ['The light is not read', 'Come closer and hold still, so that the codes fill the square, and make the other screen brighter. If that is not enough, choose Easy to read there.'],
+  ['The room is no longer watched', 'The device there was closed, ran out of power or lost its network, or Atonashi’s relay had carried all it can for the day. Once the two are connected again, it goes on by itself. If the page there was closed, press Watch a room there again.'],
+  ['No subtitles here', 'Only Chrome on a computer writes them down without sending the voice away. Tick them there in the same call, and both of you can read them.'],
   ['Sent but not delivered', 'The bytes left, but the other device has not confirmed it kept them. Check with them before you close the tab or delete the original.']
 ];
 
@@ -280,12 +319,13 @@ const glossary = [
   ['Signaling', 'The introduction service that helps two browsers find each other.'],
   ['P2P', 'Peer to peer: one browser talks directly to the other.'],
   ['STUN', 'A helper that lets browsers discover a direct route through routers.'],
-  ['TURN', 'A relay of your own, tried before Atonashi\'s on networks that block direct routes.'],
+  ['TURN', 'A relay of your own, tried before Atonashi’s on networks that block direct routes.'],
   ['Passphrase', 'The shared secret that encrypts files on top of the connection.'],
   ['Security code', 'Eight characters both screens show. The same on both means nobody is in between.'],
-  ['Fingerprint', 'A short code worked out from a file\'s bytes. The same on both devices means the file arrived intact.'],
+  ['Fingerprint', 'A short code worked out from a file’s bytes. The same on both devices means the file arrived intact.'],
   ['Quantum-safe', 'Keys made in a way that even a future quantum computer could not break.'],
   ['Nearby devices', 'Devices on the same network with Atonashi open, shown under names made up for the visit.'],
+  ['By light', 'Codes that one screen shows and the camera of the other device reads, with no network at all.'],
   ['Delivered', 'The receiver confirmed it has the complete file.'],
   ['Download mode', 'Collect the file in memory, then save it as a normal download.'],
   ['Test only', 'Receive and check the bytes without keeping a file.'],
@@ -307,9 +347,12 @@ function QuickStep({ step, number }) {
   );
 }
 
+// The entries that the overview leads to (EverythingSection).
+const ledTo = new Set(everything.flatMap(([, items]) => items.map(([, , ...where]) => guideId(...where))));
+
 // What each of them is, in rows that share the page's style for a term and its explanation.
-const lines = (items) => items.map(([term, text]) => (
-  <div key={term}>
+const lines = (items, chapter) => items.map(([term, text]) => (
+  <div key={term} id={ledTo.has(guideId(chapter, term)) ? guideId(chapter, term) : undefined}>
     <dt>{term}</dt>
     <dd>{text}</dd>
   </div>
@@ -325,7 +368,7 @@ function ManualChapter({ chapter }) {
       </summary>
       <div className="how-manual-body">
         <p>{chapter.intro}</p>
-        <dl className="fact-lines">{lines(chapter.items)}</dl>
+        <dl className="fact-lines">{lines(chapter.items, chapter.eyebrow)}</dl>
       </div>
     </details>
   );
@@ -441,7 +484,7 @@ export default function HowToUseSection({ onLaunchDashboard }) {
         <div className="how-last-note" data-reveal>
           <div>
             <p className="landing-kicker">The one rule to remember</p>
-            <p>Do not close either device until every file says Delivered on the sender's screen.</p>
+            <p>Do not close either device until every file says Delivered on the sender’s screen.</p>
           </div>
           <button type="button" onClick={onLaunchDashboard} className="landing-button landing-button-warm">
             Start a private room

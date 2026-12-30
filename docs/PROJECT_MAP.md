@@ -88,6 +88,8 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
   - Stage 30: the landing page is in it as HTML, on the one line of `#landing-react-root`,
     written by `npm run build:embed` (`premium-dashboard/scripts/prerender.mjs`). Do not edit
     that line by hand.
+  - Stage 53: every tick, list, file field and text area belongs to the form `nothing-kept`, and
+    every field of one line has `autocomplete="off"`, so that no browser keeps what is in them.
   - Without JavaScript nothing here can work; a `<noscript>` block says so and covers the rest.
   - The dashboard is a guided flow: start or join, invite, passphrase, receive and send, transfers.
     Everything else (room controls, network, browser check, connection details, transfer log, activity)
@@ -105,7 +107,8 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
     (`window.__atonashiInstall`) for the "Install app" buttons, which are drawn later.
     Stage 44: on the Privacy and Terms pages (`data-doc`) it picks the language and stops.
     Stage 50: if a part of the app did not arrive, and so none of it runs, it says so and offers
-    to load the page again.
+    to load the page again (Stage 53: at once where the script failed, since Firefox may never say
+    that such a page has loaded).
 - `client/preloader.css`, `client/preloader.js`
   - The intro, which is also the loading screen: the app's mark being put together (Stage 50),
     which then goes to its place in the page's bar. It opens by itself once the landing page
@@ -114,7 +117,8 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
     shows the app after 12 s.
 - `client/fonts.css`, `client/fonts/`
   - Stage 29: Sora (headings) and IBM Plex Mono (small labels and codes), served by the site.
-    Everything else uses the fonts of the device.
+    Everything else uses the fonts of the device. Stage 53: Sora for the name and the headings of the app,
+    the Privacy page and the Terms too, asked for on every visit.
 - `client/favicon.ico`, `client/favicon.svg`, `client/apple-touch-icon.png`, `client/social.jpg`
   - The site's icon in three forms, and the picture shown when the link is shared.
 - `client/manifest.webmanifest`, `client/icon-192.png`, `client/icon-512.png`,
@@ -145,7 +149,10 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
     `CompareSection` (Atonashi and the six best-known services, and everything Atonashi does),
     `FinalCta`. The people, the map, the photos, the photo with marks on it and the page of a
     contract are in `Drawings`, the devices in `Devices`; `src/usePlay.js` says when a picture may
-    move (Stage 50).
+    move (Stage 50), and `src/useFold.js` folds what is long on a phone, with `FactLines` for the lists
+    (Stage 53). `EverythingSection` names everything the app does, from the one list in
+    `src/everything.js`, which the comparison shows as well; each name is a `GuideLink` to its entry in the
+    guide (Stage 53).
     `src/prerender.jsx` and `scripts/prerender.mjs` draw it into `client/index.html` at build
     time (Stage 30); `src/embed.jsx` takes that over in the browser. `src/installOffer.js`
     (Stage 31) draws "Install app" in `LandingNav` only while the browser offers it.
@@ -208,19 +215,52 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
     the DTLS fingerprints in the security code and the passphrase proof. Also the ticket check
     and the relay's own rules, the same as the server's. Stage 49: records of sound and pictures
     (`sendLive`, `onlive`).
+  - Stage 53: the way may be a socket of the page's own, through the device that opened the room
+    (`PassSocket` in `client/circle.js`).
+- `client/circle.js`
+  - Stage 53: everyone sends to everyone. `CircleHost`, on the device that opened a room of several,
+    introduces its guests to each other, gives each pair a secret and passes on what they need to find
+    each other, and what they cannot send directly; `CircleGuest`, on each of them, makes and ends those
+    connections. It knows neither screen nor server.
 - `client/live-relay.js`, `client/live-clock.js`, `client/live-ear.js`
   - Stage 49: calls and screens through the relay. `RelayMedia` packs sound and pictures with the
     browser's encoders, sends what has gathered ten times a second, measures what the way takes,
     and gives the page lines that work as WebRTC's transceivers do. The worker that keeps its beat
-    in a page behind others, and the audio worklet that takes the sound. Stage 52: the page's sound
-    (`holdSound`) is made anew without an output once Chrome has lost the device's.
+    in a page behind others, and the audio worklet that takes the sound. Stage 53: the page's sound
+    (`holdSound`) has no output where the browser can do without one, and in a call the output of the
+    device is watched (`OutputWatch`); the clock is fetched ahead and rests until it is wanted (`warmBeat`).
 - `client/group-call.js`
-  - Stage 49: a call of several, on the device that made the room: everybody's voice for each
-    device without its own (`VoiceMix`), and their pictures side by side (`PictureWall`).
+  - Stage 49: a call of several, on the device that brings the others together (until Stage 53 always
+    the one that made the room): everybody's voice for each device without its own (`VoiceMix`), and
+    their pictures side by side (`PictureWall`). Stage 53: `arrange()`, how large they are and in how
+    many rows, with a corner left free.
 - `client/microphone.js`
   - Stage 52: what calls and recordings take from the microphone: how the browser is asked for it, so
     that it leaves the device's own volume alone, how loud the voice goes on (`Loudness`), whether
     anything comes from it, and what to tell the person when it, or the camera, cannot be had.
+  - Stage 53: puts the disguise into what it sends, and takes it out again; where the file for the audio
+    thread does not come, the page makes the other voice itself.
+- `client/disguise.js`, `client/disguise-worklet.js`, `client/fourier.js`
+  - Stage 53: a voice made anew from how loud each range of tones is, with a pitch and a mouth that
+    belong to nobody (`Disguise`), and the audio worklet it runs in. The Fourier transform it shares
+    with `client/howl.js`.
+- `client/button-answer.js`
+  - Stage 53: a press answered on its button for two seconds, "Copied" or "Sent" (`answerOn`); the words of
+    a button that is on or off, which keeps the room of both (`wordsFor`); a second press out of habit, which
+    never presses what has come in the first one's place (`guardSecondPress`); and copying a text (`copyText`,
+    `copyFrom`).
+- `client/thread.js`, `client/marks.js`
+  - Stage 53: the line between the devices at the head of the page and in a call, and what moves on it
+    (`Thread`): what is sent, by how fast it goes (`pace`), and the voices (`listen`). And the drawings of
+    the devices, the cards and the buttons (`data-mark` in the page), all out of the mark's parts. How they
+    look and move is in `app.css`; when the line is told what in `app.js` (`renderThread`, `renderVoices`).
+- `client/hold-button.js`, `client/room-watch.js`
+  - Stage 53: a button that works while it is held (`whileHeld`); and what belongs to a watched room
+    alone: the sheet that points its camera, its dark screen, and the ear that tells when it gets loud.
+- `client/subtitles.js`, `client/small-window.js`
+  - Stage 53: what is said in a call written down by a browser that does it on the device, or not at all
+    (`Subtitles`), and the lines on the screen (`Words`); and the call in a window of its own that stays
+    on top, or the others' picture where a browser keeps no more than that.
 - `client/howl.js`
   - Stage 52: finds out whether what a device plays of another comes round again, because the two are in
     one room (`cameRound`), and how loud it may then go on (`Howl`). `app.js` turns down what is played
@@ -234,6 +274,22 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
     of two changes holds (`Board`); who has it open, what they are told, and Undo (`BoardSession`);
     how it is shown, drawn on by hand and saved as a picture (`BoardView`). The first knows neither
     screen nor connection, and the second has both from `app.js`.
+- `client/scan.js`, `client/scan-sheet.js`, `client/scan-pdf.js`, `client/scan-work.js`,
+  `client/scan-worker.js`
+  - Stage 53: scanning a paper. The arithmetic (corners, true shape, laid flat, cleaned), which knows no
+    page; the sheet with the camera and the pages; the PDF, written here in full and read back only where
+    it was written here; and the work done in a worker, or in the page.
+- `client/print-only.js`
+  - Stage 53: prints what was sent for that and keeps nothing: from the page itself, or by the browser's
+    own reader of PDFs in a hidden frame.
+- `client/light.js`, `client/light-code.js`, `client/light-reader.js`, `client/light-sheet.js`,
+  `client/light-work.js`, `client/light-worker.js`
+  - Stage 53: sending by light. The pieces and their mixtures (`Lamp`, `Catcher`), QR codes drawn in a
+    millisecond, the reader that follows them through a camera, the sheet, and the work done in a worker,
+    or in the page.
+- `client/helper.js`
+  - Stage 53: hands jobs to a worker, or does them in the page where a browser starts none or it could
+    not be fetched. `warmHelpers` in `app.js` starts them while there is a network.
 - `client/sha256.js`, `client/fingerprint-worker.js`
   - Stage 37: SHA-256 a slice at a time, and the worker that fingerprints files off the page.
 - `client/alerts.js`
@@ -241,6 +297,7 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
     pop-ups that tell of an arrival while the page is not in front. They name nothing.
   - Stage 51: the chime is a WAV file made in memory and played by an audio element, which never
     holds the page; an audio context plays it only in Safari.
+  - Stage 53: the alarm of a watched room, louder and again and again until it is seen to.
 - `client/sealed.js`
   - Stage 45: sealed files. Seven words drawn on the device, PBKDF2 and AES-256-GCM in 1 MiB
     pieces (STREAM), sealing to any writer and opening piece by piece; each way a file can be
@@ -285,6 +342,11 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
     - "Write and draw" (Stage 52): the shared page's rows, buttons and question, which connections
       it may go over (`canShareBoard()`, `followBoardLinks()`), its sealed frames (`sendBoard()`,
       `takeBoardFrame()`), and Point at something on a watched screen (`pointAtScreen()`)
+    - Stage 53: `renderCircle()` and `takeCircle()` (everyone sends to everyone), what is seen once or
+      printed (`PRINT_LIMITS`, `VIEW_WORDS`), and the ways to call (`CALL_WAYS`): `holdToTalk()`,
+      a watched room and its messages, `setSubtitles()`, `renderCallMore()`, `arrangeFaces()`; what a
+      call says once it is over (`tellCallOver()`), and what stands over an open window
+      (`placeOverAll()`)
     - `showNotice()`: plain-language explanation whenever a session ends or a join fails
     - Session recovery (Stage 24): `failBeforeRoom()`, `handleRoomMessage()`,
       `handleSignalingSocketClosed()`, `resetPeerLink()`, `handleTransportEnded()`
@@ -326,6 +388,7 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
       asks a relayed connection for a word when its device was gone from the server
     - Stage 52: `agreed()` is what every description goes through: sound that tells nothing
       (`evenSound`) and pictures that begin whole (`quickPicture`)
+    - Stage 53: `openRelay()` also takes a socket through the device that opened the room
 - `client/sender.js`
   - Protocol framing for outbound transfers:
     - `START -> META? -> CHUNK* -> END` (or `ABORT`)
@@ -350,8 +413,9 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
     - Emits session events (start/chunk/end/abort/meta/ack) without owning session lifecycle
     - `encodeAckFrame()` for Stage 22 flow-control acknowledgements
     - `MSG_ALIVE` and `encodeAliveFrame()` for the beats of Stages 33 and 51
-    - Up to 16 KiB in a META frame of the reserved domain for a screen, a call and the shared page
-      (Stages 45, 46 and 52), 4 KiB in any other
+    - Up to 65,535 bytes in a META frame of the reserved domain for a screen, a call and the shared
+      page (Stages 45, 46 and 52; 16 KiB until Stage 53), 4 KiB in any other
+    - Stage 53: `MSG_PASS`, a frame from one guest to another through the device that opened the room
 - `client/session/SessionManager.js`
   - Routes decoded events to per-transfer sessions by `transferId`
   - Owns session creation/removal and channel-death semantics (abort all)
@@ -485,7 +549,8 @@ All tests here run against the real engine stack using loopback transports (fast
     and a plug pulled out, a page that can have no sound, and the reasons told.
 - `client/test/howl.test.js`
   - Stage 52: devices in one room, near and far, never howl for long, and are as loud as before once
-    apart; voices and an instrument are never turned down, and a beat or a held tone is left alone.
+    apart; voices and an instrument are never turned down, and a beat or a held tone is left alone, also
+    (Stage 53) where pieces of it are lost on the way.
 - `client/test/board.test.js`
   - Stage 52: rooms of four that draw, write, erase, undo and point at random over connections that
     break always end with one page; nothing goes to a device that has not opened it; Undo beside
@@ -493,6 +558,11 @@ All tests here run against the real engine stack using loopback transports (fast
 - `client/test/split-words.test.js`
   - Stage 52: any two of three sets give the seven words, one is spread evenly whatever they are, and
     slips and sets of two splits are noticed.
+- `client/test/circle.test.js`, `client/test/scan.test.js`, `client/test/print-only.test.js`,
+  `client/test/light.test.js`, `client/test/helper.test.js`, `client/test/hold-button.test.js`,
+  `client/test/room-watch.test.js`, `client/test/disguise.test.js`, `client/test/subtitles.test.js`,
+  `client/test/small-window.test.js`, `client/test/thread.test.js`, `client/test/marks.test.js`
+  - Stage 53: one for each new part, under the name of its file; each lists at its top what it covers.
 - `client/test/colors.test.js`
   - Stage 48: every colour of text in `client/app.css` can be read on what it stands on, dark and
     light. Stage 52: the inks on the shared page's paper.
@@ -516,7 +586,8 @@ All tests here run against the real engine stack using loopback transports (fast
 - `server/runtime-config.js`, `server/security-headers.js`
   - Stage 35: the ICE/TURN settings behind `/runtime-config`, and the headers every response
     carries, shared by `server/serve.js` and the Cloudflare copy. Stage 43: `RELAY` (on unless
-    `off`), told to the page as `relay: true`.
+    `off`), told to the page as `relay: true`. Stage 53: `frame-src blob:`, so that the browser's own
+    reader can print a PDF from a hidden frame.
 - `server/relay-desk.js`
   - Stage 43: who may use Atonashi's relay. Hands out a session's two tickets, each good once for
     60 seconds, admits them, and counts the messages relayed in a UTC day against
@@ -688,6 +759,10 @@ All tests here run against the real engine stack using loopback transports (fast
       that can be wrong with a microphone, a camera and a sound output, said in the call, which goes on.
       `own-devices`: the browser's own microphone and camera, a low voice that arrives loud and a first
       picture that is whole.
+    - Stage 53 scenarios: `scan`, `print-only`, `light`, `circle` and `circle-through`, `hold-to-talk`,
+      `watch-room` and `watch-room-relay`, `call-extras` (the disguise, subtitles, the small window and
+      the full screen), `call-ways` (calls that cross, and an older device) and `call-over` (what is said
+      once a call is over, and a call over whatever is open).
     - When a channel never opens, the error carries both pages' state and activity log.
 - `e2e/mobile-layout.e2e.cjs`
   - Layout gate at 320, 360, 390, 430 and 768 px: no horizontal overflow, no overlapping or clipped
@@ -714,6 +789,12 @@ All tests here run against the real engine stack using loopback transports (fast
   - Stage 52: the shared page in sixteen windows, upright, sideways and on computers, in English and
     Hindi: every button in reach, nothing on the page, its share of the window, and a call and a
     watched screen beside it; what a call has to tell, at every width and beside the page.
+  - Stage 53: each kind of call in the same windows, beside the page and by itself, and with what More
+    holds: the buttons that hold and end it are in sight without scrolling. `runWindows`: the windows with
+    a picture in seven sizes, step by step: the title stays, the main button is in sight, and nothing
+    lies on the picture. `runSteps`: at three sizes, every button is pressed at the lower edge of the
+    window, twice unless it is switched on and off, and what it leads to is in the window then, whole.
+    `runReducedMotion`: the landing page with its animations off, at four widths.
 - `e2e/cross-browser.e2e.cjs`
   - Cross-browser gate (`npm run e2e:cross-browser`): Chromium, Firefox and WebKit on opposite ends in
     every pairing. Drives the real UI (create, open the invite link, wait for "Verified", download
@@ -725,16 +806,23 @@ All tests here run against the real engine stack using loopback transports (fast
     Stage 30: in each engine the landing page's HTML is taken over, not drawn again.
     Stage 52: both devices of every pairing draw and write on one page, and each engine is in one room
     with another, as the one that plays what comes round and as the one that sends it.
+    Stage 53: a walkie-talkie and a watched room in every pairing, and two guests brought together by each
+    engine, who send to each other directly and through it. Before the pairings `windowStays`: a window
+    keeps still as its buttons take the focus; and `startsAfresh`: every control is changed, and with
+    Back none of it is there again.
   - Uses the full `playwright` package; engines that are not installed are reported as skipped.
 - `e2e/offline.e2e.cjs`
   - Stage 36 gate (`npm run e2e:offline`): two pages load, the server is stopped, and they
     swap codes read from pictures, connect, send files both ways, continue a file cut off in
     the middle after swapping again, and leave, in every pairing of Chromium, Firefox and
-    WebKit. Before that each engine shows "No internet" when its browser is offline.
+    WebKit. Before that each engine shows "No internet" when its browser is offline. Stage 53:
+    without the server a paper is scanned, a room watched until it gets loud, and a voice disguised.
 - `e2e/browsers.cjs`
   - What the cross-browser and offline gates share: the app server, launching the engines,
     and sending files between two pages with the received bytes compared by SHA-256.
   - Stage 49, for the main suite too: which tones a page plays (`hears`), and that the sound it
-    sends goes in packets of one size (`speaksEvenly`).
+    sends goes in packets of one size (`speaksEvenly`). Stage 53: the pitch of a voice (`humsWithin`),
+    a photo of a paper to scan (`photoOfPaper`), and presses at a person's pace in every suite (`atAPersonsPace`): the page
+    stands still for them, and none comes sooner after another in the same place than the page takes for a new one.
 - `e2e/staging-smoke.cjs`
   - Three-check smoke test against a deployed URL.

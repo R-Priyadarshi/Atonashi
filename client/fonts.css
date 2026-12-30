@@ -1,8 +1,8 @@
 /*
  * ATONASHI — Fonts
  *
- * Served from this site: no request leaves it for a font. Headings on the landing page use
- * Sora, small labels and codes IBM Plex Mono. Everything else uses the fonts of the device.
+ * Served from this site: no request leaves it for a font. The name and the headings use Sora,
+ * small labels and codes IBM Plex Mono. Everything else uses the fonts of the device.
  * Both are under the SIL Open Font License 1.1 (THIRD_PARTY_NOTICES.md).
  *
  * A browser fetches a file only when text on the page needs it. The semi-bold IBM Plex Mono

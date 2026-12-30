@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react';
 import CompareSection from './components/CompareSection';
 import { Shades } from './components/Drawings';
+import EverythingSection from './components/EverythingSection';
 import FinalCta from './components/FinalCta';
 import HeroScene from './components/HeroScene';
 import HowToUseSection from './components/HowToUseSection';
 import LandingNav from './components/LandingNav';
-import LiveSection from './components/LiveSection';
+import LiveSection, { WaysSection } from './components/LiveSection';
 import PrivacySection from './components/PrivacySection';
 
 // Parts of the page marked data-reveal rise into place the first time they are reached. Only
@@ -57,6 +58,8 @@ export default function App({ onLaunchDashboard, scrollToSection }) {
       <main className="relative z-10">
         <HeroScene onLaunchDashboard={launchDashboard} />
         <LiveSection />
+        <WaysSection />
+        <EverythingSection />
         <HowToUseSection onLaunchDashboard={launchDashboard} />
         <PrivacySection />
         <CompareSection />

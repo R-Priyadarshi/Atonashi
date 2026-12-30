@@ -7,21 +7,13 @@
  * prefix, 'seal' or 'note'.
  */
 
+import { copyFrom } from './button-answer.js';
 import { SEAL_WORDS, readSealWords } from './sealed.js';
+import { WORDS } from './spoken-code.js';
 import { SHARE_WORDS, joinShares, readShare, splitWords } from './split-words.js';
 
-/** Copies `text`, and says so for a moment on the button, which else says `label`. */
-export function copyFrom(button, label, text, copyText) {
-  if (!text) return;
-  copyText(text).then((ok) => {
-    if (!ok) return;
-    button.textContent = 'Copied';
-    setTimeout(() => { button.textContent = label; }, 2000);
-  }).catch(() => {});
-}
-
 export class WordsMade {
-  constructor(root, prefix, copyText) {
+  constructor(root, prefix) {
     const $ = (id) => root.querySelector(`#${prefix}-${id}`);
     this.labelEl = $('words-label');
     this.wordsEl = $('words');
@@ -30,11 +22,11 @@ export class WordsMade {
     this.sharesEl = $('shares');
     this.hintEl = $('shares-hint');
     this.words = null;
-    this.copyBtn.onclick = () => copyFrom(this.copyBtn, 'Copy the words', this.words.join(' '), copyText);
+    this.copyBtn.onclick = () => copyFrom(this.copyBtn, this.words.join(' '));
     this.splitInput.onchange = () => this.render();
     this.rows = Array.from(this.sharesEl.children, (row, i) => {
       const [value, button] = row.querySelectorAll('.seal-words-value, .btn');
-      button.onclick = () => copyFrom(button, 'Copy', this.shares[i].join(' '), copyText);
+      button.onclick = () => copyFrom(button, this.shares[i].join(' '));
       return value;
     });
   }
@@ -72,7 +64,14 @@ export class WordsTyped {
         this.read();
         onChange();
       };
-      input.onkeydown = (event) => { if (event.key === 'Enter') onEnter(); };
+      input.onkeydown = (event) => {
+        if (event.key !== 'Enter') return;
+        if (!this.words) {
+          this.read(true);
+          onChange();
+        }
+        onEnter();
+      };
     }
     this.clear();
   }
@@ -89,31 +88,35 @@ export class WordsTyped {
   }
 
   // What is typed so far: `words`, the seven it comes to or null, and `hint`, what is wrong
-  // with it or missing.
-  read() {
+  // with it or missing. With `all`, no more of them are on their way: Enter was pressed.
+  read(all = false) {
     this.words = null;
     this.warns = true;
-    const one = readSealWords(this.first.value);
-    const slip = unknownWord(one, this.first.value);
-    const share = one.words.length === SHARE_WORDS && !one.unknown.length ? readShare(one.words) : null;
+    const one = readTyped(this.first.value, all);
+    const count = one.words.length;
+    const share = count === SHARE_WORDS && !one.unknown.length ? readShare(one.words) : null;
     this.secondBox.hidden = !share;
-    if (slip) this.hint = `Word ${slip} is not one Atonashi uses: check it.`;
-    else if (one.words.length > SHARE_WORDS) this.hint = `That is ${one.words.length} words. There are seven, or eight for each of three people.`;
-    else if (one.words.length === SHARE_WORDS && !one.unknown.length && !share) this.hint = 'These eight words do not fit together: check them. There are seven, or eight for each of three people.';
-    else if (share) this.hint = this.readSecond(share);
+    if (one.slip) this.hint = `Word ${one.slip} is not one Atonashi uses: check it.`;
+    else if (count > SHARE_WORDS || (all && count && count < SEAL_WORDS)) this.hint = countOf(count);
+    else if (one.unknown.length && count >= SEAL_WORDS) {
+      this.warns = false;
+      this.hint = `Word ${count} is not complete yet.`;
+    } else if (share) this.hint = this.readSecond(share, all);
+    else if (count === SHARE_WORDS) this.hint = 'These eight words do not fit together: check them. There are seven, or eight for each of three people.';
     else {
       this.hint = '';
-      if (one.words.length === SEAL_WORDS && !one.unknown.length) this.words = one.words;
+      if (count === SEAL_WORDS) this.words = one.words;
     }
   }
 
-  readSecond(share) {
-    const other = readSealWords(this.second.value);
-    const slip = unknownWord(other, this.second.value);
-    if (slip) return `Word ${slip} of the other person’s is not one Atonashi uses: check it.`;
-    if (other.words.length > SHARE_WORDS) return `That is ${other.words.length} words: each person has eight.`;
-    if (other.words.length < SHARE_WORDS || other.unknown.length) {
+  readSecond(share, all) {
+    const other = readTyped(this.second.value, all);
+    const count = other.words.length;
+    if (other.slip) return `Word ${other.slip} of the other person’s is not one Atonashi uses: check it.`;
+    if (count > SHARE_WORDS || (all && count && count < SHARE_WORDS)) return count === 1 ? 'That is 1 word: each person has eight.' : `That is ${count} words: each person has eight.`;
+    if (count < SHARE_WORDS || other.unknown.length) {
       this.warns = false;
+      if (count === SHARE_WORDS) return `Word ${count} of the other person’s is not complete yet.`;
       return `These are the words of person ${share.person} of 3. Add those of another.`;
     }
     const second = readShare(other.words);
@@ -124,7 +127,16 @@ export class WordsTyped {
   }
 }
 
-// The place of the first word that is not on the list, once it is finished; 0 when there is none.
-function unknownWord({ words, unknown }, value) {
-  return unknown.find((place) => place < words.length || /[^a-z]$/i.test(value)) || 0;
+function countOf(count) {
+  if (count === 1) return 'That is 1 word. There are seven, or eight for each of three people.';
+  return `That is ${count} words. There are seven, or eight for each of three people.`;
+}
+
+// The words, and `slip`, the place of the first that is not on the list; 0 when there is none. The last one is
+// left alone while it is being typed, for as long as it can still become one that is.
+function readTyped(value, all) {
+  const { words, unknown } = readSealWords(value);
+  const last = words[words.length - 1];
+  const growing = !all && /[a-z]$/i.test(value) && WORDS.some((word) => word.startsWith(last));
+  return { words, unknown, slip: unknown.find((place) => place < words.length || !growing) || 0 };
 }

@@ -106,6 +106,17 @@ export async function runCapabilitiesNegotiationTest() {
   assert(localMissingRequired.ok === false, 'Expected local missing required feature mismatch');
   assert(localMissingRequired.code === 'local_missing_required', `Unexpected code: ${localMissingRequired.code}`);
 
+  // Stage 53: a device of Stage 52 reads the first 32 names only. All it knows is among them, and
+  // what it does not know is asked for by nobody.
+  const names = local.features;
+  const added = ['print-v1', 'print-pdf-v1', 'call-ways-v1', 'circle-v1'];
+  assert(added.every((name) => names.indexOf(name) >= names.length - added.length), 'New names come last');
+  assert(names.length - added.length <= 32, `An older device misses ${names.slice(32).filter((name) => !added.includes(name))}`);
+  assert(!local.requiredFeatures.some((name) => added.includes(name)), 'And are not required');
+  const many = Array.from({ length: 80 }, (_, i) => `feature-${i}`);
+  const read = sanitizeCapabilities({ v: 1, protocolVersion: 1, minSupported: 1, features: many, requiredFeatures: [] });
+  assert(read.features.length === 64 && read.features[63] === 'feature-63', `This one reads 64: ${read.features.length}`);
+
   const invalid = sanitizeCapabilities({
     v: 1,
     protocolVersion: 1,

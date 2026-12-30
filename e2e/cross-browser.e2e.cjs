@@ -27,6 +27,10 @@
  * screen once more: a second picture on a connection can stay blank where the first did not
  * (Stage 48), and a screen after a call must not take the call's place on it (Stage 49).
  *
+ * Before that screen come the two other ways to call (Stage 53). With a walkie-talkie each hears
+ * the other while that one holds the button, and only then. The room that one of them is in is seen
+ * and heard by the other, which is heard there while it holds the button.
+ *
  * Then both have one page open (Stage 52): each draws and writes on it, one puts a picture there
  * and saves it, the other points. It is the same in both, and gone once it is closed.
  *
@@ -43,7 +47,10 @@
  * same files go both ways (Stage 46). It watches the other's screen, and hears it (Stage 49).
  *
  * Then each engine hosts a call of three (Stage 49), with one device connected directly and one
- * that hides its address: each hears the other two and not itself, and sees them.
+ * that hides its address: each hears the other two and not itself, and sees them. After the call,
+ * and in a room where nobody hides anything, the two guests are connected with each other (Stage
+ * 53): through the one in the middle and directly, with one security code of the two and a file
+ * both ways.
  *
  * And a note sealed in each engine, the Tor-like Firefox among them, opens in every other.
  *
@@ -51,7 +58,9 @@
  * the landing page behind the intro that opens by itself, the landing page
  * fetched only when a visit needs it, and the QR code drawn by a library that
  * is fetched on first use. Those depend on how an engine loads scripts and
- * fonts, which is exactly where engines differ.
+ * fonts, which is exactly where engines differ. A window stays where it is as
+ * its buttons take the focus, and nothing that was ticked, chosen or typed
+ * comes back with Back.
  *
  * Needs the Firefox and WebKit builds that match the installed `playwright`
  * package:   npx playwright install firefox webkit
@@ -70,12 +79,14 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const {
+  atAPersonsPace,
   comesIn,
   hears,
   inOneRoom,
   launchEngines,
   letWorkletsRun,
   parseList,
+  photoOfPaper,
   playsOn,
   press,
   sendAndVerify,
@@ -300,14 +311,14 @@ async function runFrontDoor({ baseUrl, engine }) {
   }
 
   // 6. A part of the app that does not arrive: none of it runs, and the page says so and works
-  //    once loaded again.
+  //    once loaded again. Firefox may never say then that the page has loaded.
   {
     const context = await engine.browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
     try {
       let missing = true;
-      await page.route('**/live-relay.js*', (route) => (missing ? route.abort() : route.continue()));
-      await page.goto(`${baseUrl}/?dashboard=1`, { waitUntil: 'load' });
+      await page.route('**/live-relay.js*', (route) => (missing ? route.fulfill({ status: 503, body: '' }) : route.continue()));
+      await page.goto(`${baseUrl}/?dashboard=1`, { waitUntil: 'commit' });
       const notice = page.locator('.no-app');
       await notice.waitFor({ state: 'visible', timeout: 5_000 });
       assert.match(await notice.innerText(), /did not load completely/, `${label}: a part of the app missing`);
@@ -430,6 +441,72 @@ function countSound() {
   };
 }
 
+/**
+ * Stage 53: the buttons at the foot of a window stay in reach and take the focus step by step. The
+ * window itself does not move for that, which Safari's engine does when room for them is asked of
+ * the window, so its title stays where it is. On the low screen of a phone, where it could move.
+ */
+async function windowStays({ baseUrl, engine }) {
+  const context = await engine.browser.newContext({ viewport: { width: 390, height: 664 } });
+  const page = await context.newPage();
+  const errors = [];
+  watchErrors(page, errors);
+  const click = (selector) => page.locator(selector).evaluate((el) => el.click());
+  const stands = async (step, button) => {
+    await page.waitForTimeout(300);
+    assert.deepStrictEqual(await page.evaluate((selector) => {
+      const sheet = document.querySelector('#scan-view');
+      const { top, bottom } = document.querySelector(selector).getBoundingClientRect();
+      return { step: sheet.dataset.step, moved: sheet.scrollTop, couldMove: sheet.scrollHeight > sheet.clientHeight, inSight: top > 0 && bottom <= window.innerHeight };
+    }, button), { step, moved: 0, couldMove: true, inSight: true }, `a window's steps ${engine.name}: ${button}`);
+  };
+  try {
+    await page.goto(`${baseUrl}/?dashboard=1&e2e=1`, { waitUntil: 'domcontentloaded' });
+    await click('#open-scan');
+    await page.locator('#scan-photos').setInputFiles([await photoOfPaper(page)]);
+    await page.waitForFunction(() => window.__atonashiE2E.scan === 'shown', null, { timeout: 15_000 });
+    await stands('review', '#scan-use');
+    await click('#scan-fit');
+    await page.waitForFunction(() => window.__atonashiE2E.scan === 'fit', null, { timeout: 15_000 });
+    await stands('fit', '#scan-fit-done');
+    assert.deepStrictEqual(errors, [], `a window's steps ${engine.name}: errors`);
+    console.log(`PASS a window's steps ${engine.name}: it stays where it is`);
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * Stage 53: a page opened again with Back starts afresh. Browsers bring back what was ticked, chosen
+ * or typed, from what they keep on the disk, and the tick for "Hide my address" then stood on a page
+ * that did not hide it.
+ */
+async function startsAfresh({ baseUrl, engine }) {
+  const context = await engine.browser.newContext();
+  const page = await context.newPage();
+  const controls = () => page.locator('input:not([type="file"]), select, textarea')
+    .evaluateAll((all) => all.map((el) => `${el.id || `${el.name} ${el.value}`}: ${/checkbox|radio/.test(el.type) ? el.checked : el.value}`));
+  try {
+    await page.goto(`${baseUrl}/?dashboard=1`);
+    const before = await controls();
+    await page.locator('input:not([type="file"]), select, textarea').evaluateAll((all) => {
+      for (const el of all) {
+        if (/checkbox|radio/.test(el.type)) el.checked = !el.checked;
+        else if (el.options) el.selectedIndex = el.options.length - 1;
+        else el.value = el.max || 'typed';
+      }
+    });
+    assert.notDeepStrictEqual(await controls(), before);
+    await page.goto('about:blank');
+    await page.goBack();
+    const after = await controls();
+    assert.deepStrictEqual(after.filter((control, i) => control !== before[i]), [], `starts afresh ${engine.name}: brought back by the browser`);
+    console.log(`PASS starts afresh ${engine.name}: ${after.length} controls, and nothing comes back with Back`);
+  } finally {
+    await context.close();
+  }
+}
+
 // What a device takes stops once nothing wants it.
 async function letGoOf(what, { page, engine }) {
   const left = await page.evaluate(() => (window.__taken || []).filter((track) => track.readyState !== 'ended').map((track) => track.kind).join());
@@ -491,11 +568,11 @@ const sendsWell = ({ engine }, relayed) => relayed || engine.name !== 'webkit';
 // passes on with noise of its own: there no tone is said to be missing.
 const without = ({ engine }, relayed, tones) => (relayed && engine.name === 'webkit' ? {} : { without: tones });
 
-function ring({ page }) {
+function ring({ page }, way = '#talk-live') {
   return page.waitForFunction(() => {
     const button = document.getElementById('talk-live');
     return !button.hidden && !button.disabled && button.textContent === 'Talk live';
-  }, null, { timeout: 10_000 }).then(() => press(page.locator('#talk-live')));
+  }, null, { timeout: 10_000 }).then(() => press(page.locator(way)));
 }
 
 async function answer(what, { page, engine }) {
@@ -505,13 +582,34 @@ async function answer(what, { page, engine }) {
     .catch((err) => { throw new Error(`${what}: not live on ${engine.name} (${String(err && err.message ? err.message : err).split('\n')[0]})`); });
 }
 
+// Nothing of the call is left on any of them.
+async function over(what, sides) {
+  for (const side of sides) {
+    await side.page.waitForFunction(() => document.getElementById('call-view').hidden && document.getElementById('room-view').hidden, null, { timeout: 10_000 });
+    await letGoOf(`${what}, after the call`, side);
+  }
+}
+
+// What can be pressed: nothing lies over it.
+async function inReach(what, { page, engine }, buttons) {
+  await page.waitForFunction((all) => all.every((button) => {
+    const el = document.querySelector(button);
+    const { left, top, width, height } = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+  }), buttons, { timeout: 5_000 }).catch(() => { throw new Error(`${what}: ${buttons.join(', ')} not all in reach on ${engine.name}`); });
+}
+
 // One side calls and the other answers, each hears the other, never itself, and sees its camera;
 // then the one called hangs up, and nothing is left on. Then the other way, on what the first call
-// made, and the one calling hangs up.
+// made: it rings over an open window, goes on beside it, and on the page once that is closed. The
+// one calling hangs up, and the other is told.
 async function callBothWays(label, a, b, relayed) {
   for (const [caller, callee, ender] of [[a, b, b], [b, a, b]]) {
     const what = `${label}: ${caller.engine.name} calls ${callee.engine.name}`;
+    const inWindow = caller === ender;
+    if (inWindow) await callee.page.locator('#note-start').evaluate((el) => el.click());
     await ring(caller);
+    if (inWindow) await inReach(`${what}, over a window`, callee, ['#call-answer', '#call-decline']);
     await answer(what, callee);
     for (const [side, other] of [[callee, caller], [caller, callee]]) {
       const heard = `${what}, heard by ${side.engine.name}`;
@@ -524,12 +622,55 @@ async function callBothWays(label, a, b, relayed) {
       await press(side.page.locator('#call-camera'));
       await seesItMove(`${what}, the camera of the ${side === caller ? 'caller' : 'one called'} seen by ${other.engine.name}`, other, CAMERA, 4 / 3);
     }
-    await press(ender.page.locator('#call-end'));
-    for (const side of [caller, callee]) {
-      await side.page.waitForFunction(() => document.getElementById('call-view').hidden, null, { timeout: 10_000 });
-      await letGoOf(`${what}, after the call`, side);
+    if (inWindow) {
+      await inReach(`${what}, beside a window`, callee, ['#call-mute', '#call-end', '#note-close']);
+      await press(callee.page.locator('#note-close'));
+      await inReach(`${what}, the window closed`, callee, ['#call-mute', '#call-end']);
+      if (sendsWell(caller, relayed)) {
+        await seesItMove(`${what}, the camera of the caller, the window closed`, callee, CAMERA, 4 / 3);
+        await hears(`${what}, the window closed, heard by ${callee.engine.name}`, callee.page, [caller.tone]);
+      }
     }
+    await press(ender.page.locator('#call-end'));
+    await over(what, [caller, callee]);
+    if (inWindow) await callee.page.waitForFunction(() => /ended the call after/.test(document.querySelector('#call-over:not([hidden])')?.textContent), null, { timeout: 5_000 });
   }
+}
+
+// One is heard by the other while it holds the button, and only then.
+async function heardWhileHeld(what, talker, listener, relayed) {
+  const heard = `${what}, ${talker.engine.name} heard by ${listener.engine.name}`;
+  const clear = sendsWell(talker, relayed);
+  const silent = without(listener, relayed, [clear ? talker.tone : 0]);
+  await hears(`${heard} before it holds the button`, listener.page, [], silent);
+  await talker.page.locator('#call-hold').hover();
+  await talker.page.mouse.down();
+  await hears(`${heard} while it holds the button`, listener.page, clear ? [talker.tone] : null);
+  await talker.page.mouse.up();
+  await hears(`${heard} once it let go`, listener.page, [], silent);
+}
+
+// The two other ways to call (Stage 53): a walkie-talkie, and a device left in a room, which the
+// other one sees and hears.
+async function heldCalls(label, a, b, relayed) {
+  const talkie = `${label}: a walkie-talkie`;
+  await ring(a, '#hold-talk');
+  await answer(talkie, b);
+  await heardWhileHeld(talkie, a, b, relayed);
+  await heardWhileHeld(talkie, b, a, relayed);
+  await press(b.page.locator('#call-end'));
+  await over(talkie, [a, b]);
+
+  const [room, watcher] = [b, a];
+  const watched = `${label}: the room ${room.engine.name} is in, watched by ${watcher.engine.name}`;
+  await ring(room, '#watch-room');
+  await press(room.page.locator('#room-start'));
+  await answer(watched, watcher);
+  await hears(watched, watcher.page, sendsWell(room, relayed) ? [room.tone] : null);
+  if (sendsWell(room, relayed)) await seesItMove(watched, watcher, CAMERA, 4 / 3);
+  await heardWhileHeld(watched, watcher, room, relayed);
+  await press(watcher.page.locator('#call-end'));
+  await over(watched, [room, watcher]);
 }
 
 // One side calls the other in the same room, where its microphone hears what that one plays of it.
@@ -544,7 +685,7 @@ async function oneRoom(what, talker, player, acts) {
       if (Date.now() > end) throw new Error(`${what}: ${near ? 'nothing' : 'still'} said of it on ${acts.engine.name}`);
     }
   };
-  const loud = () => (acts === player ? player.page.evaluate(() => document.querySelector('#call-faces audio').volume) : comesIn(player.page));
+  const loud = () => (acts === player ? player.page.evaluate(() => document.querySelector('#call-speakers audio').volume) : comesIn(player.page));
   const apart = inOneRoom(talker.page, player.page);
   await until(true);
   assert.ok(!(await says(acts === player ? talker : player)), `${what}: both sides turn it down`);
@@ -765,8 +906,11 @@ async function runPair({ baseUrl, host, joiner, byCode, hideAddress = false }) {
     if (byCode) await joinByCode(baseUrl, hostSide, joinSide);
     else {
       // 2. The link alone is enough: the other device opens it and types nothing.
-      await hostPage.locator('#include-passphrase-link').check();
-      await hostPage.waitForFunction(() => /passphrase=/.test(document.querySelector('#join-link').value), null, { timeout: 10_000 });
+      const box = hostPage.locator('#include-passphrase-link');
+      await press(box);
+      await hostPage.waitForFunction(() => /passphrase=/.test(document.querySelector('#join-link').value), null, { timeout: 10_000 }).catch(async () => {
+        throw new Error(`${label}: the passphrase never came into the link, the box is ${await box.isChecked() ? 'ticked' : 'not ticked'}`);
+      });
       await joinPage.goto(await hostPage.locator('#join-link').inputValue(), { waitUntil: 'domcontentloaded' });
     }
     await Promise.all([untilVerified(hostSide), untilVerified(joinSide)]).catch(async (err) => {
@@ -827,11 +971,14 @@ async function runPair({ baseUrl, host, joiner, byCode, hideAddress = false }) {
       const unable = sides.find((side) => side.engine.caps.media === false);
       await screenBothWays(label, ...sides, relayed);
       if (unable) await cannotTalk(label, unable, sides.find((side) => side !== unable));
-      else await callBothWays(label, ...sides, relayed);
+      else {
+        await callBothWays(label, ...sides, relayed);
+        await heldCalls(label, ...sides, relayed);
+      }
       if (hideAddress) await oneRoom(`${label}: in one room`, ...sides, joinSide);
       await screenBothWays(`${label}, after a call`, ...sides, relayed);
       await onePage(label, ...sides);
-      live = `${unable ? `its screen watched in ${unable.engine.name}` : 'screens and calls both ways'}, one page for both`;
+      live = `${unable ? `its screen watched in ${unable.engine.name}` : 'screens and calls both ways, a walkie-talkie and a room'}, one page for both`;
     } catch (err) {
       throw await explained(err, [hostSide, joinSide]);
     }
@@ -874,17 +1021,38 @@ async function runOneRoom({ baseUrl, talker, player }) {
   }
 }
 
-// A call of three: the device that made the room rings both, one connected directly and one that
-// hides its address and so comes through Atonashi's relay. Each is told before it answers that one
-// more will hear it. Each hears the other two, never itself, and sees their cameras: the one in the
-// middle each apart, the others in one picture. Taken out by one press, a device leaves the other
-// two talking; ended by the one that made the room, the call is over for all.
-async function runGroup({ baseUrl, host, direct, relayed }) {
-  const label = `a call of three: ${host.name} with ${direct.name}, and ${relayed.name} through Atonashi’s relay`;
-  const errors = [[], [], []];
+// Everyone sends to everyone (Stage 53): turned on by the device that made the room, joined by both
+// guests. Each has the other as its second device, with one security code of the two, and a file
+// goes to that one alone, both ways.
+async function sendToEachOther(label, middle, guests) {
+  await press(middle.page.locator('#circle-on'));
+  for (const { page } of guests) await press(page.locator('#transfers .transfer-action', { hasText: 'Join in' }));
+  const codes = [];
+  for (const { page } of guests) {
+    const digits = page.locator('#device-list .device:nth-child(2) .device-code:not([hidden]) b');
+    await digits.waitFor({ state: 'visible', timeout: CONNECT_TIMEOUT_MS });
+    codes.push(await digits.textContent());
+  }
+  assert.ok(codes[0] && codes[0] === codes[1], `${label}: the two guests have the codes ${codes.join(' and ')}`);
+  for (const [from, to] of [guests, [...guests].reverse()]) {
+    const boxes = from.page.locator('#device-list input[type="checkbox"]');
+    await boxes.nth(0).setChecked(false);
+    await boxes.nth(1).setChecked(true);
+    await sendAndVerify({
+      label: `${label}: ${from.engine.name} sends to ${to.engine.name}`,
+      from: from.page,
+      to: to.page,
+      files: [{ name: `between-guests-from-${from.engine.name}.bin`, mimeType: 'application/octet-stream', buffer: crypto.randomBytes(1024 * 1024) }],
+    });
+  }
+}
+
+// One makes a room and two join it, the second with its address hidden where one `hides`.
+async function roomOfThree({ baseUrl, label, engines, hides }, act) {
+  const errors = engines.map(() => []);
   const sides = [];
   try {
-    for (const [i, engine] of [host, direct, relayed].entries()) sides.push(await openSide(engine, [500, 700, 1100][i], errors[i]));
+    for (const [i, engine] of engines.entries()) sides.push(await openSide(engine, [500, 700, 1100][i], errors[i]));
     const [middle, ...others] = sides;
     await makeRoom(baseUrl, middle, false);
     for (const [i, side] of others.entries()) {
@@ -892,10 +1060,30 @@ async function runGroup({ baseUrl, host, direct, relayed }) {
         await press(middle.page.locator('#add-device'));
         await middle.page.locator('#invite-card').waitFor({ state: 'visible', timeout: 10_000 });
       }
-      await joinByCode(baseUrl, middle, side, i === 1);
+      await joinByCode(baseUrl, middle, side, hides && i === 1);
       await untilVerified(side);
       await middle.page.waitForFunction((n) => document.querySelectorAll('#device-list .device').length === n && document.getElementById('invite-card').hidden, i + 1, { timeout: 15_000 });
     }
+    await act(...sides);
+    for (const [i, side] of sides.entries()) assert.deepStrictEqual(errors[i], [], `${label}: errors in the ${side.engine.name} console`);
+    console.log(`PASS ${label}`);
+  } catch (err) {
+    throw await explained(err, sides);
+  } finally {
+    for (const { context } of sides) await context.close().catch(() => {});
+  }
+}
+
+// A call of three: the device that made the room rings both, one connected directly and one that
+// hides its address and so comes through Atonashi's relay. Each is told before it answers that one
+// more will hear it. Each hears the other two, never itself, and sees their cameras: the one in the
+// middle each apart, the others in one picture. Taken out by one press, a device leaves the other
+// two talking; ended by the one that made the room, the call is over for all. Then the two guests
+// send to each other: through the one in the middle, as one of them hides its address.
+async function runGroup({ baseUrl, host, direct, relayed }) {
+  const label = `a call of three: ${host.name} with ${direct.name}, and ${relayed.name} through Atonashi’s relay`;
+  await roomOfThree({ baseUrl, label, engines: [host, direct, relayed], hides: true }, async (...sides) => {
+    const [middle, ...others] = sides;
     for (const { page, tone, ears } of sides) await page.evaluate(fakeDevices, { tone, ears });
     await ring(middle);
     for (const side of others) {
@@ -925,17 +1113,15 @@ async function runGroup({ baseUrl, host, direct, relayed }) {
       await hears(`${label}, once one was taken out, heard by ${side.engine.name}`, side.page, [other.tone], without(side, true, [first.tone, side.tone]));
     }
     await press(middle.page.locator('#call-end'));
-    for (const side of [middle, second]) {
-      await side.page.waitForFunction(() => document.getElementById('call-view').hidden, null, { timeout: 10_000 });
-      await letGoOf(`${label}, after the call`, side);
-    }
-    for (const [i, side] of sides.entries()) assert.deepStrictEqual(errors[i], [], `${label}: errors in the ${side.engine.name} console`);
-    console.log(`PASS ${label}`);
-  } catch (err) {
-    throw await explained(err, sides);
-  } finally {
-    for (const { context } of sides) await context.close().catch(() => {});
-  }
+    await over(label, [middle, second]);
+    await sendToEachOther(`${label}, the two guests through ${middle.engine.name}`, middle, others);
+  });
+}
+
+// The two guests of a room send to each other over a connection of their own.
+async function runCircle({ baseUrl, host, guests }) {
+  const label = `everyone to everyone: ${guests.map(({ name }) => name).join(' and ')}, brought together by ${host.name}`;
+  await roomOfThree({ baseUrl, label, engines: [host, ...guests], hides: false }, (middle, ...others) => sendToEachOther(label, middle, others));
 }
 
 // A Firefox set up as Tor Browser 16 is at its Safer level, from Tor Browser's own settings:
@@ -985,7 +1171,7 @@ async function readCaps(browser, baseUrl) {
 }
 
 async function launchTorLike(playwright, baseUrl) {
-  const browser = await playwright.firefox.launch({ headless: true, firefoxUserPrefs: TOR_BROWSER_SAFER });
+  const browser = atAPersonsPace(await playwright.firefox.launch({ headless: true, firefoxUserPrefs: TOR_BROWSER_SAFER }));
   try {
     // Now and then Firefox lets a page read back what it drew all the same, about one read in
     // a hundred here, so up to three pages are read: one blank picture shows the protection on.
@@ -1078,6 +1264,8 @@ async function main() {
 
     for (const engine of engines) {
       await runFrontDoor({ baseUrl, engine });
+      await windowStays({ baseUrl, engine });
+      await startsAfresh({ baseUrl, engine });
     }
 
     const torLike = engines.some((e) => e.name === 'firefox') ? await launchTorLike(playwright, baseUrl) : null;
@@ -1110,15 +1298,16 @@ async function main() {
         ran += 2;
       }
     }
-    // Each engine in the middle of a call of three, and in one room with one that cannot turn down
-    // what it plays.
+    // Each engine in the middle of a call of three, once more as the one that brings the two others
+    // together, and in one room with one that cannot turn down what it plays.
     for (const [index, host] of engines.entries()) {
       const others = [1, 2].map((step) => engines[(index + step) % engines.length]);
       await runOneRoom({ baseUrl, talker: host, player: others[0] });
       await runGroup({ baseUrl, host, direct: others[0], relayed: others[1] });
+      await runCircle({ baseUrl, host, guests: others });
     }
 
-    console.log(`PASS cross-browser gate: ${ran} pairing(s) and ${engines.length} calls of three across ${engines.map((e) => e.name).join(', ')}${skipped.length ? `; skipped ${skipped.map((s) => s.name).join(', ')}` : ''}`);
+    console.log(`PASS cross-browser gate: ${ran} pairing(s), and ${engines.length} calls of three and rooms in which everyone sends to everyone, across ${engines.map((e) => e.name).join(', ')}${skipped.length ? `; skipped ${skipped.map((s) => s.name).join(', ')}` : ''}`);
   } finally {
     for (const engine of engines) await engine.browser.close().catch(() => {});
     if (torBrowser) await torBrowser.close().catch(() => {});

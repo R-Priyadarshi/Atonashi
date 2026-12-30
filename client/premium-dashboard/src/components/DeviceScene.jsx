@@ -10,7 +10,7 @@ const FILES = [
   { name: 'coast-2.jpg', mb: 3.1, photo: 'light' },
   { name: 'contract.pdf', mb: 0.6 },
   { name: 'letter.docx', mb: 0.4 },
-  { name: 'interview.mp4', mb: 46, film: true }
+  { name: 'concert.mp4', mb: 46, film: true }
 ];
 const CODE = '4V97\u00a0GNC8';
 const TOTAL_MB = FILES.reduce((sum, file) => sum + file.mb, 0);

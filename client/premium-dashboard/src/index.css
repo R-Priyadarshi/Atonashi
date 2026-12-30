@@ -37,8 +37,10 @@
   transition: transform 120ms, box-shadow 120ms, border-color 120ms, background 120ms;
 }
 
-.landing-button:hover:where(.atonashi-premium-landing *) {
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .landing-button:hover:where(.atonashi-premium-landing *) {
+    transform: translateY(-1px);
+  }
 }
 
 .landing-button-primary:where(.atonashi-premium-landing *) {
@@ -92,10 +94,12 @@ button:where(.atonashi-premium-landing *) {
   transition: transform 120ms, border-color 120ms, background 120ms, box-shadow 120ms;
 }
 
-button:hover:where(.atonashi-premium-landing *) {
-  transform: translateY(-1px);
-  border-color: rgba(27, 27, 36, 0.26);
-  box-shadow: rgba(17, 30, 44, 0.08) 0px 4px 10px;
+@media (hover: hover) {
+  button:hover:where(.atonashi-premium-landing *) {
+    transform: translateY(-1px);
+    border-color: rgba(27, 27, 36, 0.26);
+    box-shadow: rgba(17, 30, 44, 0.08) 0px 4px 10px;
+  }
 }
 
 button:active:where(.atonashi-premium-landing *) {
@@ -379,7 +383,9 @@ button:disabled:where(.atonashi-premium-landing *) {
   :is(.mech-piece, .mech-taken, .mech-missing, .mech-code i, .fact-arc, .plan .ink):nth-of-type(2) { --i: 1; }
   :is(.how-steps-three, .how-know-grid, .live-grid) > :nth-child(3),
   :is(.mech-piece, .mech-taken, .mech-missing, .mech-code i, .fact-arc, .plan .ink):nth-of-type(3) { --i: 2; }
-  :is(.how-know-grid, .live-grid) > :nth-child(4),
+  .live-grid[data-of="live"] > :nth-child(5) { --i: 1; }
+  .live-grid[data-of="live"] > :nth-child(6) { --i: 2; }
+  :is(.how-know-grid, .live-grid[data-of="ways"]) > :nth-child(4),
   :is(.mech-piece, .mech-taken, .mech-missing, .mech-code i, .fact-arc, .plan .ink):nth-of-type(4) { --i: 3; }
   :is(.mech-piece, .mech-taken, .mech-missing, .mech-code i, .fact-arc):nth-of-type(5) { --i: 4; }
   :is(.mech-piece, .mech-taken, .mech-missing, .mech-code i, .fact-arc):nth-of-type(6) { --i: 5; }
@@ -535,6 +541,12 @@ button:disabled:where(.atonashi-premium-landing *) {
     color: rgba(103, 232, 249, 0.86);
   }
 
+  /* The typeface of the headings has a narrow space: with its letters set closer, the words would
+     run into each other. */
+  :is(.landing-display, .landing-title, .landing-card-title, .how-step-content :is(h3, h4), .how-know-grid h4, .live-part h3, .how-section-heading h3, :is(.privacy-group, .index-group) h3, :is(.how-guide, .how-manual-card) > summary strong) {
+    word-spacing: 0.08em;
+  }
+
   .landing-display {
     font-family: "Sora", system-ui, sans-serif;
     font-size: clamp(3.1rem, 7vw, 7rem);
@@ -582,8 +594,10 @@ button:disabled:where(.atonashi-premium-landing *) {
     text-underline-offset: 4px;
   }
 
-  .landing-footer-link:hover {
-    color: #fff;
+  @media (hover: hover) {
+    .landing-footer-link:hover {
+      color: #fff;
+    }
   }
 
   .landing-button {
@@ -605,10 +619,7 @@ button:disabled:where(.atonashi-premium-landing *) {
       border-color 180ms ease,
       box-shadow 180ms ease,
       color 180ms ease;
-  }
-
-  .landing-button:hover {
-    transform: translateY(-1px);
+    -webkit-tap-highlight-color: transparent;
   }
 
   .landing-button-primary {
@@ -617,20 +628,10 @@ button:disabled:where(.atonashi-premium-landing *) {
     color: #03202e;
   }
 
-  .landing-button-primary:hover {
-    border-color: #8be5ff;
-    background: #8be5ff;
-  }
-
   .landing-button-secondary {
     border: 1px solid rgba(148, 163, 184, 0.22);
     background: transparent;
     color: rgba(248, 250, 252, 0.92);
-  }
-
-  .landing-button-secondary:hover {
-    border-color: rgba(148, 163, 184, 0.4);
-    background: rgba(255, 255, 255, 0.04);
   }
 
   /* Words alone, as on the quiet buttons of the app. */
@@ -640,8 +641,29 @@ button:disabled:where(.atonashi-premium-landing *) {
     color: rgba(203, 216, 230, 0.92);
   }
 
-  .landing-button-quiet:hover {
-    color: #fff;
+  /* Lit under a pointer. A phone would leave the last one pressed lit. */
+  @media (hover: hover) {
+    .landing-button:hover {
+      transform: translateY(-1px);
+    }
+
+    .landing-button-primary:hover {
+      border-color: #8be5ff;
+      background: #8be5ff;
+    }
+
+    .landing-button-secondary:hover {
+      border-color: rgba(148, 163, 184, 0.4);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .landing-button-quiet:hover {
+      color: #fff;
+    }
+  }
+
+  .landing-button:active {
+    transform: scale(0.985);
   }
 
   .landing-button-warm {
@@ -783,8 +805,8 @@ button:disabled:where(.atonashi-premium-landing *) {
     gap: 0.5rem;
     margin-top: 1.6rem;
   }
-  /* The second button has no edge to see: its words end where the row does. */
-  @media (min-width: 480px) {
+  /* The second button has no edge to see: its words end where the row does, once the two stand in a row. */
+  @media (min-width: 561px) {
     .hero-actions .landing-button-quiet {
       margin-right: -1.75rem;
     }
@@ -847,11 +869,18 @@ button:disabled:where(.atonashi-premium-landing *) {
   /* What the two devices show (DeviceScene): files going across, messages, a call or a screen,
      as an example. The four lie on one another, so the devices keep one size. */
   .scene-picks {
+    --between: 1.6rem;
     z-index: 1;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 0 1.6rem;
+    gap: 0 var(--between);
+  }
+  /* A short word is as easy to hit as a long one: each has half of the room beside it. */
+  .scene-picks button::before {
+    content: "";
+    position: absolute;
+    inset: 0 calc(var(--between) / -2);
   }
   .scene-picks button {
     position: relative;
@@ -871,9 +900,13 @@ button:disabled:where(.atonashi-premium-landing *) {
     cursor: pointer;
     transition: color 200ms ease;
   }
-  .scene-picks button:hover,
   .scene-picks button[aria-pressed="true"] {
     color: #fff;
+  }
+  @media (hover: hover) {
+    .scene-picks button:hover {
+      color: #fff;
+    }
   }
   .scene-turn {
     position: absolute;
@@ -1595,7 +1628,7 @@ button:disabled:where(.atonashi-premium-landing *) {
       margin-top: 1.1rem;
     }
     .scene-picks {
-      gap: 0 min(1.1rem, 3.4vw);
+      --between: min(1.1rem, 3.4vw);
       margin-top: 1.75rem;
     }
     /* Three over two */
@@ -1844,9 +1877,14 @@ button:disabled:where(.atonashi-premium-landing *) {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
-  /* The rows of messages in the first of them need this much. */
+  /* Six of them, and then four. */
+  @media (min-width: 1000px) {
+    .live-grid[data-of="live"] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
   @media (min-width: 1240px) {
-    .live-grid {
+    .live-grid[data-of="ways"] {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
@@ -2055,7 +2093,7 @@ button:disabled:where(.atonashi-premium-landing *) {
   }
   .fact-address span {
     overflow: hidden;
-    width: 16.4ch;
+    width: 18.4ch;
     border-right: 1.5px solid transparent;
     white-space: nowrap;
   }
@@ -2068,7 +2106,7 @@ button:disabled:where(.atonashi-premium-landing *) {
     font-weight: 700;
   }
   [data-play] .fact-address span {
-    animation: fact-type 1.5s steps(16) 500ms backwards, fact-caret 2.4s;
+    animation: fact-type 1.6s steps(18) 500ms backwards, fact-caret 2.4s;
   }
   [data-play] .fact-start {
     animation: arrive 320ms cubic-bezier(0.2, 0.7, 0.2, 1) 2.4s backwards, press 260ms ease 3.5s;
@@ -2200,9 +2238,15 @@ button:disabled:where(.atonashi-premium-landing *) {
   details[open] > summary > .how-manual-toggle {
     background-size: 0.8rem 1.5px, 1.5px 0;
   }
-  :is(details[open], details:hover) > summary > .how-manual-toggle {
+  details[open] > summary > .how-manual-toggle {
     border-color: rgba(103, 232, 249, 0.4);
     color: #cffafe;
+  }
+  @media (hover: hover) {
+    details:hover > summary > .how-manual-toggle {
+      border-color: rgba(103, 232, 249, 0.4);
+      color: #cffafe;
+    }
   }
   .how-guide-body,
   .how-manual-body {
@@ -2323,7 +2367,16 @@ button:disabled:where(.atonashi-premium-landing *) {
     border-radius: 16px;
     aspect-ratio: 16 / 9;
     background: linear-gradient(180deg, #0c1a29, #081320);
+  }
+  /* The same edge on every one, over what is drawn up to it */
+  .live-picture::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
     box-shadow: inset 0 0 0 1px rgba(160, 205, 235, 0.14);
+    pointer-events: none;
   }
   .live-messages {
     display: grid;
@@ -2547,6 +2600,368 @@ button:disabled:where(.atonashi-premium-landing *) {
     from { background-size: 0 100%; }
   }
 
+  /* Six more moments (MorePictures). Whatever is not in the drawing itself lies over it. */
+  .moment {
+    display: block;
+    grid-area: 1 / 1;
+    width: 100%;
+    height: 100%;
+  }
+  .moment * {
+    transform-box: view-box;
+  }
+
+  /* A thumb on the button of one phone, and the voice out of the other. */
+  .hold-phone,
+  .hold-other {
+    position: absolute;
+    display: grid;
+    justify-items: center;
+    border: 1.5cqi solid #04090f;
+    background: linear-gradient(180deg, #14354e, #0a1826 72%);
+    box-shadow: 0 0 0 1px rgba(190, 220, 240, 0.5), 0 14px 26px rgba(3, 10, 18, 0.55);
+    color: #eef6fc;
+  }
+  .hold-phone {
+    top: 8%;
+    left: 7%;
+    align-content: start;
+    gap: 2cqi;
+    width: 54%;
+    height: 120%;
+    border-radius: 6.5cqi;
+    padding: 3.4cqi 3cqi 0;
+    font-size: 3.5cqi;
+    line-height: 1.3;
+  }
+  .hold-other {
+    top: 16%;
+    right: 12%;
+    align-content: center;
+    gap: 2.6cqi;
+    width: 21%;
+    height: 68%;
+    border-width: 1.2cqi;
+    border-radius: 4.6cqi;
+  }
+  .hold-face {
+    overflow: hidden;
+    width: 13.5cqi;
+    height: 13.5cqi;
+    border-radius: 999px;
+  }
+  .hold-key {
+    display: grid;
+    width: 100%;
+    margin-top: 0.6cqi;
+    border: 1px solid transparent;
+    border-radius: 3cqi;
+    padding: 2.6cqi 0.5cqi;
+    background: #62d9ff;
+    color: #03202e;
+    font-size: 3.35cqi;
+    font-weight: 650;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .hold-key > span {
+    grid-area: 1 / 1;
+    align-self: center;
+  }
+  .hold-key > span:first-child {
+    opacity: 0;
+  }
+  .hold-other .voice {
+    --turn: 1.5s;
+    position: static;
+  }
+  .hold-hand {
+    position: relative;
+  }
+  .hold-sound {
+    fill: none;
+    stroke: #62d9ff;
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  .hold-sound:nth-of-type(2) {
+    opacity: 0.45;
+  }
+  [data-play] .hold-thumb {
+    animation: hold-thumb 1.5s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+  }
+  [data-play] .hold-key {
+    animation: hold-idle 1.45s step-end;
+  }
+  [data-play] .hold-key > span:first-child {
+    animation: stay 1.45s;
+  }
+  [data-play] .hold-key > span:last-child {
+    animation: appear 1ms 1.45s backwards;
+  }
+  [data-play] .hold-sound {
+    animation: appear 1ms 1.5s backwards, hold-sound 1.1s ease-in-out 1.5s infinite;
+  }
+  [data-play] .hold-sound:nth-of-type(2) {
+    animation-delay: 1.5s, 1.75s;
+  }
+  @keyframes hold-thumb {
+    from, 30% { transform: translate(34px, 46px); }
+    88% { transform: translate(3px, 3px); }
+  }
+  @keyframes hold-idle {
+    from { border-color: rgba(160, 205, 235, 0.24); background: #0e1e30; color: #eef6fc; }
+  }
+  @keyframes hold-sound {
+    50% { opacity: 0.15; }
+  }
+
+  /* It breathes, stirs once in a while, and the phone that watches shows how loud it is. */
+  .nursery-blanket {
+    transform-origin: 228px 140px;
+  }
+  .nursery-baby {
+    transform-origin: 163px 126px;
+  }
+  .nursery-mobile {
+    transform-origin: 212px 0;
+  }
+  .nursery-mouth {
+    transform-origin: 163px 120px;
+  }
+  .room-phone {
+    left: 4%;
+    width: 29%;
+  }
+  .room-phone .moment {
+    display: block;
+    height: auto;
+  }
+  .room-level {
+    position: absolute;
+    right: 8%;
+    bottom: 9%;
+    left: 8%;
+    overflow: hidden;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(4, 9, 15, 0.72);
+  }
+  .room-level i {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    background: #6ee7b7;
+    transform: translateX(-84%);
+  }
+  [data-play] .nursery-blanket {
+    animation: nursery-breath 3.6s ease-in-out infinite;
+  }
+  [data-play] .nursery-mobile {
+    animation: nursery-sway 5.4s ease-in-out infinite;
+  }
+  [data-play] .nursery-baby {
+    animation: nursery-stir 10.8s ease-in-out infinite;
+  }
+  [data-play] .nursery-mouth {
+    animation: nursery-mouth 10.8s ease-in-out infinite;
+  }
+  [data-play] .room-level i {
+    animation: room-level 10.8s linear infinite;
+  }
+  @keyframes nursery-breath {
+    50% { transform: scaleY(1.05); }
+  }
+  @keyframes nursery-sway {
+    from, to { transform: rotate(-3deg); }
+    50% { transform: rotate(3deg); }
+  }
+  @keyframes nursery-stir {
+    from, 38%, 74%, to { transform: none; }
+    44%, 60% { transform: rotate(-7deg) translateY(-1.5px); }
+    52%, 67% { transform: rotate(5deg); }
+  }
+  @keyframes nursery-mouth {
+    from, 40%, 70%, to { transform: none; }
+    46%, 58% { transform: scale(2.1, 3.6); }
+    52%, 64% { transform: scale(1.6, 1.8); }
+  }
+  @keyframes room-level {
+    from, 12%, 25%, 38%, 78%, to { background: #6ee7b7; transform: translateX(-84%); }
+    6%, 18%, 31% { transform: translateX(-76%); }
+    46% { background: #fbbf24; transform: translateX(-14%); }
+    52% { background: #fbbf24; transform: translateX(-38%); }
+    58% { background: #fbbf24; transform: translateX(-8%); }
+    66% { background: #fbbf24; transform: translateX(-46%); }
+  }
+
+  /* The outline finds the paper, holds still, and the page comes off the table flat. */
+  .scan-found path {
+    fill: rgba(98, 217, 255, 0.16);
+    stroke: #62d9ff;
+    stroke-width: 3;
+    stroke-linejoin: round;
+  }
+  .scan-found circle {
+    fill: #fff;
+    stroke: #0b8fb3;
+    stroke-width: 2;
+  }
+  .scan-name {
+    position: absolute;
+    right: 8.4%;
+    bottom: 6%;
+    width: 26.4%;
+    border-radius: 1.6cqi;
+    padding: 1.1cqi 0;
+    background: #06101a;
+    color: #eef6fc;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 3cqi;
+    line-height: 1.3;
+    text-align: center;
+  }
+  [data-play] .scan-found {
+    animation: scan-find 1.5s cubic-bezier(0.3, 0, 0.2, 1) 400ms backwards;
+  }
+  [data-play] .scan-found path {
+    animation: scan-hold 900ms ease-in-out 1.9s;
+  }
+  [data-play] .scan-flash {
+    animation: scan-flash 380ms ease-out 2.8s;
+  }
+  [data-play] .scan-page {
+    animation: scan-flat 1.1s cubic-bezier(0.3, 0, 0.15, 1) 3.1s backwards;
+  }
+  [data-play] .scan-name {
+    animation: arrive 320ms cubic-bezier(0.2, 0.7, 0.2, 1) 4.2s backwards;
+  }
+  @keyframes scan-find {
+    from { opacity: 0; transform: translate(26px, -16px) scale(1.14); }
+    45% { opacity: 1; transform: translate(-12px, 9px) scale(0.95); }
+  }
+  @keyframes scan-hold {
+    50% { fill: rgba(98, 217, 255, 0.4); stroke-width: 5; }
+  }
+  @keyframes scan-flash {
+    from { opacity: 0.8; }
+  }
+  @keyframes scan-flat {
+    from { opacity: 0; transform: matrix(1.2143, -0.1548, 0.119, 1.119, -206.5, 43.5); }
+    20% { opacity: 1; }
+  }
+
+  /* The paper comes out step by step, as it does. */
+  .print-line {
+    position: absolute;
+    top: 6%;
+    right: 4.5%;
+    left: 4.5%;
+    padding: 0;
+  }
+  .printer {
+    transform: translateY(1px);
+  }
+  [data-play] .print-line li:last-child {
+    animation-delay: 300ms;
+  }
+  [data-play] .print-line li:last-child::before {
+    animation: leave 4.5s 300ms;
+  }
+  [data-play] .print-line .live-once > span:first-child {
+    animation: stay 4.2s 300ms;
+  }
+  [data-play] .print-line .live-once > span:first-child b {
+    animation: press 260ms ease 1.5s;
+  }
+  [data-play] .print-line .live-once > span:last-child {
+    animation: appear 320ms ease 4.6s backwards;
+  }
+  [data-play] .print-sheet {
+    animation: print-out 2.5s steps(12) 1.9s backwards;
+  }
+  [data-play] .print-lamp {
+    animation: print-lamp 420ms step-end 1.8s 6;
+  }
+  @keyframes print-out {
+    from { transform: translateY(-68px); }
+  }
+  @keyframes print-lamp {
+    50% { fill: #1d4a3c; }
+  }
+
+  /* Three codes in turn, about three in two seconds. The last one is read by any camera. */
+  .light-code:not(:last-child) {
+    opacity: 0;
+  }
+  [data-play] .light-code {
+    animation: light-third 1.95s step-end 600ms 3;
+  }
+  [data-play] .light-code:nth-child(1) { animation-name: light-first; }
+  [data-play] .light-code:nth-child(2) { animation-name: light-second; }
+  [data-play] .light-fill {
+    animation: fill 5.85s steps(9) 600ms backwards;
+  }
+  .light-done {
+    stroke-dasharray: 1 2;
+  }
+  [data-play] .light-done {
+    animation: draw 320ms ease-out 6.6s backwards;
+  }
+  @keyframes light-first {
+    from { opacity: 1; }
+    33.34%, to { opacity: 0; }
+  }
+  @keyframes light-second {
+    from, 66.67%, to { opacity: 0; }
+    33.34% { opacity: 1; }
+  }
+  @keyframes light-third {
+    from { opacity: 0; }
+    66.67%, to { opacity: 1; }
+  }
+
+  /* First every road to the one that opened the room, then those between the others. */
+  .everyone-road {
+    fill: none;
+    stroke: #0b5f78;
+    stroke-width: 3.4;
+    stroke-linecap: round;
+    stroke-dasharray: 1 2;
+  }
+  .everyone-road[data-first] {
+    stroke: #fff7ec;
+  }
+  .everyone-going {
+    offset-path: path("M36 90h248");
+    offset-rotate: -90deg;
+    offset-distance: 100%;
+    opacity: 0;
+  }
+  [data-play] .everyone-road {
+    animation: draw 700ms cubic-bezier(0.4, 0, 0.3, 1) 2.2s backwards;
+  }
+  [data-play] .everyone-road[data-first] {
+    animation-delay: 500ms;
+  }
+  [data-play] .everyone-photo[data-at="3"] {
+    animation: pop 260ms cubic-bezier(0.2, 0.7, 0.2, 1) 3.3s backwards;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  [data-play] .everyone-going {
+    animation: everyone-going 1.7s cubic-bezier(0.5, 0, 0.3, 1) 3.9s;
+  }
+  [data-play] .everyone-photo[data-at="1"] {
+    animation: appear 200ms ease 5.5s backwards;
+  }
+  @keyframes everyone-going {
+    from { offset-distance: 0%; offset-rotate: 90deg; opacity: 0; }
+    10%, 92% { opacity: 1; }
+    to { offset-distance: 100%; offset-rotate: -90deg; opacity: 0; }
+  }
+
   /* Facts, each under a line of its own: a few words, then what they mean. */
   .fact-lines {
     display: grid;
@@ -2570,11 +2985,55 @@ button:disabled:where(.atonashi-premium-landing *) {
   .live-grid + .fact-lines {
     margin-top: var(--landing-block);
   }
+  .fact-toggle {
+    display: none;
+  }
+  @media (max-width: 699px) {
+    .fact-lines[data-folded] > div:nth-child(n + 4) {
+      display: none;
+    }
+    .fact-lines[data-folded] > div:nth-child(3) {
+      padding-bottom: 0.2rem;
+    }
+    .compare-all .fact-toggle {
+      margin-top: 1.4rem;
+    }
+    .fact-toggle {
+      display: flex;
+      width: 100%;
+    }
+  }
   .compare-all {
     margin-top: var(--landing-block);
   }
   .compare-all .fact-lines {
     margin-top: 1.4rem;
+  }
+  .compare-all dd {
+    line-height: 1.9;
+  }
+  .compare-all dd a {
+    display: inline-block;
+    color: inherit;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .compare-all dd a:not(:last-child)::after {
+    content: ",";
+  }
+  .compare-all dd a:active {
+    color: var(--landing-cyan);
+  }
+  /* High enough for a thumb. */
+  @media (pointer: coarse) {
+    .compare-all dd {
+      line-height: 2.4;
+    }
+  }
+  @media (hover: hover) {
+    .compare-all dd a:hover {
+      color: var(--landing-cyan);
+    }
   }
   @media (min-width: 700px) {
     .fact-lines {
@@ -2594,15 +3053,181 @@ button:disabled:where(.atonashi-premium-landing *) {
     }
   }
   @media (min-width: 1100px) {
+    .fact-lines-three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
     .fact-lines-four {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
 
+  /* Everything it does (EverythingSection): each group hangs on the line of the mark, with a
+     device at each end, that is drawn once the group is reached. */
+  .index-groups {
+    display: grid;
+    gap: clamp(2.5rem, 4vw, 3.5rem);
+    margin-top: var(--landing-block);
+  }
+  .index-group {
+    position: relative;
+    display: grid;
+    gap: 0.9rem 2.5rem;
+    padding-top: 2.2rem;
+  }
+  .index-group::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    inset-inline: 0;
+    height: 9px;
+    background:
+      radial-gradient(circle closest-side, var(--landing-cyan) 88%, transparent) left / 9px 9px no-repeat,
+      radial-gradient(circle closest-side, var(--landing-mint) 88%, transparent) right / 9px 9px no-repeat,
+      linear-gradient(90deg, rgba(98, 217, 255, 0.55), rgba(94, 234, 212, 0.55)) center / calc(100% - 9px) 1px no-repeat;
+  }
+  .index-group h3 {
+    margin: 0;
+    color: #fff;
+    font-family: "Sora", system-ui, sans-serif;
+    font-size: clamp(1.4rem, 2.2vw, 1.85rem);
+    font-weight: 650;
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+  }
+  .index-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .index-list li {
+    display: grid;
+    border-top: 1px solid var(--landing-line);
+  }
+  .index-list a {
+    display: grid;
+    align-content: center;
+    min-height: 2.9rem;
+    padding-block: 0.5rem;
+    color: inherit;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .index-list strong {
+    color: rgba(243, 248, 252, 0.96);
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .index-list a:active strong {
+    color: var(--landing-cyan);
+  }
+  /* The few words are for a page wide enough to be read across. */
+  .index-list span {
+    display: none;
+  }
+  @media (min-width: 700px) {
+    .index-list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0;
+      margin-inline: -0.9rem;
+    }
+    .index-list li {
+      border: 0;
+    }
+    .index-list a {
+      align-content: start;
+      gap: 0.25rem;
+      padding: 0.7rem 0.9rem;
+    }
+    .index-list strong {
+      justify-self: start;
+      font-size: 1rem;
+      font-weight: 650;
+    }
+    .index-list span {
+      display: block;
+      color: var(--landing-copy-soft);
+      font-size: 0.9rem;
+      line-height: 1.5;
+      text-wrap: balance;
+    }
+  }
+  @media (min-width: 1024px) {
+    .index-group {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+      align-items: start;
+    }
+    .index-group h3 {
+      position: sticky;
+      top: 7.5rem;
+      padding-top: 0.45rem;
+    }
+  }
+  .index-list :nth-child(3n + 2) { --across: 1; }
+  .index-list :nth-child(3n) { --across: 2; }
+  .index-list :nth-child(n + 4) { --down: 1; }
+  .index-list :nth-child(n + 7) { --down: 2; }
+  .index-list :nth-child(n + 10) { --down: 3; }
+  .landing-root[data-motion] .index-group {
+    opacity: 1;
+    transform: none;
+  }
+  .landing-root[data-motion] .index-group::before {
+    clip-path: inset(0);
+    transition: clip-path 1.1s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  .landing-root[data-motion] .index-group :is(h3, li) {
+    transition:
+      opacity 420ms ease-out calc(160ms + (var(--across, 0) + var(--down, 0)) * 70ms),
+      transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(160ms + (var(--across, 0) + var(--down, 0)) * 70ms);
+  }
+  @media screen {
+    .landing-root[data-motion] .index-group:not([data-shown])::before {
+      clip-path: inset(0 100% 0 0);
+    }
+    .landing-root[data-motion] .index-group:not([data-shown]) :is(h3, li) {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  /* The one under the pointer steps forward. */
+  @media (hover: hover) {
+    .index-list a {
+      transition: opacity 220ms ease;
+    }
+    .index-list strong {
+      background: linear-gradient(var(--landing-cyan), var(--landing-cyan)) 0 100% / 0 1px no-repeat;
+      transition: color 160ms ease, background-size 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .index-list a:hover strong {
+      color: var(--landing-cyan);
+      background-size: 100% 1px;
+    }
+    .index-list:has(a:hover) a:not(:hover) {
+      opacity: 0.5;
+    }
+  }
+
+  /* The entry of the guide that somebody was led to. */
+  .fact-lines > [id] {
+    scroll-margin-top: 7rem;
+    outline: none;
+    transition: background-color 0.9s ease, box-shadow 0.9s ease;
+  }
+  .fact-lines > [data-found] {
+    border-radius: 0.3rem;
+    background-color: rgba(98, 217, 255, 0.1);
+    box-shadow: 0 0 0 0.8rem rgba(98, 217, 255, 0.1);
+    transition-duration: 0.2s;
+  }
+
   /* Privacy (PrivacySection): three groups of promises, then their limits. */
   .privacy-groups {
     display: grid;
-    gap: clamp(2rem, 4vw, 3.25rem);
+    gap: 3.25rem;
     margin-top: var(--landing-block);
   }
   .privacy-group {
@@ -3019,9 +3644,13 @@ button:disabled:where(.atonashi-premium-landing *) {
     outline: 2px solid var(--landing-cyan);
     outline-offset: 2px;
   }
-  .mech-steps button:hover,
   .mech-steps li[data-current] button {
     color: #fff;
+  }
+  @media (hover: hover) {
+    .mech-steps button:hover {
+      color: #fff;
+    }
   }
   .mech-number {
     flex: none;

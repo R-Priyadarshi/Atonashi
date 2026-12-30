@@ -202,6 +202,52 @@ function metaThatLeavesNoRoom() {
   throw new Error('FAIL: could not build metadata near its limit');
 }
 
+// Stage 53: how long a word about the connection or a call may be, and what one guest of a room
+// sends another through the device that opened it: neither is a transfer, and neither ends the rest.
+async function testFrameLimits() {
+  const APP = 0x08;
+  const LIVE = 0x40;
+  const large = (flags, bytes, { own = true, short = 0 } = {}) => {
+    const frame = new Uint8Array(12 + bytes);
+    frame[0] = 0x05;
+    frame[1] = own ? 0x80 : 0x00;
+    frame[9] = flags;
+    new DataView(frame.buffer).setUint16(10, bytes - short);
+    return frame;
+  };
+  const pass = (bytes) => { const frame = new Uint8Array(bytes); frame[0] = 0x08; return frame; };
+  for (const [what, frame, fits] of [
+    ['a call and a screen described by a browser with many codecs', large(LIVE, 40_000), true],
+    ['the longest a frame can say', large(LIVE, 0xffff), true],
+    ['one whose length is not what it says', large(LIVE, 0xffff, { short: 1 }), false],
+    ['a large one that belongs to a transfer', large(LIVE, 40_000, { own: false }), false],
+    ['a large one of another kind', large(APP, 40_000), false],
+    ['a piece for another guest', pass(18), true],
+    ['a large piece for another guest', pass(200_000), true],
+    ['a piece that is for nobody', pass(17), false],
+  ]) {
+    const transport = new AtonashiTransport();
+    transport.onSend = () => {};
+    await transport.open();
+    const receiver = new AtonashiReceiver(transport);
+    const events = [];
+    let failed = '';
+    receiver.onSessionEvent = (event) => events.push(event);
+    receiver.onProtocolError = (reason) => { failed ||= reason; };
+    receiver.start();
+    try {
+      transport._handleIncoming(frame);
+    } catch (error) {
+      failed ||= error.message;
+    }
+    if (!failed !== fits) throw new Error(`FAIL: ${what}: ${failed || 'taken'}`);
+    if (frame[0] === 0x08 && events.length) throw new Error(`FAIL: ${what} is taken for a transfer`);
+    if (fits && frame[0] === 0x05 && events[0].meta.byteLength !== frame.byteLength - 12) throw new Error(`FAIL: ${what} did not come whole`);
+    receiver.destroy();
+    transport.destroy();
+  }
+}
+
 export async function runMetadataTest() {
   console.log('--- STARTING METADATA TEST ---');
   await runScenario({ passphrase: null });
@@ -260,6 +306,25 @@ export async function runMetadataTest() {
       if ('once' in metaObj) throw new Error('FAIL: once was sent on something that is not a message');
     },
   });
+  // Stage 53: with what it is, so that it can be named and measured before it is there.
+  for (const show of ['photo', 'video', 'recording', 'text', 'print']) {
+    await runScenario({
+      passphrase: null,
+      extraMeta: { kind: 'view', show },
+      check: (metaObj) => {
+        if (metaObj.show !== show) throw new Error(`FAIL: META says it is ${JSON.stringify(metaObj.show)}, not ${show}`);
+      },
+    });
+  }
+  for (const extraMeta of [{ kind: 'view', show: 'script' }, { kind: 'text', show: 'photo' }, { show: 'photo' }]) {
+    await runScenario({
+      passphrase: null,
+      extraMeta,
+      check: (metaObj) => {
+        if ('show' in metaObj) throw new Error(`FAIL: META says what ${JSON.stringify(extraMeta)} is`);
+      },
+    });
+  }
   await runScenario({
     passphrase: null,
     extraMeta: { kind: 'script' },
@@ -277,5 +342,6 @@ export async function runMetadataTest() {
       check: expectNoRun('the metadata had no room for it'),
     });
   }
+  await testFrameLimits();
   console.log('--- METADATA TEST PASSED ---');
 }

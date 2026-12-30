@@ -29,6 +29,8 @@ const ALLOWED = new RegExp(
   `(?<![A-Za-z])(?:${SAME_EVERYWHERE.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/-/g, '[-\u2011]')).join('|')})(?![A-Za-z])`,
   'g',
 );
+// What a printer's list calls a sheet says nothing of what is on it, or in which language (client/print-only.js).
+const PRINT_JOB = 'Page';
 const ENGLISH = /[A-Za-z]{2,}/;
 // A text that was translated may still hold what filled its places: a file's name, a state
 // such as "checking". English words such as these are left only where a sentence was not.
@@ -48,6 +50,7 @@ async function main() {
   const translate = translator(catalogue.default, catalogue.place, catalogue.parts);
   const left = [];
   for (const [text, where] of Object.entries(seen)) {
+    if (text === PRINT_JOB && where.endsWith('> title')) continue;
     const out = translate(text);
     let rest = out.replace(ALLOWED, ' ');
     if (NAMES) rest = rest.replace(NAMES, ' ');

@@ -177,7 +177,7 @@ function sanitizeMeta(value) {
   if (value.kind === 'text' && value.once === true) out.once = true;
   // Stage 45: what a thing to see once is, so that its row can say so while it arrives. The
   // receiving device still goes by the bytes.
-  if (value.kind === 'view' && ['photo', 'video', 'recording', 'text'].includes(value.show)) out.show = value.show;
+  if (value.kind === 'view' && ['photo', 'video', 'recording', 'text', 'print'].includes(value.show)) out.show = value.show;
   // Stage 33: the accepted offer a file is sent under, or the offer itself.
   if (typeof value.offer === 'string' && /^[0-9a-f]{32}$/.test(value.offer)) out.offer = value.offer;
 
@@ -322,6 +322,7 @@ class AtonashiSender {
         ...(Number.isSafeInteger(m.off) ? { off: m.off, total: m.total } : null),
         ...(m.kind ? { kind: m.kind } : null),
         ...(m.once ? { once: true } : null),
+        ...(m.show ? { show: m.show } : null),
         ...(m.offer ? { offer: m.offer } : null),
       };
       // The run totals are the first thing to go when the metadata would not fit: the

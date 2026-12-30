@@ -2,6 +2,114 @@
 
 Entries before 27 December 2026 call the app by its first name, Ephera.
 
+## 2026-12-30
+
+### Everyone to everyone, paper, light, and new ways to call (Stage 53)
+
+- **Everyone sends to everyone.** In a room of several, each guest could send only to the device that made
+  it. One tick there connects them all with each other. Every guest is asked first, and told what the others
+  will see of it. What two of them cannot send directly goes through the device that made the room, sealed
+  so that it cannot read it, and each pair has its own security code.
+- **Scan a paper.** The camera shows where it sees the paper and takes the page once it is held still. It is
+  laid flat and cleaned of shadows, up to 50 pages become one PDF, and two sides of a card share a page in
+  their real size. What you black out is black for good, and words can be written across every page. The PDF
+  says nothing of who made it, when or with what, and nothing is saved to the gallery.
+- **Print, but don't keep.** With Print only ticked, the other device can print a photo, a text or a PDF,
+  and no file is saved there. A print window can make a PDF as well; the page says so.
+- **Send by light.** One screen flashes codes and the other device's camera reads them, with no Wi-Fi, no
+  Bluetooth and no cable: a text, a document or a small photo, up to 2 MB. A tick makes it three flashes a
+  second, for people whom flickering light can make unwell.
+- **Hold to talk.** A walkie-talkie for two or for all: they answer once, and hear you while you hold the
+  button, and only then.
+- **Watch a room.** A device left where a baby sleeps shows the room on another one, live. It is begun on the
+  device in the room, whose screen stays dark. The other one hears a sound when it gets loud there, is
+  told when the battery runs low, and hears an alarm when the connection breaks; it goes on by itself once that is
+  back. Through Atonashi's relay it lasts an hour at most, and it says so. It is no safety device.
+- **Disguise my voice.** In a call, a voice note or a video, the voice is made anew on the device, with a pitch and
+  a mouth that belong to nobody. That makes it much harder to recognise, not impossible: a program that knows voices
+  found the right one of 40 people 98 times in 100 before, and 15 times after.
+- **Subtitles.** What is said in a call is written down on the device, with who said it, in seventeen languages.
+  No voice is sent anywhere for it. It takes Chrome on a computer in the call; the other devices can read
+  along.
+- **A small window that stays on top,** so that a call goes on beside other work, and the full screen for the
+  others' cameras. The buttons of a headset mute and hang up.
+- **The line between the devices.** The top of the dashboard draws this device, the other ones and the line between
+  them as they are at this moment. It grows as they come together, what is sent runs along it, faster where it goes
+  faster, and in a call each voice swings it from its own side. A small square on it is a relay. With nothing on its way
+  it is still.
+- **Drawings for every way to connect, send and talk,** made of what the app's mark is made of. Each plays once as it
+  comes into view, and a device set to less motion sees it finished. What is so is said in words with a dot or a tick,
+  in place of pills.
+- **A device nearby is asked at the top of the page,** where it is drawn, and both sides are told there. Whoever asked can
+  take it back there.
+- **Everything it does, on the landing page.** 66 things by name and in a few words, each one press away from how it
+  works. The comparison lists them all as well.
+- **It works without internet as well.** Two devices that connect with no server in reach can scan a paper,
+  call with a disguised voice and watch a room like any others. What that takes is fetched while there is
+  still a network.
+- **A call fits a low window.** The picture stands beside the rest there, and the button to hold and the one that
+  ends the call are always in sight. Several faces are arranged by the shape of the space there is.
+- **Everything is nearer on a phone.** Once two devices are connected, three buttons right under the question lead to
+  sending, receiving and calling. The card with the security code gets short once the code is checked, and the landing page
+  shows the first three lines of its long lists and the rest at a press.
+- **A press shows what comes of it.** On a phone, and on a computer once the page was scrolled, the result was often
+  out of sight. Now the page goes with it: to the top for a new step, to Send once something is chosen, and to the
+  file on its way after Send. A code or a camera comes into view whole, and the button says "Copied" or "Sent". What
+  stands in the way is said beside the button, and a code whose room is gone no longer seems to do nothing.
+- **Buttons stay where they are.** In a call on a computer each press on Mute made the window a line taller, and on a phone
+  another button came to lie under the finger when a screen was shown. A button that is switched on and off now keeps
+  its place, and so does everything beside it. A second press out of habit presses nothing else either: on a phone,
+  whoever pressed Answer twice had hung up.
+- **"Hide my address" says what is so.** Whoever ticked it, went to another page and came back with the Back button
+  found it ticked in Chrome and in Safari, on a page that did not hide the address. A page opened again starts afresh
+  now, with nothing ticked that does not hold.
+- **The browser is told to keep nothing.** On its own Chrome wrote what was typed into the activity search, and the names
+  and folders of chosen files, to its files on the disk. It also took the passphrase for a password it could save, and the
+  key for that was still in the address bar after a Quick exit. None of this is left, as a search of whole Chrome and
+  Firefox profiles showed. And no field asks for a spelling check any more, since some browsers do that on a server.
+- **What stays in the browser's own history is said:** the link of an invite you open. The join code leaves no such link.
+- **A phone keeps calm.** The last button pressed no longer stays lit, an iPhone does not zoom into the page when a field
+  is tapped, and two quick taps on a button zoom nowhere. Zooming with two fingers works as before.
+- **A camera that was refused or turned off starts again right there.** The windows for a photo, a paper, light and a
+  room said "try again" and had no button for it. They have one now, and what was read or scanned by then stays. In place
+  of a black box a small drawing shows whether a camera is on its way or off.
+- **A call can be answered whatever is open.** While a paper was scanned or a note written, a call rang and could not be
+  answered before that window was closed. Now it rings over the window and goes on beside it, and the buttons of both can be
+  pressed. It takes no press in its first moment, so that one meant for something else does not turn the microphone on.
+- **A call says how it ended.** It used to be gone from one moment to the next, with the reason far down in the list.
+  Now the reason stands in its place for a while. A missed call stays until you put it away, with who called and when.
+- **An open window hides nothing that waits for you.** Files on offer, a message or a device nearby that asks stood behind
+  it, unseen until it was closed. Each is told over the window now, and waits on the page.
+- **A grey button says what it waits for.** With the last of the seven words of a sealed note or file misspelt, Open stayed
+  grey and nothing said why, and so did Done when the corners set by hand made no page.
+- **A recording keeps the screen on,** and whoever speaks a voice note sees the voice swing the line (not on an iPhone).
+- **The first word is heard.** In Chrome and Edge on a computer the first second of a call, a voice note or a video could
+  be lost while a headset or loudspeaker woke up, and all of it when the sound output hung. What you say no longer waits
+  for that, and a call there says when nothing can be heard on this device.
+- **A held note comes back.** In a call over a weak connection a steady sound, such as a long whistle or a drum loop, could
+  be taken for a howl again and again and stay almost silent for minutes. It is recognised now, and left as loud as it is.
+  Voices were not affected.
+- **A room with all nine devices.** With several connected the page speaks of all of them: how many are ready, who has
+  still to accept, "Verified on 7 of 8 devices". A full room says that it is full. In a call of several, one's own picture
+  no longer lies over somebody else's face, and on a phone the names in the list of devices keep to one line.
+- **Easier to read, and to hear read out.** The names of files that somebody offers are shown in full on a phone, so what
+  kind of file is about to come can be seen before Accept. What cannot be used yet is grey as before, but clear enough to
+  read. A screen reader says whose progress a bar shows, and what a QR code is for.
+- **More room beside a call.** On a phone with two cameras a call took so many lines that the shared page was left with a
+  seventh of the screen, and held sideways it lay on two of the page's buttons. It has one line of buttons there now, and
+  the page has twice the room. **Switch camera** is under the call's **More** while the page is open.
+- **A single file on offer** has its name and size written once, and not twice.
+- **It fits a window of any width.** On the landing page **Join with a code** stood 14 pixels off its middle, and out of the
+  page, in windows from 480 to 560 pixels. Both pages are tried at fifty widths now, in both languages.
+- **The windows keep still.** Title and main button stay where they are from step to step, no button lies over a
+  picture, and on a phone held sideways the picture has one side and the buttons have the other.
+- **A row says what is coming.** For something to see once, the other device said "A photo to see once" whatever it
+  was, and refused a video or a recording above 25 MB although up to 100 MB is allowed.
+- **Two that call each other at the same moment** end in one call.
+- **A page that did not load completely says so in Firefox too.** With a part lost on the way it could stay
+  there with buttons that did nothing, and without a word.
+- **All of it in Hindi too,** and in the pictures, the guide, the comparison, the Privacy page and the Terms.
+
 ## 2026-12-27
 
 ### Write and draw on one page, and words for three people (Stage 52)

@@ -92,7 +92,9 @@ export class PhotoEditor {
     this.onState = onState;
     this.canvas = $('editor-canvas');
     this.ctx = this.canvas.getContext('2d');
+    this.titleEl = $('editor-title');
     this.countEl = $('editor-count');
+    this.nameEl = $('editor-name');
     this.hintEl = $('editor-hint');
     this.undoBtn = $('editor-undo');
     this.prevBtn = $('editor-prev');
@@ -101,6 +103,7 @@ export class PhotoEditor {
     this.cancelBtn = $('editor-cancel');
     this.smallerInput = $('editor-smaller');
     this.tools = Array.from(root.querySelectorAll('input[name="editor-tool"]'));
+    this.boxesOnly = false;
     this.items = [];
     this.index = 0;
     this.bitmap = null;
@@ -174,8 +177,13 @@ export class PhotoEditor {
     return this.root.open;
   }
 
-  edit(files, opener) {
+  /** With `boxesOnly`, for a page of a scan, there is only the black, and its boxes come back. */
+  edit(files, opener, { boxesOnly = false } = {}) {
     if (this.isOpen) this.end(new Map());
+    this.boxesOnly = boxesOnly;
+    this.titleEl.textContent = boxesOnly ? 'Black out' : 'Black out or crop';
+    this.tools[0].closest('.segmented').hidden = boxesOnly;
+    this.smallerInput.closest('.check').hidden = boxesOnly;
     this.items = files.map((file) => ({ file, actions: [] }));
     this.index = 0;
     this.opener = opener || null;
@@ -197,7 +205,8 @@ export class PhotoEditor {
     this.draw();
     const { file } = this.item;
     const many = this.items.length > 1;
-    this.countEl.textContent = many ? `${file.name} · ${index + 1} of ${this.items.length}` : file.name;
+    this.countEl.textContent = many ? `${index + 1} of ${this.items.length}` : '';
+    this.nameEl.textContent = many ? ` · ${file.name}` : file.name;
     this.prevBtn.hidden = !many;
     this.nextBtn.hidden = !many;
     this.prevBtn.disabled = index === 0;
@@ -288,6 +297,10 @@ export class PhotoEditor {
     this.doneBtn.disabled = true;
     for (const item of this.items) {
       if (item.failed || (!item.actions.length && !smaller)) continue;
+      if (this.boxesOnly) {
+        changed.set(item.file, PhotoEditor.settle(item.actions).boxes);
+        continue;
+      }
       let bitmap = null;
       try {
         bitmap = await createImageBitmap(item.file, { imageOrientation: 'from-image' });

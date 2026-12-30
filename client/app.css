@@ -40,10 +40,15 @@
   --accent-bright: #8be5ff;
   --accent-ink: #03202e;
   --mint: #5eead4;
+  /* What runs along the thread (thread.js) */
+  --spark: #f2fbff;
   --ok: #6ee7b7;
   --ok-ink: #03251a;
   --warn: #fbbf77;
   --danger: #ff9b9b;
+
+  /* How much is left of what cannot be used at the moment: grey, and still to be read. */
+  --off: 0.5;
 
   --ok-wash: rgba(110, 231, 183, 0.12);
   --warn-wash: rgba(251, 191, 119, 0.12);
@@ -64,6 +69,8 @@
      this site (fonts.css). */
   --font-sans: system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* The name and the headings, as on the landing page */
+  --font-head: "Sora", var(--font-sans);
 }
 
 /* Stage 40: the app follows the device. Light when it is set to light, and stronger lines
@@ -96,10 +103,12 @@
     --accent-bright: #005f84;
     --accent-ink: #ffffff;
     --mint: #0f766e;
+    --spark: #003d57;
     --ok: #047857;
     --ok-ink: #ffffff;
     --warn: #a15000;
     --danger: #c0262d;
+    --off: 0.6;
 
     --ok-wash: rgba(4, 120, 87, 0.1);
     --warn-wash: rgba(161, 80, 0, 0.1);
@@ -123,6 +132,7 @@
     --line-strong: rgba(160, 205, 235, 0.7);
     --text-soft: #dce8f2;
     --text-dim: #c4d3e0;
+    --off: 0.7;
   }
 }
 
@@ -132,6 +142,7 @@
     --line-strong: rgba(110, 85, 52, 0.7);
     --text-soft: #2f2a24;
     --text-dim: #3f382f;
+    --off: 0.7;
   }
 }
 
@@ -195,6 +206,17 @@ li,
 dd,
 label {
   text-wrap: pretty;
+}
+
+/* Two quick presses are two presses, and no phone zooms into the page for them. */
+a,
+button,
+label,
+summary,
+input,
+select,
+textarea {
+  touch-action: manipulation;
 }
 
 [hidden] {
@@ -279,7 +301,8 @@ html:lang(hi) :not([translate="no"], [translate="no"] *) {
 
 /* Its marks stand above and below the letters: in lines as close as an English heading's they
    run into each other. */
-html:lang(hi) :is(h1, h2, h3, h4) {
+html:lang(hi) :is(h1, h2, h3, h4),
+html:lang(hi) :is(.btn, .chip, .conn-copy, .thread-name) {
   line-height: 1.32;
 }
 
@@ -356,9 +379,10 @@ body.body-shell-dashboard {
 }
 
 .topbar-name {
+  font-family: var(--font-head);
   font-size: 1.05rem;
   font-weight: 650;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 .conn-pill {
@@ -368,10 +392,7 @@ body.body-shell-dashboard {
   min-width: 0;
   min-height: var(--tap);
   margin-left: auto;
-  padding: 6px 14px;
-  border: var(--hairline) solid var(--line);
-  border-radius: 999px;
-  background: var(--inset);
+  padding: 6px 10px;
 }
 
 .conn-dot {
@@ -430,9 +451,15 @@ body.body-shell-dashboard {
 /* A quiet button has no edge to see: at the end of a row, its words end where the row does. */
 .topbar-actions,
 .card-head-side > .btn-quiet,
-.devices-head > .btn-quiet,
-.sheet-head > .btn-quiet {
+.devices-head > .btn-quiet {
   margin-right: -16px;
+}
+
+/* A window can be as wide as the screen: the ring round this one, once it has the focus, has to
+   fit beside it. */
+.sheet-head > .btn-quiet {
+  margin-right: -10px;
+  padding-inline: 10px;
 }
 
 /* A button's shorter label, for a narrow bar. Each label is a whole phrase, because another
@@ -691,7 +718,8 @@ body.body-shell-dashboard {
   gap: 0;
 }
 
-.screen-view:fullscreen > :not(.screen-video) {
+/* On the whole display it is all there is to see, but for what cannot wait (placeOverAll). */
+.screen-view:fullscreen > :not(.screen-video, .is-ringing, .call-over, .idle-warning) {
   display: none;
 }
 
@@ -735,11 +763,12 @@ body.body-shell-dashboard {
   overscroll-behavior: none;
 }
 
-/* A call lies beside the page, and beside a screen being watched, and covers neither: at the side
-   of a wide window, at the foot of any other. */
+/* A call lies beside the page, beside a screen being watched and beside what an open window (.sheet)
+   shows, and covers none of them: at the side where it is wide, at the foot of any other. */
 @media (min-width: 1000px) and (min-aspect-ratio: 8/5) {
   .board-view:has(~ .call-view:not([hidden])),
-  .screen-view:not(:fullscreen):has(~ .call-view:not([hidden])) {
+  .screen-view:not(:fullscreen):has(~ .call-view:not([hidden])),
+  .sheet:has(> :is(.is-beside, .call-over):not([hidden])) {
     padding-right: 452px;
   }
 }
@@ -751,6 +780,10 @@ body.body-shell-dashboard {
 
   .screen-view:not(:fullscreen) {
     padding-bottom: calc(16px + var(--call-room, 0px));
+  }
+
+  .sheet:has(> :is(.is-beside, .call-over):not([hidden])) {
+    --below: var(--call-room, 0px);
   }
 }
 
@@ -1261,26 +1294,28 @@ body.body-shell-dashboard {
    its buttons, and what it has to tell. */
 @media (max-width: 999.98px), not all and (min-aspect-ratio: 8/5) {
   .call-view.is-beside {
+    --pad: 10px;
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 10px;
   }
 
   .is-beside .call-media {
-    flex: 0 0 clamp(80px, min(24.6vw, 15.6vh), 160px);
+    flex: 0 0 clamp(60px, min(24.6vw, 15.6vh, 100vw - 300px), 160px);
+    align-self: center;
+    min-height: 0;
     max-height: none;
   }
 
   .is-beside .call-media:not(.is-self-only) .call-self,
   .is-beside:not(.is-telling) .call-state,
-  .is-beside .call-people {
+  .is-beside .call-people,
+  .is-beside .call-loud {
     display: none;
   }
 
   .is-beside .call-bar {
     flex: 1;
-    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
     min-width: 0;
   }
@@ -1312,12 +1347,23 @@ body.body-shell-dashboard {
   }
 
   .is-beside .call-actions {
-    gap: 6px;
+    gap: 5px;
   }
 
   .is-beside .call-actions .btn {
-    padding: 0 4px;
-    font-size: 0.88rem;
+    min-width: min-content;
+    padding: 0 3px;
+    font-size: 0.85rem;
+  }
+
+  /* A word of two letters is no smaller to press, right beside the button that ends the call. */
+  .is-beside #call-more {
+    min-width: 46px;
+  }
+
+  .is-beside .btn.call-hold {
+    min-height: var(--tap);
+    font-size: 0.95rem;
   }
 }
 
@@ -1341,9 +1387,23 @@ body.body-shell-dashboard {
   }
 }
 
-/* On the smallest phones the page, or the screen, needs the room a face would take. */
+/* One line of buttons, as the page, or the screen, needs the room: longer words take two in theirs. */
+@media (min-width: 359.98px) {
+  .is-beside .call-actions:has(> .call-hold[hidden]) {
+    flex-wrap: nowrap;
+  }
+}
+
+@media (min-width: 560.02px) and (max-width: 999.98px), (min-width: 560.02px) and (max-aspect-ratio: 1599/1000) {
+  .call-view.is-beside {
+    width: 480px;
+  }
+}
+
+/* On the smallest phones the page, or the screen, needs the room a face would take, and that of
+   More, which is there once the page is put away. */
 @media (max-width: 349.98px) and (max-height: 620px) {
-  .is-beside .call-media {
+  .is-beside :is(.call-media, #call-more, .call-more) {
     display: none;
   }
 }
@@ -1365,17 +1425,18 @@ body.body-shell-dashboard {
   }
 
   .call-view.is-beside {
+    --pad: 6px;
     bottom: 10px;
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
     width: 14.5rem;
-    padding: 6px;
   }
 
   .is-beside .call-actions .btn {
     padding: 0 3px;
     font-size: 0.82rem;
+    line-height: 1.25;
   }
 
   .is-beside .call-media {
@@ -1392,6 +1453,26 @@ body.body-shell-dashboard {
     display: none;
   }
 
+  /* What More holds has no room here: it is there with the phone upright, or the page put away. The
+     button to hold and the one that ends it share a line. */
+  .is-beside :is(#call-more, .call-more) {
+    display: none;
+  }
+
+  .is-beside .call-actions {
+    flex-wrap: nowrap;
+  }
+
+  .is-beside .btn.call-hold {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .is-beside .call-hold:not([hidden]) ~ .btn {
+    flex: none;
+    max-width: 45%;
+  }
+
   .board-view:not([hidden]) ~ .is-beside {
     right: auto;
     left: 16px;
@@ -1400,11 +1481,38 @@ body.body-shell-dashboard {
   .board-view:not([hidden]) ~ .is-beside .call-media {
     display: none;
   }
+
+  /* Under an open window, which needs the height, it is one row. */
+  .sheet > :is(.is-beside, .call-over) {
+    left: 16px;
+    width: auto;
+  }
+
+  .sheet > .is-beside,
+  .sheet > .is-beside .call-bar {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .sheet > .is-beside .call-media {
+    width: 64px;
+  }
+
+  .sheet > .is-beside .call-copy {
+    flex: 1;
+    min-width: 0;
+    padding-left: 4px;
+  }
+
+  .sheet > .is-beside .call-actions .btn {
+    padding-inline: 12px;
+  }
 }
 
 /* Between the tools and the call there is room for two lines more on all but the lowest screens. */
 @media (max-height: 500px) and (min-height: 350px) and (min-width: 530px) and (max-width: 999.98px) {
-  .is-beside .call-notice p {
+  .is-beside .call-says p {
     -webkit-line-clamp: 3;
   }
 }
@@ -1427,29 +1535,55 @@ body.body-shell-dashboard {
 
 /* Docked at the foot of the window, so the page stays in use during a call: above a screen
    being watched, below the idle warning. */
-.call-view {
+.call-view,
+.call-over {
+  --pad: 14px;
+  --foot: 16px;
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  bottom: calc(var(--foot) + var(--lift, 0px));
   z-index: 65;
   display: grid;
   gap: 12px;
   width: min(420px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-  padding: 14px;
+  max-height: calc(100dvh - 2 * var(--foot) - var(--lift, 0px));
+  padding: var(--pad);
+  overflow-y: auto;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
   background: var(--surface-top);
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
 }
 
+.call-view {
+  scroll-padding-bottom: calc(var(--tap) + 24px);
+}
+
+/* Why a call is over, in its place. */
+.call-over {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.call-view:has(.call-hold:not([hidden])) {
+  scroll-padding-bottom: calc(2 * var(--tap) + 48px);
+}
+
+/* Above the keyboard of a phone, where one is open. */
 .call-view.is-ringing {
+  --lift: var(--keyboard, 0px);
   border-color: color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
+.call-view.is-new {
+  pointer-events: none;
+}
+
+/* In a low window the picture gives way to what stands below it. */
 .call-media {
   position: relative;
-  min-height: 0;
+  place-self: stretch;
+  min-height: 90px;
   aspect-ratio: 4 / 3;
   max-height: 50dvh;
   overflow: hidden;
@@ -1460,8 +1594,7 @@ body.body-shell-dashboard {
 /* The cameras of the others, in as many columns as show them largest (arrangeFaces). */
 .call-faces {
   display: grid;
-  grid-template-columns: repeat(var(--across, 1), minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
+  grid-template: repeat(var(--down, 1), minmax(0, 1fr)) / repeat(var(--across, 1), minmax(0, 1fr));
   gap: 2px;
   height: 100%;
 }
@@ -1479,6 +1612,7 @@ body.body-shell-dashboard {
   right: 8px;
   bottom: 8px;
   width: 30%;
+  max-height: calc(100% - 16px);
   aspect-ratio: 3 / 4;
   border: 1px solid var(--line-bright);
   border-radius: var(--radius-sm);
@@ -1486,11 +1620,18 @@ body.body-shell-dashboard {
   object-fit: cover;
 }
 
+/* Among several others it is smaller, and lies in the corner their pictures leave free. */
+.call-media.is-group .call-self {
+  width: 22%;
+  aspect-ratio: 4 / 3;
+}
+
 /* With only this device's camera on, its picture takes the whole space. */
 .call-media.is-self-only .call-self {
   inset: 0;
   width: 100%;
   height: 100%;
+  max-height: none;
   aspect-ratio: auto;
   border: 0;
   border-radius: 0;
@@ -1503,7 +1644,8 @@ body.body-shell-dashboard {
 }
 
 .call-bar {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
 }
 
@@ -1511,6 +1653,7 @@ body.body-shell-dashboard {
   margin: 0;
   font-weight: 600;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .call-clock {
@@ -1538,6 +1681,49 @@ body.body-shell-dashboard {
 
 .call-notice p {
   margin: 0;
+}
+
+/* The thread between them, with what is said on it (thread.js). With a picture, or little room, it is left out. */
+.call-line {
+  --middle: 24px;
+  position: relative;
+  height: calc(2 * var(--middle));
+  margin-inline: 8px;
+}
+
+.call-line[hidden],
+.call-media:not([hidden]) ~ .call-bar .call-line,
+.is-beside .call-line {
+  display: none;
+}
+
+.call-line::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--middle) - 1px);
+  inset-inline: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, var(--accent), var(--mint));
+  opacity: 0.4;
+}
+
+/* Its two ends: this device and theirs. */
+.call-line::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--middle) - 5px);
+  inset-inline: -5px;
+  height: 10px;
+  background:
+    radial-gradient(circle closest-side, var(--accent) 92%, transparent) left / 10px 10px no-repeat,
+    radial-gradient(circle closest-side, var(--mint) 92%, transparent) right / 10px 10px no-repeat;
+}
+
+@media (max-height: 520px) {
+  body:not(.small-window) .call-line {
+    display: none;
+  }
 }
 
 /* Who is in the call, on the device that joins several (Stage 49). */
@@ -1577,23 +1763,339 @@ body.body-shell-dashboard {
   grid-row: 1 / span 2;
 }
 
+/* Where a window is too low for all of the call, the rest moves under these, which stay in sight. */
 .call-actions {
+  position: sticky;
+  bottom: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  background: var(--surface-top);
+  box-shadow: 0 var(--pad) 0 var(--surface-top);
 }
 
 .call-actions .btn {
   flex: 1 1 auto;
+  padding-inline: 10px;
 }
 
 @media (max-width: 560px) {
-  .call-view {
+  .call-view,
+  .call-over {
+    --foot: 12px;
     left: 12px;
     right: 12px;
-    bottom: 12px;
     width: auto;
   }
+}
+
+/* ---------- Hold to talk, subtitles, the small window, a room (Stage 53) ---------- */
+
+.btn.call-hold {
+  flex-basis: 100%;
+  min-height: 64px;
+  font-size: 1.05rem;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.call-hold[aria-pressed="true"] {
+  --lit: var(--accent);
+  --lit-line: transparent;
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.call-more {
+  display: grid;
+  gap: 2px;
+  padding-top: 6px;
+  border-top: var(--hairline) solid var(--line);
+}
+
+.call-more .actions > .btn {
+  flex: 1 1 0;
+  padding-inline: 8px;
+}
+
+.call-more .actions {
+  padding-top: 6px;
+}
+
+.call-more .hint {
+  margin: 0 0 6px;
+}
+
+.call-subtitles {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.call-subtitles .check {
+  flex: none;
+}
+
+.call-subtitles select {
+  min-width: 0;
+  max-width: 60%;
+}
+
+/* The last lines, as large as they can be read from where one sits in a call. */
+.call-words {
+  display: grid;
+  gap: 4px;
+  max-height: 34dvh;
+  overflow-y: auto;
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
+.call-words p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.call-words b {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+/* How loud the room is lies behind the mark it is measured against. */
+.loud-scale {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.loud-scale input[type="range"] {
+  position: relative;
+  width: 100%;
+  margin: 0;
+}
+
+.loud-level {
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 22px;
+  margin-top: -11px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 34%, transparent);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.call-loud .field-label {
+  margin-bottom: 0;
+}
+
+/* In a low window the picture stands beside the rest, not above it, and what More holds takes the
+   place of how loud a room is. */
+@media (max-height: 640px) {
+  .call-view:has(> .call-bar > .call-more:not([hidden])) .call-loud {
+    display: none;
+  }
+}
+
+@media (max-height: 500px) {
+  .call-view,
+  .call-over {
+    --pad: 10px;
+    --foot: 10px;
+  }
+
+  .call-copy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
+  }
+
+  .call-says {
+    grid-column: 1 / -1;
+  }
+
+  :is(.call-title, .call-says) {
+    line-height: 1.35;
+  }
+
+  .call-bar {
+    gap: 8px;
+  }
+
+  .btn.call-hold {
+    min-height: var(--tap);
+    padding: 0 8px;
+    font-size: 0.95rem;
+  }
+
+  .call-more {
+    padding-top: 2px;
+  }
+
+  .call-more .actions {
+    padding-top: 4px;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 530px) {
+  .call-view:where(:not(.is-beside):has(> .call-media:not([hidden]))) {
+    width: min(45rem, calc(100vw - 32px));
+  }
+
+  .call-view:not(.is-beside):has(> .call-media:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) 16rem;
+  }
+
+  .call-view:not(.is-beside) > .call-media {
+    position: sticky;
+    top: 0;
+    max-height: calc(100dvh - 22px - 2 * var(--pad));
+  }
+
+  .call-view:not(.is-beside) > .call-media:not([hidden]) ~ .call-bar {
+    grid-area: 1 / 2;
+    align-self: center;
+  }
+
+  .call-view:not(.is-beside) > .call-media:not([hidden]) + .call-words:not([hidden]) + .call-bar {
+    grid-row: 1 / span 2;
+  }
+}
+
+/* On the smallest phones held sideways the button to hold comes before the tick. */
+@media (max-height: 349.98px) and (min-width: 530px) {
+  .call-loud .check {
+    display: none;
+  }
+}
+
+/* In a window of its own (small-window.js) and on a full screen the call takes all of it, and the
+   faces what its buttons leave. */
+.small-window {
+  overflow: hidden;
+  background: var(--surface-top);
+}
+
+:is(.small-window .call-view, .call-view:fullscreen) {
+  --pad: 10px;
+  inset: 0;
+  grid-template-rows: minmax(0, 1fr);
+  grid-auto-rows: auto;
+  width: auto;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+}
+
+:is(.small-window, .call-view:fullscreen) .call-media {
+  min-height: 90px;
+  max-height: none;
+  aspect-ratio: auto;
+}
+
+:is(.small-window, .call-view:fullscreen) .call-media:not(.is-self-only) .call-self {
+  max-height: 40%;
+}
+
+.small-window .call-actions > .btn {
+  padding-inline: 8px;
+}
+
+.call-view:fullscreen .call-media:not(.is-self-only) .call-self {
+  width: 20%;
+}
+
+.call-view:fullscreen .call-media.is-group:not(.is-self-only) .call-self {
+  width: 14%;
+}
+
+.call-view:fullscreen > :not(.call-media) {
+  justify-self: center;
+  width: min(100%, 560px);
+}
+
+.call-view:fullscreen .call-words {
+  font-size: clamp(1.05rem, 2.4vmin, 1.6rem);
+}
+
+.small-window .call-view:not(:has(.call-media:not([hidden]))) {
+  grid-template-rows: none;
+  align-content: center;
+}
+
+/* The device in the room: dark, so that it lights nobody's sleep, on a light page too, and what
+   can be pressed is no brighter than it has to be. Its note comes with a touch. */
+.room-view {
+  --text: #b4b4b4;
+  --text-dim: #8d8d8d;
+  --danger: #e08585;
+  --danger-wash: rgba(224, 133, 133, 0.12);
+  --accent: #62d9ff;
+  --wash: #ffffff;
+  --hover: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.2);
+  --line-bright: rgba(255, 255, 255, 0.34);
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #000;
+  color: var(--text-dim);
+  cursor: none;
+}
+
+.room-note {
+  display: grid;
+  gap: 12px;
+  max-width: 26rem;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+
+.room-note p {
+  margin: 0;
+}
+
+.room-note .hint {
+  color: inherit;
+}
+
+.room-note .call-clock {
+  font-size: 1.6rem;
+  color: inherit;
+}
+
+.room-note .actions {
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.room-view.is-lit {
+  cursor: auto;
+}
+
+.is-lit .room-note {
+  opacity: 1;
+  pointer-events: auto;
+  transition-duration: 0.15s;
+}
+
+#room-preview {
+  display: block;
+  width: 100%;
+  max-height: var(--picture);
+  object-fit: contain;
 }
 
 /* Room at the foot of the page for the call, so it covers nothing for good. */
@@ -1645,30 +2147,51 @@ body.body-shell-dashboard {
 /* ---------- Camera and voice, black out and crop (Stage 40) ---------- */
 
 .sheet {
+  --sheet-top: clamp(16px, 100vh - 860px, 96px);
+  --screen: 100vh;
+  /* What a call takes at its foot. */
+  --below: 0px;
+  --window: calc(var(--screen) - var(--below));
+  /* How tall its picture may be: what stands over and under it takes --rest of the height. */
+  --rest: 184px;
+  --picture: min(62vh, max(160px, var(--window) - var(--sheet-top) - var(--rest)));
   width: 100%;
   max-width: none;
-  height: 100%;
+  height: calc(100% - var(--below));
   max-height: none;
   margin: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px;
+  padding: var(--sheet-top) 16px 16px;
   border: 0;
   color: var(--text);
   background: var(--bg);
+  box-shadow: 0 var(--below) var(--bg);
 }
 
-/* A modal dialog: the page behind it cannot be reached, by Tab or by a screen reader. */
+@supports (height: 100dvh) {
+  .sheet {
+    --screen: 100dvh;
+  }
+}
+
+/* A modal dialog: the page behind it cannot be reached, by Tab or by a screen reader. Its title
+   stays where it is, whatever comes and goes under it. */
 .sheet[open] {
   display: grid;
-  place-items: center;
+  place-items: start center;
 }
 
 .sheet-panel {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
   width: min(100%, 880px);
   min-width: 0;
+}
+
+.sheet-panel > .segmented {
+  align-self: start;
 }
 
 .sheet-narrow {
@@ -1684,8 +2207,11 @@ body.body-shell-dashboard {
   gap: 10px;
 }
 
+/* One row, as high as its button, in every window: the title stands at the same place in each. */
 .sheet-head {
+  flex-wrap: nowrap;
   justify-content: space-between;
+  min-height: var(--tap);
 }
 
 .sheet-head .card-title,
@@ -1693,13 +2219,40 @@ body.body-shell-dashboard {
   margin: 0;
 }
 
-.sheet-meta {
-  color: var(--text-dim);
-  overflow-wrap: anywhere;
+.sheet-head > .btn,
+#editor-title {
+  flex: none;
 }
 
+/* Which picture it is: the end of a long name gives way. */
+.sheet-meta {
+  display: flex;
+  min-width: 0;
+  color: var(--text-dim);
+  white-space: pre;
+}
+
+#editor-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* What the window is for stays in reach: in a low one the rest goes by behind its buttons, down
+   to the window's edge. */
 .sheet-foot {
+  position: sticky;
+  bottom: -16px;
+  z-index: 2;
   justify-content: flex-end;
+  margin-block: -14px -12px;
+  padding-block: 14px 12px;
+  background: linear-gradient(transparent, var(--bg) 14px);
+}
+
+/* What Tab leads to comes to stand above them. Not a matter of the window itself, or Safari
+   scrolls it when one of these buttons takes the focus. */
+.sheet-panel :is(a, button, input, select, summary, textarea):not(.sheet-foot *) {
+  scroll-margin-bottom: 84px;
 }
 
 /* A quiet button on its own begins where the text above it does. */
@@ -1709,13 +2262,145 @@ body.body-shell-dashboard {
 }
 
 .sheet-stage {
+  position: relative;
   display: grid;
   place-items: center;
-  min-height: min(48vh, 420px);
+  align-content: center;
+  min-height: min(48vh, 420px, var(--picture));
   overflow: hidden;
   border: var(--hairline) solid var(--line);
   border-radius: var(--radius-md);
   background: var(--inset);
+}
+
+/* Until there is a picture a camera stands there in line (marks.js), its lens alight while the browser is asked for
+   one. Once there will be none, a line is drawn across it. */
+.sheet-stage > :is(.mark, video, .scan-frame) {
+  grid-area: 1 / 1;
+}
+
+.sheet-stage > .mark {
+  display: none;
+  width: 96px;
+  color: color-mix(in srgb, var(--text-dim) 84%, var(--inset));
+}
+
+.sheet-stage:is([data-state="starts"], [data-state="off"]):not([data-mode="voice"]) > .mark {
+  display: block;
+}
+
+/* One that is there at once needs none of it. */
+.sheet-stage[data-state="starts"] > .mark {
+  animation: fade-in 0.3s ease-out 0.25s backwards;
+}
+
+.sheet-stage[data-state="starts"] .looks {
+  animation: lens-looks 0.9s ease-in-out infinite alternate;
+}
+
+.sheet-stage[data-state="starts"] .across,
+.sheet-stage[data-state="off"] .looks {
+  display: none;
+}
+
+.sheet-stage[data-state="off"] .across {
+  stroke-dasharray: 1;
+  animation: line-draw 0.5s ease-in-out 0.1s backwards;
+}
+
+.sheet-stage .gap {
+  stroke: var(--inset);
+  stroke-width: 7;
+}
+
+.sheet-stage[data-state="on"] video {
+  animation: fade-in 0.3s ease-out backwards;
+}
+
+@keyframes lens-looks {
+  from {
+    opacity: 0.25;
+  }
+}
+
+/* A voice note is seen as it is heard: the line of a call, swung by this one voice. */
+.sheet-stage > .call-line {
+  --middle: 44px;
+  justify-self: stretch;
+  margin-inline: 12%;
+}
+
+.sheet-stage > .call-line:not([hidden]) {
+  display: block;
+}
+
+.sheet-stage:not([data-state="on"]) > .call-line {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+
+/* What stands over and under the picture, step by step. The buttons lie over none of it, and what
+   belongs to it is in sight beside it: what the page says, and what can be chosen. */
+#capture-view {
+  --rest: 284px;
+}
+
+#editor-view {
+  --rest: 325px;
+}
+
+#room-sheet {
+  --rest: 280px;
+}
+
+#scan-view[data-step="live"] {
+  --rest: 290px;
+}
+
+#scan-view[data-step="review"] {
+  --rest: 385px;
+}
+
+#light-view {
+  --rest: 254px;
+}
+
+#light-view[data-step="show"] {
+  --picture: min(64vh, max(200px, var(--window) - var(--sheet-top) - 224px));
+}
+
+/* On a phone more of it takes a line of its own, and some goes by behind the buttons. */
+@media (max-width: 560px) {
+  #editor-view {
+    --rest: 262px;
+  }
+
+  #room-sheet {
+    --rest: 374px;
+  }
+
+  #scan-view[data-step="review"] {
+    --rest: 295px;
+  }
+
+  #light-view[data-step="show"] {
+    --picture: max(280px, var(--window) - 364px);
+  }
+}
+
+/* On the smallest, each button's words still stand on one line. */
+@media (max-width: 345px) {
+  #scan-view .scan-tools {
+    gap: 6px;
+  }
+
+  #scan-view .scan-tools > .btn {
+    font-size: 0.85rem;
+  }
+
+  .sheet-foot > .btn {
+    padding-inline: 12px;
+  }
 }
 
 .capture-preview,
@@ -1723,12 +2408,18 @@ body.body-shell-dashboard {
 .editor-canvas {
   display: block;
   max-width: 100%;
-  max-height: 62vh;
+  max-height: var(--picture);
 }
 
 .capture-preview {
   width: 100%;
-  background: #000;
+}
+
+/* Without a picture it takes no room from what is said in its place. */
+.sheet-stage:not([data-state="on"]) > .capture-preview {
+  position: absolute;
+  inset: 0;
+  height: 100%;
 }
 
 .capture-mirrored {
@@ -1736,14 +2427,8 @@ body.body-shell-dashboard {
 }
 
 .capture-status {
-  margin: 0;
-  padding: 10px 14px;
-  color: var(--text-soft);
+  padding: 14px;
   text-align: center;
-}
-
-.capture-status:empty {
-  display: none;
 }
 
 .capture-recording .capture-status::before {
@@ -1764,6 +2449,378 @@ body.body-shell-dashboard {
 .editor-canvas {
   cursor: crosshair;
   touch-action: none;
+}
+
+/* ---------- Print only (Stage 53) ---------- */
+
+#print-room {
+  display: none;
+}
+
+@page standing {
+  size: portrait;
+  margin: 0;
+}
+
+@page lying {
+  size: landscape;
+  margin: 0;
+}
+
+/* While something is held to be printed, paper shows it and nothing else of the page. */
+@media print {
+  body.printing > * {
+    display: none !important;
+  }
+
+  /* As tall as its sheets: the page on screen fills the window, which here is one sheet more. */
+  html:has(> body.printing),
+  body.printing {
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    color: #000;
+    background: #fff;
+  }
+
+  body.printing > #print-room {
+    display: block !important;
+  }
+
+  /* Each on a sheet of its own, no taller than that sheet: vw and vh are those of the first one,
+     which may lie where this one stands. */
+  .print-page {
+    --tall: max(100vw, 100vh);
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-height: var(--tall);
+    page: standing;
+    break-inside: avoid;
+    break-after: page;
+  }
+
+  .print-page:last-child {
+    break-after: auto;
+  }
+
+  .print-lying {
+    --tall: min(100vw, 100vh);
+    page: lying;
+  }
+
+  .print-photo {
+    height: var(--tall);
+    padding: 10mm;
+    object-fit: contain;
+  }
+
+  .print-text {
+    margin: 0;
+    padding: 18mm;
+    page: standing;
+    font: 11pt/1.45 ui-monospace, "Liberation Mono", monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+}
+
+/* ---------- Scan a paper (Stage 53) ---------- */
+
+.scan-frame {
+  position: relative;
+  display: grid;
+  max-width: 100%;
+}
+
+.scan-frame > video,
+.scan-frame > canvas:not(.scan-loupe) {
+  display: block;
+  max-width: 100%;
+  max-height: var(--picture);
+}
+
+/* Where the paper is seen. It fills while the page is held still, and is full when it is taken. */
+.scan-outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.scan-outline polygon {
+  fill: var(--accent);
+  fill-opacity: 0.1;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.scan-still polygon {
+  fill-opacity: 0.38;
+  transition: fill-opacity 0.9s linear;
+}
+
+.scan-corner {
+  position: absolute;
+  width: var(--tap);
+  height: var(--tap);
+  margin: calc(var(--tap) / -2) 0 0 calc(var(--tap) / -2);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+.scan-corner::before {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bg) 40%, transparent);
+}
+
+/* Room round the picture, so that a corner at its very edge is there to be taken. */
+#scan-view[data-step="fit"] .sheet-stage {
+  padding: calc(var(--tap) / 2);
+}
+
+.scan-corner:focus-visible {
+  outline: none;
+}
+
+.scan-corner:focus-visible::before {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+/* What lies under the finger, larger, away from it. */
+.scan-loupe {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 120px;
+  height: 120px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--inset);
+  pointer-events: none;
+}
+
+.scan-loupe-right {
+  right: 10px;
+  left: auto;
+}
+
+/* One line high from the start, so that nothing moves when it speaks. */
+p.scan-status.status-line {
+  display: block;
+  min-height: 1.5em;
+  text-align: center;
+}
+
+.scan-strip {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 4px;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.scan-strip button {
+  display: block;
+  padding: 0;
+  border: var(--hairline) solid var(--line);
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+.scan-strip canvas {
+  display: block;
+  height: 84px;
+  border-radius: inherit;
+}
+
+.scan-strip button[aria-current] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.scan-strip button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* How the page looks, in one row; under it what can be done to it, in another. The longest words
+   get the widest of the four columns. */
+.scan-tools {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 10px;
+}
+
+.scan-tools .segmented {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(4, auto);
+  grid-template-columns: subgrid;
+  justify-self: stretch;
+}
+
+.scan-tools .segmented span {
+  display: flex;
+  justify-content: center;
+}
+
+.scan-tools :is(.btn, .segmented span) {
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+
+/* A page stands: beside it there is room for its tools. */
+@media (min-width: 900px) and (min-height: 500.02px) {
+  #scan-view[data-step="review"] .sheet-panel {
+    display: grid;
+    grid-template-rows: repeat(7, auto) 1fr;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    column-gap: 28px;
+  }
+
+  #scan-view[data-step="review"] .sheet-panel > * {
+    grid-column: 2;
+  }
+
+  #scan-view[data-step="review"] .sheet-panel > .sheet-head {
+    grid-column: 1 / -1;
+  }
+
+  #scan-view[data-step="review"] .sheet-panel > .sheet-stage {
+    grid-row: 2 / span 7;
+    grid-column: 1;
+  }
+
+  #scan-view[data-step="review"] {
+    --picture: calc(var(--window) - 94px - var(--sheet-top));
+  }
+
+  #scan-view[data-step="review"] .scan-status {
+    text-align: start;
+  }
+
+  #scan-view[data-step="review"] .sheet-foot > .btn {
+    flex: 1;
+  }
+}
+
+/* ---------- Send by light (Stage 53) ---------- */
+
+/* A text and its choices read best narrow; a code, as large as the screen allows. */
+#light-view:not([data-step="show"]) .sheet-panel {
+  width: min(100%, 560px);
+}
+
+#light-view .card-copy {
+  margin: 0;
+}
+
+/* The camera's picture is cut to a square, and only that is looked at. */
+.light-stage {
+  min-height: 0;
+}
+
+#light-view[data-step="show"] .light-stage {
+  padding: 8px 0;
+  background: #fff;
+}
+
+/* The size it is drawn at (LightSheet.draw). */
+#light-code {
+  max-height: var(--picture);
+  image-rendering: pixelated;
+}
+
+#light-video,
+.light-outline {
+  width: min(100%, var(--picture));
+  aspect-ratio: 1;
+}
+
+#light-video {
+  display: block;
+  object-fit: cover;
+}
+
+.light-outline {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.light-outline polygon {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.light-mirror :is(video, svg) {
+  transform: scaleX(-1);
+}
+
+/* While it sends, its choices and Stop share one row, so that all of it is in view. */
+@media (min-width: 760px) and (min-height: 500.02px) {
+  #light-view[data-step="show"] .sheet-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  #light-view[data-step="show"] .sheet-panel > * {
+    grid-column: 1 / -1;
+  }
+
+  #light-view[data-step="show"] .sheet-panel > .seal-step {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1;
+    align-items: center;
+    column-gap: 20px;
+  }
+
+  #light-view[data-step="show"] .sheet-panel > .sheet-foot {
+    grid-column: 2;
+  }
+}
+
+.light-said {
+  max-height: 40vh;
+  margin: 0;
+  overflow: auto;
+  padding: 14px 16px;
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--inset);
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.light-got {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .segmented {
@@ -1794,7 +2851,8 @@ body.body-shell-dashboard {
   display: inline-flex;
   align-items: center;
   min-height: var(--tap);
-  padding: 0 18px;
+  /* Closer together on a narrow phone, so that three choices still stand in one row. */
+  padding: 0 clamp(8px, 14vw - 37px, 18px);
   border-radius: 999px;
   color: var(--text-soft);
   font-weight: 600;
@@ -1812,18 +2870,84 @@ body.body-shell-dashboard {
 }
 
 .segmented input:disabled + span {
-  opacity: 0.5;
+  color: var(--text);
+  opacity: var(--off);
+}
+
+/* ---------- The windows on a phone held sideways (Stage 53) ---------- */
+
+/* It has no height to give: the picture has all of it at one side of the window, and everything
+   else stands in a column at the other. */
+@supports selector(:has(*)) {
+  @media (max-height: 500px) and (min-width: 530px) {
+    .sheet {
+      --picture: calc(var(--window) - 34px);
+    }
+
+    :is(#capture-view, #scan-view[data-step="fit"]) {
+      --picture: calc(var(--window) - 80px);
+    }
+
+    #light-view[data-step="show"] {
+      --picture: calc(var(--window) - 50px);
+    }
+
+    :is(.sheet, #light-view[data-step]) > .sheet-panel:has(> .sheet-stage:not([hidden])) {
+      position: relative;
+      width: 100%;
+      min-height: calc(var(--window) - 32px);
+      padding-left: calc(100% - 304px);
+    }
+
+    .sheet-panel > .sheet-stage {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: calc(100% - 320px);
+      height: calc(var(--window) - 32px);
+      min-height: 0;
+    }
+
+    /* What it says begins where its choices do, and those and its buttons fill the column. */
+    #scan-view .scan-status {
+      text-align: start;
+    }
+
+    .sheet-panel:has(> .sheet-stage:not([hidden])) :is(.sheet-panel > .segmented, .seal-step > .segmented) {
+      display: flex;
+      align-self: stretch;
+      justify-self: stretch;
+    }
+
+    .sheet-panel:has(> .sheet-stage:not([hidden])) :is(.sheet-panel > .segmented, .seal-step > .segmented) label {
+      flex: 1 1 auto;
+    }
+
+    .sheet-panel:has(> .sheet-stage:not([hidden])) :is(.sheet-panel > .segmented, .seal-step > .segmented) span {
+      display: flex;
+      justify-content: center;
+      padding-inline: 8px;
+    }
+
+    .sheet-panel:has(> .sheet-stage:not([hidden])) > .sheet-foot > .btn {
+      flex: 1 1 auto;
+      min-width: 40%;
+      padding-inline: 10px;
+    }
+
+    #scan-view .scan-tools {
+      gap: 6px;
+    }
+
+    #scan-view .scan-tools > .btn {
+      font-size: 0.9rem;
+    }
+  }
 }
 
 @media (forced-colors: active) {
   .segmented input:checked + span {
     outline: 2px solid Highlight;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .capture-recording .capture-status::before {
-    animation: none;
   }
 }
 
@@ -1883,7 +3007,11 @@ body.body-shell-dashboard {
 
 /* ---------- Buttons ---------- */
 
+/* A button is lit under a pointer, and under a finger only while it presses: a phone would leave the
+   last one pressed lit. */
 .btn {
+  --lit: var(--hover);
+  --lit-line: var(--line-bright);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1901,39 +3029,67 @@ body.body-shell-dashboard {
   text-align: center;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.08s ease;
+  /* All of it at once, the grey of what cannot be used yet as well. */
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.08s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
-.btn:hover:not(:disabled) {
-  background: var(--hover);
-  border-color: var(--line-bright);
-}
-
 .btn:active:not(:disabled) {
+  border-color: var(--lit-line);
+  background: var(--lit);
   transform: translateY(1px) scale(0.985);
 }
 
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    border-color: var(--lit-line);
+    background: var(--lit);
+  }
+}
+
 .btn:disabled {
-  opacity: 0.45;
+  opacity: var(--off);
   cursor: not-allowed;
 }
 
+/* The room of the word it reads when it is pressed again (button-answer.js). */
+.btn[data-room] {
+  flex-direction: column;
+  gap: 0;
+}
+
+/* Without a border the words end where the text of the card does. */
+.btn-quiet[data-room] {
+  align-items: flex-end;
+}
+
+.btn[data-room]::after {
+  content: attr(data-room);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+/* What a press came to (button-answer.js): a longer word takes the room at the sides, and it is as
+   clear where there is nothing more to press. */
+.btn[data-answer] {
+  padding-inline: 4px;
+  opacity: 1;
+  white-space: nowrap;
+}
+
 .btn-primary {
+  --lit: var(--accent-bright);
+  --lit-line: transparent;
   border-color: transparent;
   background: var(--accent);
   color: var(--accent-ink);
 }
 
-.btn-primary:hover:not(:disabled) {
-  border-color: transparent;
-  background: var(--accent-bright);
-}
-
 .btn-primary:disabled {
   opacity: 1;
   background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: color-mix(in srgb, var(--text) 50%, transparent);
+  color: color-mix(in srgb, var(--text) 62%, transparent);
 }
 
 .btn-quiet {
@@ -1943,14 +3099,20 @@ body.body-shell-dashboard {
 }
 
 .btn-danger {
+  --lit: var(--danger-wash);
+  --lit-line: color-mix(in srgb, var(--danger) 70%, transparent);
   border-color: color-mix(in srgb, var(--danger) 40%, transparent);
   background: transparent;
   color: var(--danger);
 }
 
-.btn-danger:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--danger) 70%, transparent);
-  background: var(--danger-wash);
+/* While it cannot be used, a quiet or a red one is as grey as the rest, and as easy to read. */
+:is(.btn-quiet, .btn-danger):disabled {
+  color: var(--text);
+}
+
+.btn-danger:disabled {
+  border-color: var(--line-strong);
 }
 
 .btn-lg {
@@ -2012,13 +3174,15 @@ body.body-shell-dashboard {
     var(--inset);
   color: var(--text);
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 1rem;
   appearance: none;
   cursor: pointer;
 }
 
-.shell select:hover {
-  border-color: var(--line-bright);
+@media (hover: hover) {
+  .shell select:hover {
+    border-color: var(--line-bright);
+  }
 }
 
 /* Where the browser draws the list itself from the page's colours (Windows, Linux), it
@@ -2034,8 +3198,8 @@ body.body-shell-dashboard {
   }
 }
 
+/* Letters of 16px: below that an iPhone zooms into the page at the first tap on a field. */
 .shell input[type="text"],
-.shell input[type="password"],
 .shell input[type="search"],
 .shell textarea {
   width: 100%;
@@ -2047,7 +3211,7 @@ body.body-shell-dashboard {
   background: var(--inset);
   color: var(--text);
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 1rem;
 }
 
 .shell textarea {
@@ -2068,7 +3232,12 @@ body.body-shell-dashboard {
 #passphrase,
 #ice-servers-json {
   font-family: var(--font-mono);
-  font-size: 0.9rem;
+}
+
+/* Covered here and not by the type of the field: browsers offer to save what is typed into a password field, and the
+   key in their address bar is still there after a Quick exit. */
+#passphrase.is-covered {
+  -webkit-text-security: disc;
 }
 
 .field-row {
@@ -2177,12 +3346,19 @@ body.body-shell-dashboard {
   color: var(--text-dim);
 }
 
+/* The typeface of the headings has a narrow space: with its letters set closer, the words would
+   run into each other. */
+:is(.card-title, .guide-title, .doc-body :is(h1, h2)) {
+  word-spacing: 0.08em;
+}
+
 .card-title {
   margin: 2px 0 0;
-  font-size: 1.3rem;
+  font-family: var(--font-head);
+  font-size: 1.25rem;
   font-weight: 650;
   line-height: 1.25;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
 }
 
 /* 2px under its label in every card, also where the two stand in the card's own grid. */
@@ -2193,6 +3369,7 @@ body.body-shell-dashboard {
 .card-copy {
   margin: 0;
   color: var(--text-soft);
+  text-wrap: pretty;
 }
 
 :is(.card-copy, .hint, .fine, .guide-detail, .footer p),
@@ -2271,6 +3448,10 @@ body.body-shell-dashboard {
   min-width: 0;
 }
 
+.notice .btn {
+  flex: none;
+}
+
 .notice-title {
   font-weight: 650;
 }
@@ -2284,7 +3465,7 @@ body.body-shell-dashboard {
   color: var(--text-soft);
 }
 
-/* ---------- Guide + stepper ---------- */
+/* ---------- The guide, and the thread between the devices (Stage 53) ---------- */
 
 .guide {
   display: grid;
@@ -2292,73 +3473,313 @@ body.body-shell-dashboard {
   padding-top: 4px;
 }
 
+/* This device, the way, the others. What moves on the way is drawn by thread.js; how far each half has
+   come is set in app.js. */
+.thread {
+  --drawn: 72px;
+  --middle: 25px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  padding-bottom: 6px;
+}
+
+.thread-end {
+  display: flex;
+  gap: 10px;
+}
+
+.thread-device {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 8px;
+  min-width: calc(var(--drawn) + 12px);
+  color: var(--text-dim);
+}
+
+.thread-drawn {
+  display: flex;
+}
+
+/* Several are drawn one behind the other. */
+.thread-drawn > .drawn-device + .drawn-device {
+  margin-left: calc(var(--drawn) * -0.42);
+}
+
+.thread-name {
+  max-width: 9.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.drawn-device {
+  display: block;
+  width: var(--drawn, 40px);
+}
+
+.drawn-device svg,
+.mark svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.drawn-device .soft {
+  fill: currentColor;
+  stroke: none;
+  opacity: 0;
+}
+
+/* This device is on. The others are once they are there. */
+#thread-here .drawn-device,
+.thread[data-state="open"] .drawn-device,
+.thread-device[data-id] .drawn-device {
+  color: var(--accent);
+}
+
+:is(.thread[data-state="open"] #thread-there, .thread-device[data-id]) .drawn-device {
+  color: var(--mint);
+}
+
+#thread-here .soft,
+:is(.thread[data-state="open"] #thread-there, .thread-device[data-id]) .soft {
+  opacity: 0.13;
+}
+
+.thread[data-state="open"] .thread-name,
+#thread-here .thread-name,
+.thread-device[data-id] .thread-name {
+  color: var(--text-soft);
+}
+
+/* Behind one another they cover what is behind them. */
+.thread-drawn > .drawn-device + .drawn-device .edge {
+  fill: var(--bg);
+}
+
+/* The one that is still to come. */
+.thread:not([data-state="open"]) .thread-device:not([data-id]) .edge {
+  stroke-dasharray: 3.4 4.6;
+}
+
+.thread #thread-here .thread-device .edge {
+  stroke-dasharray: none;
+}
+
+/* A device nearby can be asked right here. */
+.thread-device[data-id] {
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.thread-device[data-id]:active .thread-drawn {
+  transform: translateY(1px) scale(0.97);
+}
+
+@media (hover: hover) {
+  .thread[data-state="start"] .thread-device[data-id]:hover .soft {
+    opacity: 0.3;
+  }
+
+  .thread[data-state="start"] .thread-device[data-id]:hover .thread-name {
+    color: var(--text);
+  }
+}
+
+.thread-way {
+  position: relative;
+  min-width: 0;
+}
+
+/* What is still to be gone. */
+.thread-way::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--middle) - 1px);
+  inset-inline: 0;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--line-bright) 0 2px, transparent 2px 9px);
+}
+
+/* Nothing of it is left once the two halves have met. */
+.thread[data-state="open"] .thread-way::before {
+  opacity: 0;
+  transition: opacity 0.2s ease 0.8s;
+}
+
+.thread-half {
+  position: absolute;
+  top: calc(var(--middle) - 1px);
+  inset-inline: 0;
+  height: 2px;
+  border-radius: 1px;
+  transform: scaleX(0);
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+}
+
+.thread-half-here {
+  background: var(--accent);
+  transform-origin: left;
+}
+
+.thread-half-there {
+  background: var(--mint);
+  transform-origin: right;
+}
+
+.thread[data-state="open"] .thread-half {
+  background: linear-gradient(90deg, var(--accent), var(--mint));
+}
+
+/* Connected, and not yet checked. */
+.thread[data-state="open"]:not([data-checked]) .thread-half {
+  opacity: 0.4;
+}
+
+/* In a call it is a string that swings with the voices. That is drawn, and this is where it rests. */
+@media (prefers-reduced-motion: no-preference) {
+  .thread[data-voices] .thread-half {
+    opacity: 0.4;
+  }
+}
+
+.thread-live {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(2 * var(--middle));
+  pointer-events: none;
+}
+
+/* A relay is in between, and closed: the line goes in on one side and out on the other. */
+.thread-relay {
+  position: absolute;
+  top: calc(var(--middle) - 8px);
+  left: calc(50% - 8px);
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, var(--accent) 50%, var(--mint));
+  border-radius: 4px;
+  background: var(--bg);
+  transform: rotate(45deg) scale(0);
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.4s;
+}
+
+.thread[data-relayed] .thread-relay {
+  transform: rotate(45deg);
+}
+
 .stepper {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .step {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  position: relative;
   min-width: 0;
-  padding: 8px 10px;
-  border: var(--hairline) solid var(--line);
-  border-radius: 999px;
+  padding-top: calc(var(--middle) + 34px);
   color: var(--text-dim);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
 }
 
-.step-index {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
+/* Where the step stands on the way. */
+.step::before,
+.step::after {
+  content: "";
+  position: absolute;
+  top: var(--middle);
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px;
+  border: 2px solid var(--line-bright);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--wash) 7%, transparent);
-  font-size: 0.72rem;
+  background: var(--bg);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.step::after {
+  opacity: 0;
 }
 
 .step-name {
-  min-width: 0;
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .step.is-active {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  background: var(--accent-wash);
   color: var(--text);
 }
 
-.step.is-active .step-index {
+.step.is-active::before {
+  border-color: var(--accent);
   background: var(--accent);
-  color: var(--accent-ink);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* The page waits here for the other device. */
+:is(.thread:is([data-state="asking"], [data-state="waiting"], [data-state="joining"], [data-state="lost"]), .thread:not([data-checked])[data-state="open"]) .step.is-active::after {
+  border-color: var(--accent);
+  background: none;
+  animation: call-out 2.2s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+
+@keyframes call-out {
+  from {
+    opacity: 0.8;
+  }
+  80%,
+  to {
+    opacity: 0;
+    transform: scale(4);
+  }
 }
 
 .step.is-done {
-  border-color: color-mix(in srgb, var(--ok) 35%, transparent);
-  color: var(--ok);
+  color: var(--text-soft);
 }
 
-.step.is-done .step-index {
-  background: var(--ok);
-  color: var(--ok-ink);
+.step.is-done::before {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--accent) 50%, var(--mint));
+  transform: scale(0.62);
+}
+
+@media (forced-colors: active) {
+  .thread-half,
+  .step:is(.is-active, .is-done)::before {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 }
 
 .guide-title {
   margin: 0;
-  font-size: clamp(1.45rem, 1.1rem + 1.6vw, 2.1rem);
-  font-weight: 680;
+  font-family: var(--font-head);
+  font-size: clamp(1.45rem, 1.1rem + 1.5vw, 2.05rem);
+  font-weight: 650;
   line-height: 1.15;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
 }
 
 .guide-body {
@@ -2376,6 +3797,11 @@ body.body-shell-dashboard {
 .guide .status-line {
   font-size: 0.85rem;
   color: var(--text-dim);
+}
+
+/* Side by side, the cards are in view as they are. */
+.guide-ways {
+  display: none;
 }
 
 /* To what has arrived out of sight: over the foot of the page, and over a call's window where the
@@ -2416,9 +3842,31 @@ body.body-shell-dashboard {
 }
 
 /* Where it stops: a little below the top, and clear of the bar there. */
+.notice,
 .transfer,
-.nearby-request {
+.nearby-request,
+#invite-card {
   scroll-margin-top: max(130px, 22vh);
+}
+
+#offline-pair-card {
+  scroll-margin-top: 84px;
+}
+
+.invite-qr-canvas,
+.qr-camera-preview,
+#live-why {
+  scroll-margin-block: 20px calc(20px + var(--call-room, 0px));
+}
+
+/* With the line under Send, and clear of the button at the foot of the screen. */
+#send-file,
+#send-dropzone {
+  scroll-margin-block: 84px calc(84px + var(--call-room, 0px));
+}
+
+.stage-transfer .card {
+  scroll-margin-top: 12px;
 }
 
 .status-line:has(> #status:empty) {
@@ -2454,7 +3902,7 @@ body.body-shell-dashboard {
 }
 
 /* Encryption card: once both devices are verified there is nothing left to do in it,
-   and it folds to one line */
+   and it folds to one line. Open again, that line stays as it is. */
 
 .security-body {
   display: grid;
@@ -2462,60 +3910,78 @@ body.body-shell-dashboard {
   min-width: 0;
 }
 
-#security-card[data-compact="true"] {
+#security-card[data-compact] {
   padding-block: 12px;
 }
 
 /* One line on its own; with the security code or the checks under it, it ends as any other
    card does. */
-#security-card[data-compact="true"]:has(> :is(.security-code, .security-pq, .security-scan):not([hidden])) {
+#security-card[data-compact]:is([data-compact="open"], :has(> :is(.security-code, .security-pq, .security-scan):not([hidden]))) {
   padding-bottom: var(--pad);
 }
 
 #security-card[data-compact="true"] .security-body,
-#security-card[data-compact="true"] .eyebrow {
+#security-card[data-compact] .eyebrow {
   display: none;
 }
 
-#security-card[data-compact="true"] .card-head {
+/* The join code, the invite or the cameras have shown that nobody is in between: the other ways
+   to check it are under Details. */
+#security-card[data-compact="true"]:has(> .security-checked:not([hidden])) > :is(.security-words, .security-pq, .security-scan) {
+  display: none;
+}
+
+#security-card[data-compact] .card-head {
   align-items: center;
 }
 
-#security-card[data-compact="true"] .card-title {
+#security-card[data-compact] .card-title {
   font-size: 1rem;
 }
 
+/* What a card is at: words in their colour, with a dot, or a tick once it is done. */
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   min-height: 28px;
-  padding: 3px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--wash) 4%, transparent);
-  color: var(--text-soft);
-  font-size: 0.8rem;
+  color: var(--text-dim);
+  font-size: 0.85rem;
   font-weight: 650;
   line-height: 1.2;
 }
 
+.chip:not(.chip-wait):not(:empty)::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .chip[data-tone="ok"] {
-  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
-  background: var(--ok-wash);
   color: var(--ok);
+}
+
+.chip[data-tone="ok"]:not(:empty)::before {
+  width: 11px;
+  height: 6px;
+  margin: -3px 1px 0;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  border-radius: 0;
+  background: none;
+  transform: rotate(-45deg);
+  animation: tick-draw 0.34s ease-out backwards;
 }
 
 .chip[data-tone="wait"],
 .chip-wait {
-  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
-  background: var(--warn-wash);
   color: var(--warn);
 }
 
 .chip[data-tone="bad"] {
-  border-color: color-mix(in srgb, var(--danger) 50%, transparent);
-  background: var(--danger-wash);
   color: var(--danger);
 }
 
@@ -2557,28 +4023,28 @@ body.body-shell-dashboard {
 @media (min-width: 861px) {
   .stage-connect {
     grid-template-areas:
-      "nearby nearby"
       "host join"
       "offline join"
+      "nearby nearby"
       "hide hide";
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto 1fr;
   }
 
   .stage-connect[data-no-server="true"] {
     grid-template-areas:
       "offline offline"
-      "nearby nearby"
       "host join"
-      "hide join";
-    grid-template-rows: auto auto auto 1fr;
+      "hide join"
+      "nearby nearby";
+    grid-template-rows: auto auto 1fr;
   }
 
   .stage-connect:has(> .card-offline[hidden]) {
     grid-template-areas:
-      "nearby nearby"
       "host join"
-      "hide join";
-    grid-template-rows: auto auto 1fr;
+      "hide join"
+      "nearby nearby";
+    grid-template-rows: auto 1fr;
   }
 
   .stage-connect .card-nearby { grid-area: nearby; }
@@ -2611,7 +4077,7 @@ body.body-shell-dashboard {
   }
 }
 
-/* Stage 32: nearby devices, across the whole row above the two choices. */
+/* Stage 32: nearby devices, across the whole row under the two choices. They are on the thread as well. */
 .card-nearby {
   grid-column: 1 / -1;
 }
@@ -2626,9 +4092,9 @@ body.body-shell-dashboard {
   order: -1;
 }
 
-/* Stage 45: sealed files need no room, so they come after connecting, beside what opens once
-   a device is connected (Stage 48). The lines of the two cards keep level: label, title,
-   text, buttons, note. With only one of them there, it has the row. */
+/* What needs no room comes after connecting, two cards side by side: sealed files (Stage 45) and
+   sending by light (Stage 53). Their lines keep level: label, title, text, buttons, note. What
+   opens once a device is connected (Stage 48) has the row under them. */
 .card-pair {
   display: grid;
   gap: var(--gap);
@@ -2646,8 +4112,11 @@ body.body-shell-dashboard {
     grid-template-rows: subgrid;
   }
 
-  .card-pair > [hidden] + .card {
+  .card-pair > #live-soon {
+    grid-row: 6;
     grid-column: 1 / -1;
+    grid-template-rows: none;
+    margin-top: calc(var(--gap) - 14px);
   }
 
   .card-pair .actions {
@@ -2670,7 +4139,7 @@ body.body-shell-dashboard {
 
 .nearby-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
   gap: 10px;
   margin: 0;
   padding: 0;
@@ -2690,12 +4159,22 @@ body.body-shell-dashboard {
 
 .nearby-device {
   display: grid;
-  flex: 1 1 8.75rem;
-  justify-content: start;
+  grid-template-columns: auto minmax(0, 1fr);
+  flex: 1 1 11rem;
   justify-items: start;
-  gap: 2px;
+  gap: 2px 12px;
   padding: 10px 14px;
   text-align: left;
+}
+
+.nearby-device > .drawn-device {
+  --drawn: 44px;
+  grid-row: 1 / span 2;
+  color: var(--mint);
+}
+
+.nearby-device .soft {
+  opacity: 0.13;
 }
 
 /* With its Cancel beside it. */
@@ -2709,9 +4188,22 @@ body.body-shell-dashboard {
   color: var(--text-dim);
 }
 
+.nearby-device:disabled > .nearby-device-kind {
+  color: inherit;
+}
+
+/* The one that was asked is not out of use: it is being waited for, and says so. */
+.nearby-device[data-asked]:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
 .nearby-request {
-  display: grid;
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
   padding: 12px 14px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
@@ -2762,7 +4254,12 @@ body.body-shell-dashboard {
   font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--text);
-  white-space: nowrap;
+  white-space: pre;
+}
+
+.join-code-value > span {
+  display: inline-block;
+  animation: digit-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) calc(120ms + var(--n) * 34ms) backwards;
 }
 
 #join-code-input {
@@ -2908,21 +4405,32 @@ details[open] > summary::before {
   }
 
   :is(#host-card, .stage-connect:not([data-no-server="true"]) .card-offline, #sealed-card,
-    #sealed-card:not([hidden]) + #live-soon, #send-card) > .actions > .btn {
+    #light-card) > .actions > .btn {
     flex: 1 1 0;
     min-width: fit-content;
     padding-inline: 12px;
   }
 }
 
-/* Send's four, once photos are chosen, the same way. */
+/* Send's stand two by two; an odd one at the end has a row to itself. */
 @media (min-width: 861px), (min-width: 380px) and (max-width: 740px) {
-  #send-card > .actions:has(> #edit-photos:not([hidden])) {
+  #send-card > .actions {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(max-content, 1fr);
   }
 
-  #send-card > .actions:has(> #edit-photos:not([hidden])) > .btn {
+  #send-card > .actions > .btn {
+    padding-inline: 10px;
+  }
+
+  #send-card > .actions > .btn:nth-last-child(1 of .btn:not([hidden])):nth-child(odd of .btn:not([hidden])) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Two buttons stand side by side on a narrow phone too. */
+@media (max-width: 379px) {
+  :is(.card, .security-scan) > .actions > .btn {
     padding-inline: 10px;
   }
 }
@@ -2930,6 +4438,112 @@ details[open] > summary::before {
 /* Live, with its messages, runs under Receive and Send. */
 #live-card {
   grid-column: 1 / -1;
+}
+
+/* ---------- Drawings, and the doors of Live (Stage 53) ---------- */
+
+/* What it does, drawn (marks.js): this device in the accent's colour, the other one in mint. */
+.mark {
+  display: block;
+  width: 72px;
+  color: color-mix(in srgb, var(--text-dim) 72%, var(--surface));
+  pointer-events: none;
+}
+
+.mark .here {
+  stroke: var(--accent);
+}
+
+.mark .there {
+  stroke: var(--mint);
+}
+
+.mark :is(.full, .soft) {
+  stroke: none;
+}
+
+.mark :is(.full, .soft).here {
+  fill: var(--accent);
+}
+
+.mark :is(.full, .soft).there {
+  fill: var(--mint);
+}
+
+.mark .soft {
+  fill-opacity: 0.3;
+}
+
+.mark .dots {
+  stroke-dasharray: 0.1 4.4;
+}
+
+/* At the end of a card's title. */
+.card[data-mark] {
+  position: relative;
+}
+
+.card > .mark {
+  position: absolute;
+  top: calc(var(--pad) + 1px);
+  right: var(--pad);
+}
+
+.card[data-mark] > :is(.eyebrow, .card-title) {
+  padding-right: 88px;
+}
+
+/* Each of them a door, all of one size: so many in a row, and the last ones share what is left. */
+.doors {
+  --across: 6;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.door {
+  position: relative;
+  display: grid;
+  flex: 1 1 calc((100% - (var(--across) - 1) * 10px) / var(--across));
+  min-width: 0;
+}
+
+.door:has(> .btn[hidden]) {
+  display: none;
+}
+
+.door > .btn {
+  min-height: 112px;
+  padding: 70px 4px 14px;
+  font-size: 0.9rem;
+}
+
+.door > .mark {
+  position: absolute;
+  z-index: 1;
+  top: 18px;
+  left: calc(50% - 36px);
+  transition: opacity 0.15s ease;
+}
+
+.door > .btn:active:not(:disabled) {
+  transform: none;
+}
+
+.door:has(> .btn:disabled) > .mark {
+  opacity: var(--off);
+}
+
+@media (max-width: 1023.98px) {
+  .doors {
+    --across: 3;
+  }
+}
+
+@media (max-width: 560px) {
+  .doors {
+    --across: 2;
+  }
 }
 
 .choices {
@@ -2952,7 +4566,7 @@ details[open] > summary::before {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .choice::before {
@@ -2974,22 +4588,49 @@ details[open] > summary::before {
 .choice span {
   font-size: 0.875rem;
   color: var(--text-dim);
+  text-wrap: balance;
 }
 
-.choice:hover:not(:disabled) {
+.choice:active:not(:disabled) {
   background: var(--hover);
 }
 
 /* A choice can be pressed as a whole, so it lifts a little under a pointer. */
 @media (hover: hover) {
   .choice:hover:not(:disabled) {
+    background: var(--hover);
     transform: translateY(-1px);
     box-shadow: 0 8px 18px -12px rgba(0, 0, 0, 0.55);
   }
 }
 
+.choice[data-mark] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 14px;
+}
+
+.choice > :not(.mark) {
+  grid-column: 1;
+}
+
+.choice > .mark {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+  width: 58px;
+}
+
+.choice[aria-pressed="true"] > .mark {
+  color: var(--text-soft);
+}
+
+@media (max-width: 420px) {
+  .choice > .mark {
+    display: none;
+  }
+}
+
 .choice:disabled {
-  opacity: 0.5;
+  opacity: var(--off);
   cursor: not-allowed;
 }
 
@@ -3013,8 +4654,8 @@ details[open] > summary::before {
   place-items: center;
   align-content: center;
   gap: 4px;
-  min-height: 132px;
-  padding: 20px;
+  min-height: 156px;
+  padding: 18px;
   border: 2px dashed var(--line-strong);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--wash) 2%, transparent);
@@ -3023,8 +4664,45 @@ details[open] > summary::before {
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.dropzone:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .dropzone:hover {
+    background: var(--hover);
+  }
+}
+
+/* What is chosen, as it lies there: pictures, and sheets with their kind on them. */
+.chosen {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.chosen[hidden] {
+  display: none;
+}
+
+.chosen-sheet {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 58px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--surface-top);
+  color: var(--text-soft);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  animation: rise-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--n) * 55ms) backwards;
+}
+
+.chosen-sheet img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: fade-in 0.3s ease-out;
 }
 
 .dropzone-title {
@@ -3035,6 +4713,7 @@ details[open] > summary::before {
 .dropzone-hint {
   font-size: 0.875rem;
   color: var(--text-dim);
+  text-wrap: balance;
 }
 
 .dropzone.send-dropzone-staged {
@@ -3070,12 +4749,12 @@ body[data-drop]::after {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  padding: 12px 22px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: 1.125rem;
+  color: var(--text);
+  font-family: var(--font-head);
+  font-size: clamp(1.45rem, 1rem + 2vw, 2.2rem);
   font-weight: 650;
+  letter-spacing: -0.02em;
+  word-spacing: 0.08em;
   white-space: nowrap;
 }
 
@@ -3245,23 +4924,36 @@ body[data-drop]::after {
   background: var(--inset);
 }
 
+/* Which way it went: out to the other device, or in to this one. */
 .transfer-dir {
+  display: inline-flex;
   flex: none;
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 0.7rem;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+}
+
+.transfer-dir::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
 }
 
 .transfer-dir-out {
-  background: var(--accent-wash);
   color: var(--accent);
 }
 
 .transfer-dir-in {
-  background: var(--ok-wash);
-  color: var(--ok);
+  color: var(--mint);
+}
+
+.transfer-dir-in::before {
+  transform: rotate(-135deg);
 }
 
 .transfer-title {
@@ -3277,11 +4969,8 @@ body[data-drop]::after {
   display: none;
   flex: none;
   max-width: 100%;
-  padding: 3px 8px;
-  border: var(--hairline) solid var(--line);
-  border-radius: 999px;
-  color: var(--text-soft);
-  font-size: 0.75rem;
+  color: var(--text-dim);
+  font-size: 0.8rem;
   overflow-wrap: anywhere;
 }
 
@@ -3323,6 +5012,10 @@ body[data-drop]::after {
   min-width: 0;
 }
 
+.offer:empty {
+  display: none;
+}
+
 .offer-thumbs {
   display: flex;
   flex-wrap: wrap;
@@ -3348,16 +5041,16 @@ body[data-drop]::after {
 
 .offer-names li {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 12px;
   min-width: 0;
 }
 
+/* In full, however long: what a name ends in says what kind of file is about to come. */
 .offer-name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .offer-size {
@@ -3505,28 +5198,20 @@ body[data-drop]::after {
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px 22px;
 }
 
 .state-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
-  padding: 2px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--text-soft);
 }
 
 .state-chip-ok {
-  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
   color: var(--ok);
 }
 
 .state-chip-warn {
-  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
   color: var(--warn);
 }
 
@@ -3554,20 +5239,15 @@ body[data-drop]::after {
 }
 
 .pill {
-  padding: 2px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: 650;
 }
 
 .preflight-pill-ok {
-  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
   color: var(--ok);
 }
 
 .preflight-pill-warn {
-  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
   color: var(--warn);
 }
 
@@ -3630,20 +5310,15 @@ body[data-drop]::after {
 .ledger-chip,
 .ledger-status,
 .ledger-title-pill {
-  padding: 2px 8px;
-  border: var(--hairline) solid var(--line);
-  border-radius: 999px;
   overflow-wrap: anywhere;
 }
 
 .ledger-status-complete {
-  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
   color: var(--ok);
 }
 
 .ledger-status-attention,
 .ledger-status-partial {
-  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
   color: var(--warn);
 }
 
@@ -3792,6 +5467,10 @@ body[data-drop]::after {
   padding: clamp(28px, 4vw, 56px) 0 24px;
 }
 
+.doc-body :is(h1, h2) {
+  font-family: var(--font-head);
+}
+
 .doc-body h1 {
   margin: 0 0 6px;
   font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem);
@@ -3850,6 +5529,13 @@ body[data-drop]::after {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* The cards are under each other: the way to each stands under the question. */
+  .guide-ways {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
   /* Up to a small tablet the brand and the buttons share a row and the status pill gets its
      own, so that what it says is never cut off. The bar scrolls away with the page: a phone
      held sideways has no height to spare. */
@@ -3857,6 +5543,10 @@ body[data-drop]::after {
     position: static;
     flex-wrap: wrap;
     row-gap: 8px;
+  }
+
+  #offline-pair-card {
+    scroll-margin-top: 12px;
   }
 
   .topbar-actions {
@@ -3921,32 +5611,69 @@ body[data-drop]::after {
   }
 
   .conn-pill {
-    padding: 6px 12px;
+    min-height: 38px;
+    padding: 0 0 4px 4px;
   }
 
-  /* The step at hand says its name and takes the room; with none at hand, all four share it. */
-  .stepper {
-    display: flex;
-    gap: 6px;
+  /* The devices are drawn smaller, and only the step at hand says its name, in the middle. */
+  .thread {
+    --drawn: 52px;
+    --middle: 18px;
+    gap: 8px;
+    padding-bottom: 2px;
+  }
+
+  .thread-device {
+    min-width: 62px;
+    gap: 5px;
+  }
+
+  .thread-name {
+    max-width: 5.6rem;
+    font-size: 0.75rem;
+  }
+
+  .thread-way {
+    padding-bottom: 22px;
+  }
+
+  .nearby-request > * {
+    flex: 1 1 100%;
   }
 
   .step {
-    flex: none;
-    justify-content: center;
-    padding: 6px;
+    position: static;
+    padding-top: calc(2 * var(--middle));
   }
 
-  .step:not(.is-active) .step-name {
-    display: none;
+  .step::before,
+  .step::after {
+    left: calc(var(--at) * 1%);
   }
 
-  .step.is-active {
-    flex: 1 1 auto;
-    justify-content: flex-start;
+  .step:nth-child(1) { --at: 12.5; }
+  .step:nth-child(2) { --at: 37.5; }
+  .step:nth-child(3) { --at: 62.5; }
+  .step:nth-child(4) { --at: 87.5; }
+
+  .step-name {
+    position: absolute;
+    inset-inline: 0;
+    bottom: -19px;
+    visibility: hidden;
   }
 
-  .stepper:not(:has(.is-active)) .step {
-    flex: 1 1 0;
+  .step.is-active .step-name,
+  .stepper:not(:has(.is-active)) .step:last-child .step-name {
+    visibility: visible;
+  }
+
+  .card > .mark {
+    width: 60px;
+  }
+
+  .card[data-mark] > :is(.eyebrow, .card-title) {
+    padding-right: 70px;
   }
 
   .actions > .btn,
@@ -4016,8 +5743,8 @@ body[data-drop]::after {
     margin-left: auto;
   }
 
-  /* Folded, what it says and its Details have a row of their own, one at each end. */
-  #security-card[data-compact="true"] .card-head-side {
+  /* What it says and its Details have a row of their own, one at each end. */
+  #security-card[data-compact] .card-head-side {
     flex: 1 1 100%;
     justify-content: space-between;
   }
@@ -4059,6 +5786,7 @@ body[data-drop]::after {
   }
 }
 
+.thread-device,
 .stage-connect > *,
 #invite-card,
 #offline-pair-card,
@@ -4102,6 +5830,7 @@ body[data-drop]::after {
 
 .seen-once,
 .screen-view,
+.call-over,
 .sheet[open] {
   animation: fade-in 0.2s ease-out backwards;
 }
@@ -4155,6 +5884,138 @@ body[data-drop]::after {
   border-bottom: 2px solid var(--ok);
   transform: rotate(-45deg);
   animation: tick-draw 0.34s ease-out 0.06s backwards;
+}
+
+@keyframes digit-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5em);
+  }
+}
+
+/* A drawing plays once (marks.js): lines are drawn, sounds and lights go on one after another, what arrives comes
+   from where it was, and a seal or a button is pressed. */
+.is-playing .draws {
+  stroke-dasharray: 1;
+  animation: line-draw 0.6s ease-in-out calc(var(--n, 0) * 170ms) backwards;
+}
+
+.is-playing .slow {
+  animation-duration: 1.1s;
+}
+
+.is-playing .back {
+  animation-name: line-draw-back;
+}
+
+.is-playing :is(.lights, .flickers, .presses, .comes, .swings) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.is-playing .lights {
+  animation: part-light 0.5s ease-out calc(120ms + var(--n, 0) * 190ms) backwards;
+}
+
+.is-playing .comes {
+  animation: part-come 0.75s cubic-bezier(0.22, 1, 0.36, 1) calc(100ms + var(--n, 0) * 190ms) backwards;
+}
+
+.is-playing .presses {
+  animation: part-press 0.6s cubic-bezier(0.22, 1, 0.36, 1) calc(100ms + var(--n, 0) * 330ms) backwards;
+}
+
+.is-playing .swings {
+  animation: string-swing 1.7s linear;
+}
+
+/* No more than three flashes in a second. */
+.is-playing .flickers {
+  animation: part-flicker 1.8s steps(1) calc(var(--n, 0) * 225ms);
+}
+
+@keyframes line-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes line-draw-back {
+  from {
+    stroke-dashoffset: -1;
+  }
+}
+
+@keyframes part-light {
+  from {
+    opacity: 0.08;
+  }
+  60% {
+    opacity: 1;
+  }
+}
+
+@keyframes part-come {
+  from {
+    opacity: 0;
+    transform: translate(var(--dx, 0), var(--dy, 0));
+  }
+}
+
+@keyframes part-press {
+  from {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.82);
+  }
+}
+
+@keyframes part-flicker {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  25%,
+  75% {
+    opacity: 0.25;
+  }
+}
+
+/* It is let go, and swings out. */
+@keyframes string-swing {
+  0% { transform: scaleY(1); }
+  12% { transform: scaleY(-0.86); }
+  24% { transform: scaleY(0.74); }
+  36% { transform: scaleY(-0.62); }
+  48% { transform: scaleY(0.6); }
+  60% { transform: scaleY(-0.4); }
+  72% { transform: scaleY(0.7); }
+  86% { transform: scaleY(0.9); }
+  100% { transform: scaleY(1); }
+}
+
+/* What opens under a line opens to its height, where the browser can. The rule for less motion below does not
+   reach this part of an element, so it is only here for those who want motion. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (interpolate-size: allow-keywords) and selector(::details-content) {
+    :is(.advanced, .panel, .disclosure) {
+      interpolate-size: allow-keywords;
+    }
+
+    :is(.advanced, .panel, .disclosure)::details-content {
+      height: 0;
+      overflow: clip;
+      overflow-clip-margin: 6px;
+      transition: height 0.28s cubic-bezier(0.22, 1, 0.36, 1), content-visibility 0.28s allow-discrete;
+    }
+
+    :is(.advanced, .panel, .disclosure)[open]::details-content {
+      height: auto;
+    }
+  }
 }
 
 /* People who ask for less motion get none, anywhere on the page. */
@@ -4227,6 +6088,7 @@ body[data-drop]::after {
   margin: 0;
   padding: 0;
   list-style: none;
+  container-type: inline-size;
 }
 
 .device {
@@ -4273,6 +6135,30 @@ body[data-drop]::after {
 
 .device-remove {
   flex: none;
+}
+
+/* Where a line is narrow, Remove stands beside the name alone, and the code has the width below. */
+@container (max-width: 400px) {
+  .device {
+    position: relative;
+  }
+
+  .device-remove {
+    position: absolute;
+    top: 7px;
+    right: 6px;
+    width: 88px;
+    padding-inline: 0;
+  }
+
+  .device:has(> .device-remove:not([hidden])) :is(.device-name, .device-status) {
+    padding-right: 90px;
+  }
+}
+
+/* Stage 53: what the tick under the list means stands right under it, in line with its words. */
+#circle-note {
+  margin: -12px 0 4px 30px;
 }
 
 .device[data-tone="ok"] .device-status {

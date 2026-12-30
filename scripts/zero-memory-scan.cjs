@@ -8,6 +8,7 @@
  * - Catch anything other than readiness and capabilities being relayed through
  *   the signaling server (file metadata must stay on the peer-to-peer channel).
  * - Catch the dashboard deriving a passphrase key that is not bound to the connection.
+ * - Catch a control on the page that the browser would keep, or read to a spelling service.
  * - Catch the Cloudflare Worker or its Durable Object using any of Cloudflare's storage.
  *
  * This is a lightweight guardrail, not a formal audit.
@@ -93,6 +94,22 @@ const RULES = [
     targets: new Set(['client']),
     re: /\b(localStorage|sessionStorage|indexedDB|openDatabase|CacheStorage|serviceWorker|navigator\.serviceWorker|caches)\b/g,
     message: 'Browser persistence API found (violates zero-memory posture).',
+  },
+  {
+    // Browsers write what was typed, ticked or chosen to the disk, names of files included, for
+    // their suggestions and for a tab opened again, and bring it back at Back. A field of one line
+    // is left out if it says so itself, everything else if its form does. What is typed into a
+    // password field they offer to save whatever it says.
+    id: 'control-kept-by-browser',
+    targets: new Set(['client']),
+    re: /<input\b(?=[^>]*\stype="(?:text|search)")(?![^>]*\sautocomplete="off")|<(?:select|textarea|input\b(?![^>]*\stype="(?:text|search)"))\b(?![^>]*\sform="nothing-kept")|<input\b(?=[^>]*\stype="password")/g,
+    message: 'A field of one line needs autocomplete="off", every other control form="nothing-kept", and none is a password field.',
+  },
+  {
+    id: 'words-read-to-spelling-service',
+    targets: new Set(['client']),
+    re: /<(?:textarea|input\b(?=[^>]*\stype="(?:text|search)"))\b(?![^>]*\sspellcheck="false")/g,
+    message: 'What is typed must not go to a spelling service of the browser: spellcheck="false".',
   },
   {
     id: 'server-disk-write',

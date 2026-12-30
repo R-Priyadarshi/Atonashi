@@ -10,16 +10,23 @@
 import { translate } from './i18n.js';
 
 const TEXT = Object.freeze({
+  nearby: 'A device wants to connect',
   connected: 'A device connected',
   offer: 'Files are waiting for your answer',
   message: 'A message arrived',
   // Stage 45: a photo, a video, a recording or a text to see once, and a screen to watch.
   'seen-once': 'Something arrived to see once',
+  'to-print': 'Something arrived to be printed',
   screen: 'A device wants to show you its screen',
   // Stage 46.
   call: 'A device wants to talk live',
   // Stage 52.
   board: 'A device wants to write and draw with you',
+  // Stage 53: whether to send to every device of the room, and a room this one watches
+  // (client/room-watch.js).
+  circle: 'The room has a question for you',
+  loud: 'It is loud in the room you watch',
+  'room-lost': 'The room is no longer watched',
   received: 'Files received',
   'not-received': 'Some files did not arrive',
   delivered: 'Files delivered',
@@ -28,55 +35,59 @@ const TEXT = Object.freeze({
 
 // Two soft notes, each loudest after a moment and 1,200 times softer at both its ends. However much
 // arrives at once, one chime in this long.
-const NOTES = [784, 1175];
+const CHIME = Object.freeze({ notes: [784, 1175], loudest: 0.12 });
 const NOTE_GAP_S = 0.11;
 const NOTE_S = 0.32;
 const RISE_S = 0.015;
-const LOUDEST = 0.12;
 const SAMPLES_PER_S = 22050;
 const CHIME_EVERY_MS = 1500;
+// The one alert that may have to wake somebody: louder, and again and again until it is seen to.
+const ALARM = Object.freeze({ notes: [1175, 880, 1175, 880, 1175, 880], loudest: 0.6 });
+const ALARM_EVERY_MS = 2500;
 const VIBRATION = [90, 60, 90];
 
-function chimeSamples() {
-  const samples = new Float32Array((NOTE_GAP_S * (NOTES.length - 1) + NOTE_S) * SAMPLES_PER_S);
-  NOTES.forEach((frequency, n) => {
+function samplesOf({ notes, loudest }) {
+  const samples = new Float32Array((NOTE_GAP_S * (notes.length - 1) + NOTE_S) * SAMPLES_PER_S);
+  notes.forEach((frequency, n) => {
     const from = Math.round(n * NOTE_GAP_S * SAMPLES_PER_S);
     for (let i = 0; i < NOTE_S * SAMPLES_PER_S; i += 1) {
       const t = i / SAMPLES_PER_S;
       const fade = t < RISE_S ? 1 - t / RISE_S : (t - RISE_S) / (NOTE_S - RISE_S);
-      samples[from + i] += LOUDEST * 1200 ** -fade * Math.sin(2 * Math.PI * frequency * t);
+      samples[from + i] += loudest * 1200 ** -fade * Math.sin(2 * Math.PI * frequency * t);
     }
   });
   return samples;
 }
 
-/** The chime in an audio element, which never holds the page. Returns what plays it. */
-function chimeElement({ Audio }) {
-  const samples = chimeSamples();
-  const bytes = samples.length * 2;
-  // A WAV file: "RIFF", "WAVE", "fmt " with one channel of 16 bits, and "data".
-  const head = new Uint32Array([0x46464952, 36 + bytes, 0x45564157, 0x20746d66, 16, 0x00010001,
-    SAMPLES_PER_S, SAMPLES_PER_S * 2, 0x00100002, 0x61746164, bytes]);
-  const wav = new Blob([head, Int16Array.from(samples, (level) => level * 32767)], { type: 'audio/wav' });
-  const element = new Audio(URL.createObjectURL(wav));
-  return () => element.play();
+/** Plays sounds in audio elements, which never hold the page: from the samples of one, what plays it. */
+function byElements({ Audio }) {
+  return (samples) => {
+    const bytes = samples.length * 2;
+    // A WAV file: "RIFF", "WAVE", "fmt " with one channel of 16 bits, and "data".
+    const head = new Uint32Array([0x46464952, 36 + bytes, 0x45564157, 0x20746d66, 16, 0x00010001,
+      SAMPLES_PER_S, SAMPLES_PER_S * 2, 0x00100002, 0x61746164, bytes]);
+    const wav = new Blob([head, Int16Array.from(samples, (level) => level * 32767)], { type: 'audio/wav' });
+    const element = new Audio(URL.createObjectURL(wav));
+    return () => element.play();
+  };
 }
 
-/** The same in an audio context, asleep between chimes. */
-function chimeContext({ AudioContext, webkitAudioContext }) {
+/** The same in an audio context, asleep between them. */
+function byContext({ AudioContext, webkitAudioContext }) {
   const audio = new (AudioContext || webkitAudioContext)();
   // Started inside the person's own tap or key press, as Safari requires, then asleep.
   audio.resume().then(() => audio.suspend()).catch(() => {});
-  const samples = chimeSamples();
-  const sound = audio.createBuffer(1, samples.length, SAMPLES_PER_S);
-  sound.getChannelData(0).set(samples);
-  return async () => {
-    await audio.resume();
-    const source = audio.createBufferSource();
-    source.buffer = sound;
-    source.onended = () => audio.suspend().catch(() => {});
-    source.connect(audio.destination);
-    source.start();
+  return (samples) => {
+    const sound = audio.createBuffer(1, samples.length, SAMPLES_PER_S);
+    sound.getChannelData(0).set(samples);
+    return async () => {
+      await audio.resume();
+      const source = audio.createBufferSource();
+      source.buffer = sound;
+      source.onended = () => audio.suspend().catch(() => {});
+      source.connect(audio.destination);
+      source.start();
+    };
   };
 }
 
@@ -90,7 +101,10 @@ export class ArrivalAlerts {
     this.sound = true;
     this.popups = false;
     this.popup = null;
+    this.player = null;
     this.playChime = null;
+    this.playAlarm = null;
+    this.ringing = 0;
     this.used = false;
     this.lastChime = -Infinity;
 
@@ -169,10 +183,35 @@ export class ArrivalAlerts {
     if (this.playChime) return;
     const { win } = this;
     try {
-      this.playChime = /Apple/.test(win.navigator.vendor) ? chimeContext(win) : chimeElement(win);
+      const player = /Apple/.test(win.navigator.vendor) ? byContext(win) : byElements(win);
+      this.playChime = player(samplesOf(CHIME));
+      this.player = player;
     } catch {
       // A browser without sound: the title still counts.
     }
+  }
+
+  /** Makes the alarm ready, in a press of the person who will be woken by it. */
+  wakeAlarm() {
+    this.wakeSound();
+    if (this.player) this.playAlarm ||= this.player(samplesOf(ALARM));
+  }
+
+  /** Tells of `kind` and rings, whatever the person chose for the rest, until `hush()`. */
+  alarm(kind) {
+    this.hush();
+    const ring = () => {
+      this.vibrate();
+      if (this.playAlarm) this.playAlarm().catch(() => {});
+    };
+    ring();
+    this.ringing = setInterval(ring, ALARM_EVERY_MS);
+    return this.alert(kind);
+  }
+
+  hush() {
+    clearInterval(this.ringing);
+    this.ringing = 0;
   }
 
   chime() {

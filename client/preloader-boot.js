@@ -6,8 +6,8 @@
   // A visit that goes straight to the dashboard (a join link, a dashboard link, a test page)
   // gets no intro and does not fetch the landing page's script: app.js fetches that only if
   // "About Atonashi" is pressed. Every other visit starts on the landing page, behind the
-  // intro. Its script and its heading font are asked for here, so that they arrive alongside
-  // everything else and not after it. app.js decides the same thing the same way
+  // intro. Its script is asked for here, and on every visit the font of the headings, so that
+  // they arrive alongside everything else and not after it. app.js decides the same thing the same way
   // (defaultDashboardView); the two must agree.
   //
   // How a browser is driven makes no difference. Search engines read the page with automated
@@ -36,7 +36,8 @@
   // changes networks meanwhile is enough), none of it runs: the intro would say "Loading" for
   // good, and a join link would open a page whose buttons do nothing. Once every request has
   // ended, the app has shown one of its two views (renderShellView). If it has not, the page
-  // says what happened. The translator is a part of the app, so the words are here.
+  // says what happened, and at once where its script failed: with a part lost, Firefox may never
+  // say that the page has loaded. The translator is a part of the app, so the words are here.
   const NOT_LOADED = {
     en: [
       'Atonashi did not load completely.',
@@ -49,8 +50,8 @@
       'फिर से लोड करें',
     ],
   };
-  window.addEventListener('load', () => {
-    if (document.querySelector('.app-shell-landing, .app-shell-dashboard')) return;
+  const tellNotLoaded = () => {
+    if (document.querySelector('.app-shell-landing, .app-shell-dashboard, body > .no-app')) return;
     const [title, detail, again] = NOT_LOADED[language].map((words, i) => {
       const el = document.createElement(['strong', 'span', 'button'][i]);
       el.textContent = words;
@@ -68,7 +69,11 @@
     for (const part of document.body.children) part.inert = true;
     document.body.append(notice);
     again.focus();
-  });
+  };
+  window.addEventListener('load', tellNotLoaded);
+  window.addEventListener('error', ({ target }) => {
+    if (target.localName === 'script' && target.type === 'module') tellNotLoaded();
+  }, true);
   const joinLink = params.get('autojoin') === '1' || Boolean(String(params.get('roomId') || '').trim());
   // Stage 46: a sealed note's link (client/sealed-note.js) opens on the dashboard, asking for
   // the note's words.
@@ -124,6 +129,7 @@
     if (canonical) canonical.remove();
   }
 
+  hint({ rel: 'preload', href: 'fonts/sora-latin-wght-normal.woff2', as: 'font', type: 'font/woff2', crossorigin: '' });
   if (opensDashboard) {
     // The landing page is in the HTML, so that it can be read without running anything. Keep
     // it out of sight until app.js has put the dashboard in its place.
@@ -137,7 +143,6 @@
     document.head.appendChild(link);
   }
   hint({ rel: 'modulepreload', href: 'landing-react/landing-react.js' });
-  hint({ rel: 'preload', href: 'fonts/sora-latin-wght-normal.woff2', as: 'font', type: 'font/woff2', crossorigin: '' });
 
   // Tests of the landing page itself can ask for it without the intro in front.
   if (window.__ATONASHI_TEST_SKIP_PRELOADER__ !== true) {

@@ -210,7 +210,19 @@ Stage 52 (devices that are connected write and draw on one page together, and po
 at what another's screen shows; and the seven words of a sealed file or note can be split among three
 people, any two of whom open it) follows. Between devices it adds one feature, `board-v1`, which a page
 from before is never asked for. The rooms, the relay and the server stay as they are, so only the files
-are deployed (`docs/ARCHITECTURE_FREEZE_STAGE_52.0.md`). Its gates are under "Gates".
+are deployed (`docs/ARCHITECTURE_FREEZE_STAGE_52.0.md`). Its gates are under "Gates". It went live on
+2026-12-28 (`6e96e2a`): the live check and the smoke test passed, and so did every job of `CI`. For about a
+minute after it was deployed the public address handed out old and new files mixed, so both were run once it
+had served the same files several times in a row.
+
+Stage 53 (the guests in a room of several can be connected with each other; a paper is scanned into a PDF; a
+thing can be printed on the other device without a file being saved; a text, a document or a small photo goes
+from a screen into a camera, with no network; a walkie-talkie and a room that is watched, as two more ways to
+call; in a call a disguised voice, subtitles made on the device, a small window and the full screen; a
+dashboard drawn around the line between the devices, which moves only while something crosses it; and a
+landing page that names every single thing the app does) follows. Between devices it adds four features, none of which a page from before is asked for. The rooms, the
+relay and the server's part in them stay as they are; one line of the page's security policy is new, so only
+the files are deployed (`docs/ARCHITECTURE_FREEZE_STAGE_53.0.md`). Its gates are under "Gates".
 
 What changed since the last checkpoint (details in `CHANGELOG.md`, 2026-11-27 and 2026-11-28):
 
@@ -268,7 +280,8 @@ What changed since the last checkpoint (details in `CHANGELOG.md`, 2026-11-27 an
   between the two devices with CPace, so the server never sees the part that matters; a
   device that vanishes is noticed in about 4 seconds instead of 17 (Stage 33).
 - The device that made a room connects to up to eight others at once and sends to the ones
-  it ticks; each can send back, and they never connect to each other (Stage 34).
+  it ticks; each can send back (Stage 34). They are connected with each other only once that device
+  turns it on and they agree (Stage 53).
 - Where a photo or video was taken is removed before it is sent, in place, without touching
   the picture, unless a box is unticked. The receiving device chimes, vibrates on Android,
   counts what arrived in its tab's title and, if allowed, shows a pop-up that names nothing.
@@ -1205,6 +1218,236 @@ places and wants that noticed. Eight words have room for a check that lets one s
 through (`client/split-words.js`): of 119,915 such swaps, counted, 196 went unnoticed, and what they give
 opens nothing. The scenario swaps two words now that the check does notice.
 
+Then, on Stage 53 (paper, light, everyone to everyone, and new ways to call), these were run and passed, on Node
+22, after the last change to the app: the zero-memory scan; `npm test`; the landing page's prerendered HTML; the
+layout gate, and again with DejaVu Sans, now with each kind of call by itself and with what More holds; the fast
+E2E (93 scenario checks) and the full E2E (126 and the GC check, in four parts side by side); every text the
+full one showed, checked for English left in it in Hindi (26,151 in its four parts); the cross-browser gate in
+its three parts (15 pairings), now with a walkie-talkie, a watched room and two guests brought together; the
+offline gate, all 9 pairings, now with a scan, a watched room and a disguised voice; the checks of Stages 41, 42
+and 45 across engines (9, 9 and 6 pairings); the Cloudflare copy's tests and its remote E2E (30 fast, 97 full);
+the relay gate, against a coturn 4.6.2 container on this machine with a secret made for the run (129 scenario
+checks); the 100 MB performance check (peak heap growth about 2.0 MB on the sending page and 1.6 MB on the
+receiving one, 0.2 to 0.3 MB above the start after GC, peak `bufferedAmount` 0.39 MB); and the soak. The scan,
+`npm test`, the fast E2E and the layout gate passed on Node 20 too. As GitHub runs them, on four processor threads
+and with no sound device, the full E2E passed in one go as well (all 127, with 17,577 texts), and on four threads the
+whole layout gate in one process.
+
+A unit test that waited for something that never came used to end the whole run, without a word and as passed,
+and nothing after it was run. Both runners now fail unless they reach their end.
+
+The layout gate had looked at a call beside the shared page only. By itself it stood in a low window with its
+picture over its own name, and what ends it was out of sight. The gate looks at each kind of call by itself now,
+in sixteen windows, and with what More holds. More was put right with it, most of it seen in the wide font only:
+the button to hold had lost its size to a rule for every button; beside a page on the smallest phones the button
+for More broke the row in two; the word Subtitles was cut off; words in a picture on the landing page broke into
+two lines; and a longer line about the room pushed the button to hold under the row below it. It stands in that
+row now, which stays in sight whatever is above it.
+
+The full E2E stopped once in `scan`, which had looked at a page before it was drawn. The check of the texts it
+showed found three without Hindi, among them the button that says no to being connected with everyone. The
+cross-browser gate stopped at the landing page: ten bold letters in the picture of a scan had fetched a font file
+of their own on a first visit. Then it stopped in Firefox, where it loses a part of the app on purpose. With that part
+refused, cut off or cut short, Firefox 141 reported each time that the app's script had failed, and never once in 42
+visits that the page had loaded, which is what the message about it had waited for; the page of Stage 52 does the
+same. The message comes with either of the two now: in 79 visits, with the lost part one of six and lost in one of
+three ways, in all three engines, it was there every time, and once.
+
+All of the new code was then read once more from its beginning, which put four more things right. A watched room
+that goes through Atonashi's relay takes ten messages a second (8.7 and 1.7, measured, with much going on in it, and
+8.4 and 1.7 with nothing), so the 50,000 of a day are gone after 80 minutes: the one who watches is told so from
+the start. On a phone in light colours the browser's own bar could be lit in the dark room, and have the wrong colour
+afterwards; it has one owner now. A call that ended while its small window opened left that window behind, empty. And
+where a phone has no memory left to put a scan together, the sheet says so and keeps the pages, and does not stand
+still.
+
+The offline gate then stopped in two of its nine pairings, where a file of the reader of light codes was still on its
+way as the server went. The page reads the codes itself then, so nothing was lost there. But it led to the question of
+what else is fetched only once it is wanted, and every file a page had not fetched by itself was listed, in all three
+engines. Three of them mattered. With no server in reach a paper was never found on a photo, a disguised voice was
+sent to nobody, and the one who watched a room was not told that it got loud, and with **Silent until then** ticked heard
+nothing at all. What works beside the page is fetched ahead now, the page disguises a voice itself where the file for
+it does not come, and a room is silent only once the page listens to it. The gate does all three with the server
+stopped, in every pairing.
+
+The remote E2E stopped once in `call-trouble`, where a device played the other's voice at nothing. What stands for a
+voice there is a tone that hardly sways, and where pieces of it are lost, as with a page that stands still for want of
+memory, `client/howl.js` can take it for a howl. Then it plays nothing for a moment to find out, and goes on in full, as
+Stage 52 wants it: with a page held up on purpose the volume went to 0 and was back at 1 within three seconds, each
+time. The test had looked in that moment, and waits now for both to play in full. The voices of 40 people, an hour in
+all, with pieces taken out in six ways, were never turned to nothing, and softer for less than a hundredth of the time.
+
+With every gate passed, all of it was looked at once more as somebody does who sees it for the first time: each screen
+and each window on phones, on a phone held sideways, on a tablet and on laptops, in both languages. No gate had asked
+for any of what that found. On narrow phones the address in a picture of the landing page and the example of a scan were
+cut off. Once two devices were connected on a phone, the button for files was 2.3 screens below the question "Who is
+sending?" and **Talk live** three. In several windows the main button was out of sight, and the title moved from step to
+step. The landing page was 26 phone screens long; it is 21 now, with nothing taken out. The name and the headings of the
+app were in whatever font the device has.
+
+Putting it right made four more, found by looking again. Room kept free at the edge of a window made WebKit scroll that
+window by 26 to 231 px as soon as its button took the focus, which every iPhone would have done. The button that stays in
+sight covered a part of the picture above it in low windows. The words of a heading stood almost together once its
+letters were closer. The ring around a focused **Close** was cut off. The layout and the cross-browser gate ask for all
+of this now, and fail on the version before it. They then found an example too long for its field on the smallest phone
+in the wide font; and the check of the texts found one in a picture without its Hindi, where a space that does not break
+had taken the place of an ordinary one.
+
+The last walk went from room to file with two phones side by side, one press at a time, and asked after each what could be
+seen of it. Often it was nothing. The page stayed where it was while other cards took the place of the ones before, so
+whoever joined with a code stood in the middle of a card about something else. A code whose room was gone seemed to do
+nothing, as the message about it was 768 px further up. After **Send** the phone said "No files chosen yet", with the file on
+its way out of sight below. **Copy link** answered only at the top of the page, and a file that cannot be printed as it is did
+so too. All of this was as old as the page itself. The layout gate presses every button from the first step to the last at
+three sizes now, each where it just comes into the window from below, and what it leads to has to be in the window then,
+whole; the version before it fails that in 18, 21 and 22 places.
+
+That check then found **Show my screen** out of sight as soon as it was pressed: its longer words had broken the row anew,
+and **Watch a room** lay under the finger. So every button that is switched on and off was measured, at 28 widths and in
+both languages. In a call with a picture on a computer each press on **Mute** made the window a line taller, and
+**Details** on the card with the security code moved 71 px aside. They all stay in place now, and what lies beside them
+does too. A press made twice out of habit was tried as well: on a phone the second one on **Answer** met **Hang up**. The
+gate now presses everything twice but what is switched on and off.
+
+The wide font then showed that these buttons had 1 px to spare beside the shared page on a phone held sideways. The phones in the
+gate had only one camera, though, and every real one has two: with **Switch camera** the call lay on two of the page's
+buttons there, and upright it took three lines and left the page 15 % of the screen. It has one line now and leaves 31 %.
+In Hindi the comparison of a state with what was on the screen never matched, as the screen has the translation: a call beside
+the page took a line to say that it is live, and the dark screen of a device in a watched room lit up whenever its state was
+written again. The gate's phones have two cameras now, and it asks for a fifth of the window for the page beside a call.
+
+A last look with a finger in mind found that a phone kept the button pressed last lit, on the landing page and in the app,
+and that all twenty text fields had letters of 14.4 or 15.2 px, where an iPhone zooms into the page below 16. Hover styles
+are for pointers only now, every field has 16 px, and two quick taps on a control do not zoom. The gate looks at the fields
+and the controls in every step it measures.
+
+Looking through what each field tells the browser showed three that did not refuse to be remembered. Ordinary profiles of
+Chrome 149 and Firefox 141 were then searched on the disk, after marked words had been typed into every field and after
+a whole session of two devices, left in two ways; a page made for the purpose, with plain fields, proved each time that the
+search finds what is kept. Chrome had kept the activity search, the names and folders of chosen files and the servers typed under
+Advanced, and Firefox the ticks. At Back both Chromium and WebKit ticked **Hide my address** again on a page that did not
+hide it. Pictures of a whole Chrome window showed the key for saving a password after the passphrase had been typed, and
+still after a Quick exit. All of it is put right (`docs/ARCHITECTURE_FREEZE_STAGE_53.0.md`, "What a Browser Keeps by
+Itself"); the same searches then found nothing but the address of an invite that was opened as a link, and with a join
+code nothing at all.
+
+Last, the dashboard was drawn anew around the two devices and the line between them, its cards and buttons got drawings
+made of the same parts, and the landing page a list of all 66 things the app does, each a press away from how it works.
+The layout gate and a new scenario, `thread`, hold both to what they say: every name on the list has its entry in the
+guide and its place in the comparison, and the line is still unless something crosses it, from the empty room to the
+broken connection. Looking at all of it, state after state, found eight more things. With less motion asked for, folded
+parts still slid open, as the general rule does not reach what a `details` element holds. The line trembled on for
+seconds after the last word of a call. In the small window the line of the voices was left out, and would have stood
+still there, as a page out of sight draws nothing: the window it is in draws it now. A ring waited on the line for the
+end of a pause, and crossed it when nobody rang any more. Buttons that need two lines in Hindi had them touching. A link
+into the guide, opened in a tab of its own, ended at the top of the page, under the intro. The pictures of the app for
+search results and shared links showed its drawings half done. And the texts had two kinds of apostrophes.
+
+The layout gate then stopped at 861 px, where six of the new buttons in a row were too narrow for their words. It was
+found only because the gate has that very width, and from there to nearly 1,000 px it was as wrong. So the gate was run
+at two dozen widths in between, most of them in the wide font too, and stopped at 480 and 560: **Join with a code**
+on the landing page stood 14 px off its middle and out of the page there, on the live site too. The gate draws both
+pages out now, 24 px at a time from 320 to 1,500, in both languages. With the two faults put back it names each width at
+which they are seen, and in the wide font it found one more, a file's name in a picture cut short on the smallest phone.
+The start page had also grown past its limit at 320 px in the wide font (4,224 px; 4,071 in the usual one), by its
+drawings. The limit was there so that the first action is not buried, and that is asked directly now: **Create a room**
+ends at 593 px at most on every phone, in either font, where it had been 846 to 1,017 px down.
+
+The fast E2E then stopped once in `call-trouble`, with two devices in one room: the page said so, and still played at
+0.76, where the test wants 0.6 at most. In 40 rounds that were recorded in browsers it was between 0 and 0.22 by then,
+and in 6,000 rounds without one (`client/howl.js` on the same made-up talk) never above 0.6 again. With a third to a
+half of the sound's pieces lost, as on a computer with too much to do, it was in 7 of 2,600, for a second or two, and
+then at a few hundredths. The test had looked in such a moment. It gives the page some seconds now, and stops if the
+sound is not soft by then.
+
+Last of all, each of the 66 things on the landing page's list was held against the test that shows it. Four had none, and
+got one. The first was a room with all nine devices, where at most four had been before. A file, a message and a call
+reached all eight, but what the page said and showed was made for one or two: one's own picture lay over one of the
+others in a call of three and over three of them in a call of nine, the heading and the card with the security code spoke
+of "the other device", a guest was offered to bring in somebody who was in the call already, "Add a device" went
+grey without a word, and on a phone each name in the list took two lines. Going through every sentence that says who
+hears a call then found the one that mattered most. Since guests are connected with each other, one of them can bring
+another in, and that one was told of too few listeners, while the others were not told at all. Each device in the middle
+adds up those behind it now, and a new scenario counts them. Two devices that called everybody at the same moment could
+leave an Answer that did nothing, and whoever called a device that watches a room was told that it could bring them in.
+The wrong numbers and what went wrong with calls came with this stage and were never live.
+
+The second was a video made here, and it found a fault that had been live since Stage 52. A film of 1.7 seconds had
+between 0.46 and 1.3 seconds of sound in it. On a computer the voice goes through the page's own sound, which was tied to
+the output of the device and stood still until that had opened, for a second on this one. So the first word after Answer
+could be lost as well, and with an output that hangs, which Chrome does not tell, nobody would have heard this device at
+all. The page's sound needs no output now. Chrome's own source said what that costs: it is run by a timer, and a step
+that comes a whole step late is lost. With timers as coarse as those of Windows a quarter of a voice was gone in steps of
+10 ms, and nothing in steps of 20, which it has. Two Chromes then called each other, each on a sound server of its own,
+and one of the servers was frozen, let go on and killed. The other device heard this one all the time, and this one said
+that nothing could be heard on it.
+
+The others were the screen that stays on during a call and while codes of light are shown, which held, and whether
+everything can still be read since the dashboard was drawn anew. For that every page of the full E2E was
+looked at each time it changed, in light and in dark: how each text stands out from what is behind it, whether every
+control and picture has a name, and whether any word is cut off. In light colours two buttons on the black screen of a
+device that watches a room were as dark as the screen. What cannot be used was fainter than it has to be, the bars of
+files on their way had no name for a screen reader, and neither had the QR codes.
+
+With all of that passed, the moments a test seldom stops at were looked at by eye: refused, empty, in trouble, and two
+things at once. The four windows with a camera said "try again" and had nothing to press for it. A call that came while
+one of the app's windows was open rang behind it and could not be answered, as an open window makes the rest of the page
+unreachable; that is so on the live site too. A call that ended was gone without a word where one looks. And Answer could
+come up under a finger already on its way to something else, and turn the microphone on. No test had failed for any of it,
+since each does one thing at a time. The new ones do two: `call-over` rings over open windows and a screen on the whole
+display, the layout gate has a call ring over five steps of the editor, a scan, a note and light, go on beside them and
+be missed, in seven sizes and both languages, and the cross-browser gate has one over an open window in every pairing.
+The layout gate found one more at once: the card of a missed call lay on the window's buttons as soon as a phone was turned.
+
+`full-room` had failed once, through the relay, with a face covered, where it had passed every time before. That was not
+put down to chance: with every frame looked at, one's own picture did lie over somebody else's, with six others, and
+with eight once the card had no room left to grow. The pictures are laid out by the space there is now, with a corner left
+free, and the test asks for the whole of each face and not for its middle.
+
+The last pass over all of it stopped five times, none of them for a fault of the app. In one go the full E2E asked its server
+for more in a minute than one address may, so the suites' own servers allow more; against the Cloudflare copy the real limit
+holds. **Hang up** came up 23 px from where **Start** had been, and a scenario pressed it within half a second, which the page
+rightly takes for **Start** pressed twice. One scenario had both devices close the shared page at the same moment, where one
+was meant to follow the other. WebKit's build for Linux crashed twice at the same place in Skia, in what it keeps for the
+graphics card. Safari does not paint with Skia; the gates have this build paint without the card now, and all of its pairings
+with Firefox then passed. And the relay gate lost its network for a moment, as the containers of another project on this
+machine were started. It was run again in full.
+
+After it, every text of the landing page, the start page and the privacy page was measured on the painted picture, against
+the very pixels behind it: the weakest on the landing page is at 5.95:1. Then every control of the page and of its windows
+was switched off at once. A quiet button and a red one were fainter than the 3.5:1 that this stage asks of what cannot be
+used yet (2.9 to 3.3), as the colour test knew only the ordinary button; they are as grey as the others now, and the test
+asks for it. The layout gate then stood still for nine minutes: a button in a folded section faded to its new colour, and
+Chrome never says that something folded away has come to its end. The app waits for nothing of the kind; the gates wait for
+what is on show now. The fade itself was put right with it. A button that could be used again jumped to its full strength
+and got its colour after that, and now all kinds of buttons do both in the same 0.15 s, frame by frame alike. With this
+last change to the app `npm test`, the layout gate in both fonts, the full E2E, the cross-browser gate, the offline gate and the
+checks across engines were run again.
+
+That run stopped three times, each time at the tests' own hands. A first relayed picture, there after a second as a rule, took
+longer than the 15 s it was given while sixteen browsers shared the machine; held to a sixth of a thread it took 11 to 17 s,
+and the test gives it 30 now. **Hang up** was pressed too soon after **Start** once more, as the pause was counted by the
+test and the page was behind: every gate now presses through one helper (`atAPersonsPace` in `e2e/browsers.cjs`), which waits
+by the clock of the page. And in the Firefox that is set up as Tor Browser the box that puts the passphrase into the link did
+not take its press, once. Why is not known: it took the next 88, 60 of them on a starved machine, and nothing in the app
+unticks it but the end of a session. The step no longer asks the box; it waits for the passphrase in the link. After that all
+of these gates passed in one go.
+
+What GitHub runs was run again then, as every press in the tests had changed, and `call-trouble` stopped in the rooms on
+Cloudflare: two devices that had been in one room were apart again, and 20 s later one of them still played nothing of the
+other. It had been put down to the tone the tests use, further up here, and that was half of the truth. In 35 more rounds in
+browsers, on a busy machine, the longest wait was 4.3 s. Without a browser it could be looked at for hours, and there it
+came back, and not with that tone only: a held note, a whistle or a drum loop that loses pieces on the way was taken for a
+howl again and again, a little softer each time, and could stay next to nothing for more than five minutes. In calls on
+weak connections that had been so since Stage 52. Voices never were, nor a singer, a choir, a piano or an orchestra. What
+goes on by itself is left alone now until it has been gone for ten looks, or until something else comes round alone
+(`client/howl.js`). Of seven hours of held notes 2.8 percent were below half instead of 5.8, for 85 seconds at the longest;
+and in 648 made-up rooms a howl was stopped as fast as before. Three simpler ideas came first, and each let a howl
+come back or turned a tone down too far; the unit tests that were there already refused them.
+
+Then every one of these gates was run from the beginning, and all of them passed in one go, on one unchanged tree, with no
+crash of WebKit.
+
 | Gate | Command | Result |
 |---|---|---|
 | Zero-memory scan | `npm run scan` | pass (Node 22 and Node 20) |
@@ -1214,9 +1457,9 @@ opens nothing. The scenario swaps two words now that the check does notice.
 | Layout gate | `npm run e2e:mobile` | pass (Node 22 and Node 20): 5 widths up to 768 px with a two-device session, which includes the folded encryption card, the overall line under the title on both devices, a long line that has to wrap without being cut off, the send hint and the footer; the landing page alone at 900, 1024, 1180, 1280 and 1440 px, with its guide folded and open; and the Stage 29 checks: the intro in every way it opens or fails to, a dashboard link, "About Atonashi", fonts, the page without JavaScript and the page head; and the Stage 30 checks: what a search engine reads in the HTML alone, what it is shown when it runs the page in an automated browser dated five years on (the landing page, its HTML taken over and not drawn again, no errors), join and dashboard links before `app.js` has run, `robots.txt`, `sitemap.xml`, the IndexNow key and the structured data, and the comparison's seven columns and eight rows, folded to three on a phone until asked. Also passed with every system font of the page replaced by DejaVu Sans, the wide default font of a bare Linux machine such as a CI runner |
 | Performance, 100 MB | `npm run e2e:perf` | pass: peak heap growth about 1.2 MB, back to baseline after GC, peak `bufferedAmount` 3.0 MB, within the 3 MiB flow window. A page's heap before a transfer is about 3 MB smaller than with Stage 28, because a dashboard visit no longer loads the landing page or the QR libraries |
 | Soak | `npm run e2e:soak` | pass: 60 s idle session then a 10 MB transfer; 20 connect/disconnect cycles with every session collectible |
-| Cross-browser | `npm run e2e:cross-browser` | pass: Chromium 149, Firefox 141, WebKit 26.0: the front door in each (the intro, the landing page and the invite QR code fetched when needed, a failed fetch tried again, and since Stage 30 the landing page's HTML taken over, not drawn again, by an automated browser), then all 6 pairings, both directions, SHA-256 verified. Since Stage 37 each pairing also agrees quantum-safe keys, since Stage 45 shows a screen both ways (twice each since Stage 48), and since Stage 46 makes a call both ways (with the cameras on since Stage 48). Since Stage 46, too, a Firefox set up as Tor Browser is at its Safer level connects with each engine through Atonashi's relay, and a note sealed in any of the four opens in every other. Since Stage 48 the browser without WebRTC is offered a recording of its screen. Since Stage 49 the calls and the screens go both ways through Atonashi's relay too, each device told apart by its tone; every packet of a call's sound is of one size; each engine is the middle of a call of three; and the browser without WebRTC watches a screen and hears it |
-| Without internet | `npm run e2e:offline` | pass on Stage 36: Chromium 149, Firefox 141 and WebKit 26.0, all 9 pairings with the server stopped: the page says the server cannot be reached, the two devices swap QR codes read from pictures, check the same security code, send files both ways (SHA-256 verified), continue a 16 MiB file cut off at 20 % or more after swapping new codes, and leave; each engine with the network switched off shows the way to connect without it. Again with addresses hidden behind `.local` names (`OFFLINE_HIDE_ADDRESSES=1`, `OFFLINE_SCAN_PAUSE_MS=20000`). In CI with Chromium, in `fast-checks`. Again on Stage 37, all 9 pairings, the file that was cut off with one fingerprint on both devices, and on Stage 38 |
-| TURN relay | `npm run e2e:relay:required` | pass on Stage 30, and again on Stages 32, 33, 34, 35, 36, 37, 38, 46, 47, 48, 49, 50, 51 and 52, against a coturn 4.6.2 container on this machine, with a secret made for each run (59, 62, 69, 70, 73, 73, 79, 84, 103, 103, 104, 106, 107, 108 and 115 scenario checks; `relay-runtime-config` requires the page to say "Connected through a relay"). In CI: see the `CI` row |
+| Cross-browser | `npm run e2e:cross-browser` | pass: Chromium 149, Firefox 141, WebKit 26.0: the front door in each (the intro, the landing page and the invite QR code fetched when needed, a failed fetch tried again, and since Stage 30 the landing page's HTML taken over, not drawn again, by an automated browser), then all 6 pairings, both directions, SHA-256 verified. Since Stage 37 each pairing also agrees quantum-safe keys, since Stage 45 shows a screen both ways (twice each since Stage 48), and since Stage 46 makes a call both ways (with the cameras on since Stage 48). Since Stage 46, too, a Firefox set up as Tor Browser is at its Safer level connects with each engine through Atonashi's relay, and a note sealed in any of the four opens in every other. Since Stage 48 the browser without WebRTC is offered a recording of its screen. Since Stage 49 the calls and the screens go both ways through Atonashi's relay too, each device told apart by its tone; every packet of a call's sound is of one size; each engine is the middle of a call of three; and the browser without WebRTC watches a screen and hears it. Since Stage 53 each pairing that calls also uses a walkie-talkie and watches a room, and in rooms of three, with each engine in the middle, the two guests are brought together, directly and through that one, and send to each other |
+| Without internet | `npm run e2e:offline` | pass on Stage 36: Chromium 149, Firefox 141 and WebKit 26.0, all 9 pairings with the server stopped: the page says the server cannot be reached, the two devices swap QR codes read from pictures, check the same security code, send files both ways (SHA-256 verified), continue a 16 MiB file cut off at 20 % or more after swapping new codes, and leave; each engine with the network switched off shows the way to connect without it. Again with addresses hidden behind `.local` names (`OFFLINE_HIDE_ADDRESSES=1`, `OFFLINE_SCAN_PAUSE_MS=20000`). In CI with Chromium, in `fast-checks`. Again on Stage 37, all 9 pairings, the file that was cut off with one fingerprint on both devices, and on Stage 38. Since Stage 53, in all 9 pairings, a paper is scanned, a room is watched until it gets loud and a voice is disguised with the server stopped |
+| TURN relay | `npm run e2e:relay:required` | pass on Stage 30, and again on Stages 32, 33, 34, 35, 36, 37, 38, 46, 47, 48, 49, 50, 51, 52 and 53, against a coturn 4.6.2 container on this machine, with a secret made for each run (59, 62, 69, 70, 73, 73, 79, 84, 103, 103, 104, 106, 107, 108, 115 and 129 scenario checks; `relay-runtime-config` requires the page to say "Connected through a relay"). In CI: see the `CI` row |
 | Cloudflare copy | `npm --prefix cloudflare test`, then `npm --prefix cloudflare run e2e`, with and without `E2E_FAST=1` | pass on Stage 35, in `workerd`, Cloudflare's runtime, run by Wrangler on this machine: the same 48 files, bytes and headers as the app server, the same answers to the health checks and `/runtime-config`, and the same rooms, refusals, pings and nearby devices; then the remote E2E against it, with its server pinging every 2 s (8 scenario checks fast, 46 full). Again with Cloudflare Pages in front of the Worker (`wrangler pages dev`), for the move to `ephera.pages.dev`: the same files and headers (Pages' own `Access-Control-Allow-Origin: *` taken off), nearby devices grouped by the address Pages passes on and kept apart from another, the Worker's own address sending visitors on to the same path of the site, and the remote E2E (8 fast, 46 full). Again on Stage 37 (8 fast, 50 full) and Stage 38 (8 fast, 55 full) |
 | Live check | `npm run verify:live -- <site>` | pass on Stage 35, in `npm test` (a repository made for the test: its newest commit, an older one, too few commits, a changed file, a missing file, a weaker header and bad usage), and against the app server serving this stage, committed in a scratch clone: all 48 files and the four security headers the same. On GitHub, the `Live check` workflow runs it against the public site every hour; it passed after the Stage 35 deploy (`1bdf984`), all 48 files the same. On Stage 36, against the test address and then the public site (`305955f`), all 49 files the same |
 | Deployed-site smoke test, against a local `npm start` | `STAGING_BASE_URL=http://127.0.0.1:<port> npm run e2e:staging-smoke` | pass on Stage 30 (3 checks); the remote fast list, `npm run e2e:remote:fast`, passed against the same server (8 scenarios) |
@@ -1354,6 +1597,10 @@ Also checked, outside the gates:
   heard the other by the browser's own count of sound packets. A call between two phones, on
   two networks, echo from a loudspeaker, Switch camera on a phone with two cameras, and a call
   while a phone locks its screen have not been tried.
+- **Stage 53 on real devices.** A scan was tried with drawn papers and with real photos of papers, and light
+  between two pages, one drawn into the other's camera. A phone's own camera, its lamp, a real screen
+  filmed by it, a room watched by a phone through a night, printing from Safari and from a phone, and the small
+  picture that a phone keeps on top have not been tried by hand. Subtitles were tried in Chrome 149 on Linux.
 - **Tor Browser elsewhere** (Stage 46). Tor Browser 16.0.4 for Linux was run against the test
   address at Standard and Safer. Tor Browser on Android, Windows and macOS has not been tried.
   Cloudflare showed it no challenge; whether it ever shows one to a Tor visitor is up to
@@ -1396,7 +1643,10 @@ checked on the deployed code (for the third of these, see the `CI` row under "Ga
    or a phone and a laptop, with mobile data and Wi-Fi off and one device on the other's
    hotspot. Each reads the other's code with its camera, a file goes each way, and Leave is
    seen on the other device. Stage 36 is on the public site already; this is still to do.
-5. Stage 37 on real devices: an iPhone with Safari and an Android phone with Chrome both show
+5. Stage 53 on real devices: scan a page with a phone and print it from the other device; send a text and a
+   photo by light from a laptop's screen to a phone and back; and leave one phone to watch a room for an hour,
+   walk away with the other until the connection breaks, and come back.
+6. Stage 37 on real devices: an iPhone with Safari and an Android phone with Chrome both show
    "Quantum-safe" and "Same on both devices" for a file; one of them on mobile data with Hide
    my address ticked shows "Connected through a relay"; and a photo taken with the phone and
    a Word file, sent cleaned, open as before on the other device.

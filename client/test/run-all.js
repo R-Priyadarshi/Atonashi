@@ -51,6 +51,19 @@ import { runLiveRelayTest } from './live-relay.test.js';
 import { runEvenSoundTest } from './even-sound.test.js';
 import { runMicrophoneTest } from './microphone.test.js';
 import { runHowlTest } from './howl.test.js';
+import { runScanTest } from './scan.test.js';
+import { runLightTest } from './light.test.js';
+import { runCircleTest } from './circle.test.js';
+import { runDisguiseTest } from './disguise.test.js';
+import { runHelperTest } from './helper.test.js';
+import { runButtonAnswerTest } from './button-answer.test.js';
+import { runHoldButtonTest } from './hold-button.test.js';
+import { runPrintOnlyTest } from './print-only.test.js';
+import { runRoomWatchTest } from './room-watch.test.js';
+import { runSmallWindowTest } from './small-window.test.js';
+import { runSubtitlesTest } from './subtitles.test.js';
+import { runMarksTest } from './marks.test.js';
+import { runThreadTest } from './thread.test.js';
 
 async function main() {
   await runConcurrencyTest();
@@ -108,9 +121,22 @@ async function main() {
   await runEvenSoundTest();
   await runMicrophoneTest();
   await runHowlTest();
+  await runScanTest();
+  await runLightTest();
+  await runCircleTest();
+  await runDisguiseTest();
+  await runHelperTest();
+  await runButtonAnswerTest();
+  await runHoldButtonTest();
+  await runPrintOnlyTest();
+  await runRoomWatchTest();
+  await runSmallWindowTest();
+  await runSubtitlesTest();
+  await runMarksTest();
+  await runThreadTest();
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exitCode = 1;
-});
+// Only a run that came to its end has passed: one that waits for something that never comes ends
+// without a word.
+process.exitCode = 1;
+main().then(() => { process.exitCode = 0; }, (err) => { console.error(err); });

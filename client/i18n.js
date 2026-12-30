@@ -19,7 +19,7 @@
 
 const LANGUAGES = Object.freeze({ en: 'English', hi: 'हिन्दी' });
 const CATALOGUES = { hi: (attempt) => import(`./lang/hi.js${attempt}`) };
-const ATTRIBUTES = ['title', 'aria-label', 'placeholder', 'alt', 'aria-description'];
+const ATTRIBUTES = ['title', 'aria-label', 'placeholder', 'alt', 'aria-description', 'data-room'];
 const SKIP = '[translate="no"], script, style, noscript';
 const LANDING = 'landing-react-root';
 
@@ -273,6 +273,29 @@ async function fetchCatalogue(name) {
   return null;
 }
 
+const WATCHED = {
+  subtree: true,
+  childList: true,
+  characterData: true,
+  attributes: true,
+  attributeFilter: [...ATTRIBUTES, 'data-ready'],
+};
+
+// Where the page is shown: in itself, and a part of it in a window of its own (small-window.js).
+let apart = null;
+const places = () => [document.documentElement, ...(apart && apart.ownerDocument !== document ? [apart] : [])];
+
+function translatePlace(place) {
+  doTree(place);
+  observer.observe(place, WATCHED);
+}
+
+/** `el` was put into another window: it goes on being shown in the language of the page. */
+function translateIn(el) {
+  apart = el;
+  if (current) translatePlace(el);
+}
+
 /** Show the page in `next`, one of LANGUAGES, for as long as the page lasts. */
 async function setLanguage(next) {
   const root = document.documentElement;
@@ -283,19 +306,12 @@ async function setLanguage(next) {
     if (ticket !== asked) return;
     if (next !== lang) {
       observer.disconnect();
-      if (current) undoTree(root);
+      if (current) places().forEach(undoTree);
       lang = next;
       current = catalogue ? translator(catalogue.default, catalogue.place, catalogue.parts) : null;
-      root.lang = lang;
-      if (current) {
-        doTree(root);
-        observer.observe(root, {
-          subtree: true,
-          childList: true,
-          characterData: true,
-          attributes: true,
-          attributeFilter: [...ATTRIBUTES, 'data-ready'],
-        });
+      for (const place of places()) {
+        place.ownerDocument.documentElement.lang = lang;
+        if (current) translatePlace(place);
       }
       window.dispatchEvent(new CustomEvent('atonashi:language', { detail: lang }));
     }
@@ -345,4 +361,4 @@ if (typeof document !== 'undefined') {
 
 const language = () => lang;
 
-export { LANGUAGES, englishText, language, ready, setLanguage, translate, translator };
+export { LANGUAGES, englishText, language, ready, setLanguage, translate, translateIn, translator };

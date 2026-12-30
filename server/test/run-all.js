@@ -36,8 +36,11 @@ async function main() {
   console.log('--- APP SERVER TESTS PASSED ---');
 }
 
-main().catch((err) => {
+// Only a run that came to its end has passed: one that waits for something that never comes ends
+// without a word.
+process.exitCode = 1;
+main().then(
+  () => { process.exitCode = 0; },
   // Tests are allowed to print errors; the signaling server itself stays silent.
-  console.error(err);
-  process.exitCode = 1;
-});
+  (err) => { console.error(err); },
+);

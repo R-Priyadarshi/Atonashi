@@ -28,6 +28,10 @@ const ACK_FRAME_BYTES = 13;
 // whose capabilities say it takes them.
 const MSG_ALIVE = 0x07;
 const ALIVE_FRAME_BYTES = 9;
+// Stage 53: from one guest of a room to another, through the device that opened it (circle.js):
+// [type(1)] [pair(16)] [kind(1)] and what it carries, sealed between the two.
+const MSG_PASS = 0x08;
+const PASS_HEADER_BYTES = 18;
 
 // Keep META bounded; the sender caps at 2048 bytes (plaintext) + tag.
 const MAX_META_BYTES = 4096;
@@ -35,9 +39,11 @@ const MAX_META_BYTES = 4096;
 // call, carries a description of the connection, larger than any other control frame (app.js
 // META_FLAG_LIVE); and since Stage 52 what they tell each other about the page they share, which
 // is always sealed (META_FLAG_BOARD, with the flag for that). Only in the control domain
-// (transfer id with its high bit set), and only these flags.
+// (transfer id with its high bit set), and only these flags. As large as a frame can say: a
+// browser with many codecs describes a call beside a screen in more than 16 KB, which was the
+// most until Stage 53.
 const LARGE_META_FLAGS = new Set([0x40, 0x81]);
-const MAX_LARGE_META_BYTES = 16 * 1024;
+const MAX_LARGE_META_BYTES = 0xffff;
 
 /* ---------- Decode helpers ---------- */
 
@@ -230,6 +236,11 @@ class AtonashiReceiver {
         if (frame.byteLength !== ALIVE_FRAME_BYTES) this._fail('alive frame has the wrong length');
         return;
 
+      case MSG_PASS:
+        // On its way from one guest of the room to another (circle.js).
+        if (frame.byteLength < PASS_HEADER_BYTES) this._fail('pass frame too short');
+        return;
+
       case MSG_META: {
         if (frame.byteLength < 12) {
           this._fail('meta frame too short');
@@ -327,6 +338,8 @@ export {
   MSG_META,
   MSG_ACK,
   MSG_ALIVE,
+  MSG_PASS,
+  PASS_HEADER_BYTES,
   encodeAckFrame,
   encodeAliveFrame,
   decodeAckedChunks,

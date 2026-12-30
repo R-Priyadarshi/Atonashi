@@ -71,10 +71,14 @@ function readJoinCode(text) {
   return { ok: true, code, nameplate: code.slice(0, -TAIL_DIGITS) };
 }
 
-const RUN_CONTEXT = new TextEncoder().encode('ephera join code v1');
-// Stage 38: an invite link's secret goes through the same run under a label of its own, so
-// a run for the one can never be taken for a run for the other.
-const LINK_RUN_CONTEXT = new TextEncoder().encode('ephera invite link v1');
+// Stage 38: an invite link's secret goes through the same run under a label of its own, and since
+// Stage 53 so does the one two guests are introduced with (circle.js), so a run for the one can
+// never be taken for a run for another.
+const RUN_CONTEXTS = {
+  code: new TextEncoder().encode('ephera join code v1'),
+  link: new TextEncoder().encode('ephera invite link v1'),
+  guests: new TextEncoder().encode('atonashi introduction v1'),
+};
 
 /**
  * What a device gives CPace for one connection, from its own point of view. Both devices
@@ -83,14 +87,14 @@ const LINK_RUN_CONTEXT = new TextEncoder().encode('ephera invite link v1');
  * middle: its two connections have different certificates, so the runs on either side of
  * it never match, and it has one guess at the code, which a failure spends.
  */
-function joinCodeRun({ code, localNonce, peerNonce, localCert, peerCert, link = false }) {
+function joinCodeRun({ code, localNonce, peerNonce, localCert, peerCert, kind = 'code' }) {
   const enc = new TextEncoder();
   const initiator = compareBytes(localNonce, peerNonce) < 0;
   const [certA, certB] = initiator ? [localCert, peerCert] : [peerCert, localCert];
   const [nonceA, nonceB] = initiator ? [localNonce, peerNonce] : [peerNonce, localNonce];
   return {
     prs: enc.encode(code),
-    ci: lvCat(link ? LINK_RUN_CONTEXT : RUN_CONTEXT, enc.encode(certA), enc.encode(certB)),
+    ci: lvCat(RUN_CONTEXTS[kind], enc.encode(certA), enc.encode(certB)),
     sid: concatBytes(nonceA, nonceB),
     initiator,
   };

@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { everything } from '../everything';
+import useFold from '../useFold';
+import FactLines from './FactLines';
+import GuideLink from './GuideLink';
 
 // How Atonashi compares with the best-known ways of sending a file. Every answer comes from each
 // service's own website, help pages or code, checked from 18 to 27 December 2026, and a
@@ -24,33 +27,26 @@ const ROWS = [
 
 // What stands behind the answers.
 const NOTES = [
-  ['Atonashi', 'A phone\'s browser cannot show its screen live, so there Atonashi sends a recording of it. Without internet it connects two devices on the same Wi\u2011Fi or hotspot, once it is open on both. For later, it seals files with seven words.'],
+  ['Atonashi', 'A phone’s browser cannot show its screen live, so there Atonashi sends a recording of it. Without internet it connects two devices on the same Wi\u2011Fi or hotspot, once it is open on both, and with no network at all it sends up to 2 MB by light. For later, it seals files with seven words.'],
   ['LocalSend', 'Works between devices on the same network, with its app on both. Its web version also needs both on one network.'],
   ['PairDrop', 'Its own FAQ says you have to trust its server.'],
   ['Wormhole', 'Keeps files up to 5 GB on its servers, encrypted, for 24 hours.'],
   ['WeTransfer', 'The free plan keeps files for up to 3 days, encrypted on its servers but not end to end, and senders need an account. A message can go with the files, and people can comment on them.'],
   ['AirDrop', 'Has to start with the two devices close together, and reaches Android only on supported phones.'],
-  ['Quick Share', 'Direct when the devices are close. Its QR-code route to iPhones goes through Google\'s servers for 24 hours. Some phones can send copied text.']
+  ['Quick Share', 'Direct when the devices are close. Its QR-code route to iPhones goes through Google’s servers for 24 hours. Some phones can send copied text.']
 ];
 
 const WORDS = { yes: 'Yes', no: 'No', partly: 'Partly' };
 
 // Below 1024px the table is long, so it opens with the first few questions and a button for the
-// rest. The page as served shows everything; the fold starts once the page has come to life, so
-// a browser without JavaScript never loses the rows.
+// rest.
 const FIRST_ROWS = 3;
 
-// Everything Atonashi does today, and nothing about the others.
-const EVERYTHING = [
-  ['Send', 'Files of any kind, photos, messages and links, to up to eight devices at once. Pause, a speed limit, one zip for a batch, and it picks up again after a dropped connection.'],
-  ['Live', 'Voice and video calls with one device or several, a screen, a window or a tab shown live, with its sound in Chrome and Edge, and one page to write and draw on together.'],
-  ['Made here', 'Take a photo, a video or a voice note that never reaches the gallery, and black out or crop a picture before it leaves.'],
-  ['Seen once', 'Photos, videos, recordings and messages that the other person sees once, with nothing to download, and then they are gone from the screen.'],
-  ['For later', 'A file or a note sealed on your device, to send any way you like and open later with its words. Split the words among three people, and any two of them can open it.'],
-  ['Private', 'Quantum-safe keys, a security code to check on both screens, the same fingerprint for every file, and Hide my address.'],
-  ['Clean', 'Where a photo was taken and other hidden details come out before sending, file names can stay hidden, and disguised files are pointed out.'],
-  ['Anywhere', 'In any current browser and in Tor Browser, by link, code or QR code, with devices nearby, and without internet on the same Wi\u2011Fi or hotspot.']
-];
+// Everything Atonashi does, by name, and nothing about the others.
+const NAMES = everything.map(([group, items]) => [
+  group,
+  items.flatMap(([name, , ...to]) => [<GuideLink key={name} to={to}>{name}</GuideLink>, ' '])
+]);
 
 const betterElsewhere = [
   'No internet, and Atonashi is not already open on both devices: AirDrop, Quick Share or LocalSend.',
@@ -62,16 +58,7 @@ const betterElsewhere = [
 // service; each card then carries the service's name, which the table leaves to its header row.
 // The roles keep it a table for screen readers that drop table semantics once the layout changes.
 export default function CompareSection() {
-  const [foldable, setFoldable] = useState(false);
-  const [open, setOpen] = useState(false);
-  const toggleRef = useRef(null);
-  useEffect(() => setFoldable(true), []);
-
-  const toggle = () => {
-    // Folding moves the button up the page; keep it where the reader is looking.
-    if (open) requestAnimationFrame(() => toggleRef.current?.scrollIntoView({ block: 'center' }));
-    setOpen(!open);
-  };
+  const { foldable, open, folded, button, toggle } = useFold();
 
   return (
     <section id="compare" className="landing-section landing-scroll-anchor">
@@ -80,7 +67,7 @@ export default function CompareSection() {
           <p id="compare-title" className="landing-kicker">How it compares</p>
           <h2 className="landing-title mt-4">The only one here without a No.</h2>
           <p className="landing-body mt-6 max-w-[40rem]">
-            {"Atonashi next to the best-known ways of sending a file. Every answer comes from each service's own website and help pages, checked from 18\u00a0to\u00a027\u00a0December\u00a02026. Below it is everything Atonashi does, and when another one is the better choice."}
+            {"Atonashi next to the best-known ways of sending a file. Every answer comes from each service’s own website and help pages, checked from 18\u00a0to\u00a027\u00a0December\u00a02026. Below it is everything Atonashi does, and when another one is the better choice."}
           </p>
         </div>
 
@@ -90,7 +77,7 @@ export default function CompareSection() {
             className="compare-table"
             role="table"
             aria-labelledby="compare-title"
-            data-folded={foldable && !open ? '' : undefined}
+            data-folded={folded}
           >
             <thead role="rowgroup">
               <tr role="row">
@@ -121,7 +108,7 @@ export default function CompareSection() {
           </table>
           {foldable && (
             <button
-              ref={toggleRef}
+              ref={button}
               type="button"
               className="landing-button landing-button-secondary compare-toggle"
               aria-controls="compare-table"
@@ -143,14 +130,7 @@ export default function CompareSection() {
 
         <div className="compare-all" data-reveal>
           <h3 className="landing-card-title">Everything Atonashi does</h3>
-          <dl className="fact-lines fact-lines-four">
-            {EVERYTHING.map(([term, text]) => (
-              <div key={term}>
-                <dt>{term}</dt>
-                <dd>{text}</dd>
-              </div>
-            ))}
-          </dl>
+          <FactLines id="compare-names" items={NAMES} across="three" />
         </div>
 
         <div className="compare-elsewhere" data-reveal>

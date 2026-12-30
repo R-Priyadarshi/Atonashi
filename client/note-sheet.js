@@ -7,9 +7,10 @@
  * words and the link.
  */
 
+import { copyFrom } from './button-answer.js';
 import { makeSealWords } from './sealed.js';
 import { NOTE_MAX_BYTES, noteLength, noteLink, openNote, readNoteLink, sealNote } from './sealed-note.js';
-import { WordsMade, WordsTyped, copyFrom } from './words-box.js';
+import { WordsMade, WordsTyped } from './words-box.js';
 
 const OPEN_FAILED = Object.freeze({
   'not-sealed': 'This is not a sealed note from Atonashi.',
@@ -19,8 +20,8 @@ const OPEN_FAILED = Object.freeze({
 });
 
 export class NoteSheet {
-  /** `copyText(text)` copies and says whether it did; `origin` is this site's own. */
-  constructor(root, { copyText, origin, onState = () => {} }) {
+  /** `origin` is this site's own. */
+  constructor(root, { origin, onState = () => {} }) {
     const $ = (id) => root.querySelector(`#${id}`);
     this.root = root;
     this.origin = origin;
@@ -36,7 +37,7 @@ export class NoteSheet {
     this.linkEl = $('note-link');
     this.copyLinkBtn = $('note-copy-link');
     this.shareBtn = $('note-share');
-    this.made = new WordsMade(root, 'note', copyText);
+    this.made = new WordsMade(root, 'note');
     this.againBtn = $('note-again');
     this.openCopyEl = $('note-open-copy');
     this.pasteBox = $('note-paste-box');
@@ -67,8 +68,8 @@ export class NoteSheet {
     }
     this.textEl.oninput = () => this.render();
     this.goBtn.onclick = () => { this.seal(); };
-    this.copyLinkBtn.onclick = () => copyFrom(this.copyLinkBtn, 'Copy the link', this.link, copyText);
-    this.copyShownBtn.onclick = () => copyFrom(this.copyShownBtn, 'Copy the note', this.shown, copyText);
+    this.copyLinkBtn.onclick = () => copyFrom(this.copyLinkBtn, this.link);
+    this.copyShownBtn.onclick = () => copyFrom(this.copyShownBtn, this.shown);
     this.shareBtn.onclick = () => {
       // The share sheet gets the link alone: no title or text that would say what it is.
       if (this.link) navigator.share({ url: this.link }).catch(() => {});

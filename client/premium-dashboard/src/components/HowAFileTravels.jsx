@@ -11,7 +11,7 @@ const CODE = '7KQ2 M9XD';
 const STEPS = [
   {
     title: 'The server introduces them',
-    text: "The two browsers find each other through Atonashi's server. It passes on how to connect, and never learns a file name or the passphrase.",
+    text: "The two browsers find each other through Atonashi’s server. It passes on how to connect, and never learns a file name or the passphrase.",
     server: 'Introducing',
     sender: 'Joining',
     receiver: 'Joining'

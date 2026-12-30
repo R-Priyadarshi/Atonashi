@@ -79,6 +79,13 @@ async function asJpeg(source) {
   return new Uint8Array(await blob.arrayBuffer());
 }
 
+/** How much of the foot of the page the keyboard of a phone lies over, which leaves the page its size. */
+export function keyboardHeight() {
+  const seen = window.visualViewport;
+  const under = seen && seen.scale === 1 ? window.innerHeight - seen.height - seen.offsetTop : 0;
+  return under > 120 ? Math.round(under) : 0;
+}
+
 export class BoardView {
   /**
    * `apart`: what stays in reach beside the page, as a call does. `save(blob)` hands over the page
@@ -488,13 +495,11 @@ export class BoardView {
   }
 
   fitScreen() {
-    const seen = window.visualViewport;
-    if (!seen || !this.visible) return;
-    const under = window.innerHeight - seen.height - seen.offsetTop;
-    const keyboard = seen.scale === 1 && under > 120;
-    this.root.style.top = keyboard ? `${seen.offsetTop}px` : '';
-    this.root.style.bottom = keyboard ? `${under}px` : '';
-    this.root.classList.toggle('is-lifted', keyboard);
+    if (!this.visible) return;
+    const under = keyboardHeight();
+    this.root.style.top = under ? `${window.visualViewport.offsetTop}px` : '';
+    this.root.style.bottom = under ? `${under}px` : '';
+    this.root.classList.toggle('is-lifted', under > 0);
   }
 
   wheel(event) {
@@ -721,7 +726,8 @@ export class BoardView {
     this.say('');
     const was = isNew ? null : { s: item.s, x: item.x, y: item.y, i: item.i };
     const field = document.createElement('textarea');
-    Object.assign(field, { className: 'board-field', value: item.s, maxLength: TEXT_MOST, rows: 1 });
+    Object.assign(field, { className: 'board-field', value: item.s, maxLength: TEXT_MOST, rows: 1, autocomplete: 'off', spellcheck: false });
+    field.setAttribute('form', 'nothing-kept');
     field.setAttribute('aria-label', 'Words on the page');
     this.editor = { item, was, field };
     el.append(field);
