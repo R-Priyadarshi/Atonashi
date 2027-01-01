@@ -104,7 +104,7 @@ Notes:
 - How much is on its way at once follows what the connection carries and the receiver takes in (flow control), and a sending row counts what the other device has confirmed.
 - File metadata (name/type/size) is sent over the P2P channel, encrypted when a passphrase is set.
 - Creating a room generates a passphrase. Share it out-of-band, or tick **Put the passphrase in the link** to make the link sufficient on its own.
-- The **Invite link** always places `roomJoinKey` (and the passphrase, if included) in the URL fragment (`#...`), not in query params, so it is not sent in HTTP request lines or server access logs. Atonashi strips it from the address bar after reading it.
+- The **Invite link** says everything in the URL fragment (`#...`): the room, its key, the link's own secret, and the passphrase if it is included. Browsers never send that part, so no request line and no access log names a room. Atonashi strips the keys from the address bar after reading them. Links made before January 2027, with the room in the query, still work.
 - ICE/TURN config is excluded from invite links unless you tick **Include this network setup in the invite link**.
 - The room owner can change the join key and close the room under **Advanced → Room controls**; non-owners are refused.
 - Invite links include `autojoin=1`, so the second device joins immediately; receiving still requires an explicit choice.

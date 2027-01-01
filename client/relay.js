@@ -30,6 +30,7 @@ import { makePqOffer, answerPqOffer, finishPqOffer, PQ_OFFER_BYTES, PQ_ANSWER_BY
 export const RELAY_MAX_MESSAGE_BYTES = 128 << 10;
 export const RELAY_READY = '{"type":"ready"}';
 export const RELAY_CLOSE_LIMIT = 4002;
+export const RELAY_PROTOCOL = 'atonashi-relay';
 const SESSION_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 
@@ -122,11 +123,11 @@ export function readRelayTicket(msg) {
   return { session: msg.session, token: msg.token, role: msg.role };
 }
 
+// The ticket goes along as the socket's protocols and not in its address (Stage 56): whoever delivers
+// this site keeps a list of the addresses it was asked for, and by the session in them the two
+// devices of a connection would stand there together.
 function relaySocket(url, { session, token }) {
-  const target = new URL(url);
-  target.searchParams.set('s', session);
-  target.searchParams.set('t', token);
-  const socket = new WebSocket(target.href);
+  const socket = new WebSocket(url, [RELAY_PROTOCOL, session, token]);
   socket.binaryType = 'arraybuffer';
   return socket;
 }

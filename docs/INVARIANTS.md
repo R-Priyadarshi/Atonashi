@@ -77,7 +77,7 @@
   - Join auth failures must fail closed through the same non-enumerating denial surface (`Join unavailable`)
 
 - Log-Safe Secret Link Handling (Stage 16):
-  - Join-link secret material (`roomJoinKey`, optional `passphrase`) must be encoded in URL fragment (`#...`) rather than query params
+  - Join-link secret material (`roomJoinKey`, optional `passphrase`) must be encoded in URL fragment (`#...`) rather than query params, and since Stage 56 everything else a link says too (see there)
   - Client link ingest must remain hash-first with query fallback for legacy links, then strip secrets from both query/hash immediately after read
   - Secret-link handling must remain RAM-only and must not introduce persistence or telemetry
 
@@ -628,6 +628,16 @@
 - A Code That Was Replaced (Stage 55):
   - A room gets none of its last hundred numbers again, so whoever types a code that was replaced reads that no room
     has it
+- Nothing of a Room in an Address (Stage 56):
+  - Whoever delivers the site can write down every address it is asked for. None names a room, a connection, or anything
+    that is sent, said or written
+  - All that an invite link says is in its fragment, the room as well. The query is read for links made before, and by
+    tests
+  - No socket has a query. A ticket for the relay goes among the protocols the page asks for, and the answer names the
+    relay's own protocol and nothing else
+  - The Privacy page says what the company that delivers the site records, for how long it can be looked up, and what for
+  - An invite followed on a page that is open begins it anew, as in a tab of its own. Where something would be lost by
+    that it is not opened, which is said, and in the room that the page is in already nothing happens
 - Always at Hand (Stage 53):
   - The button to hold and the one that ends a call are in sight in every window, however low, without scrolling
   - In a call of several, one's own picture covers nobody's face

@@ -23,6 +23,7 @@ const {
   RELAY_CLOSE_PEER_GONE,
   RELAY_CLOSE_REFUSED,
   RELAY_MAX_MESSAGE_BYTES,
+  RELAY_PROTOCOL,
   RELAY_READY,
   RELAY_REPORT_EVERY,
   TICKET_TTL_MS,
@@ -77,9 +78,9 @@ function testDesk() {
   assert.strictEqual(createRelayDesk().count(1e9), true, 'no allowance means no limit');
 }
 
-function openSocket(url) {
+function openSocket(url, protocols = []) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(url);
+    const ws = new WebSocket(url, protocols);
     const messages = [];
     ws.on('message', (data, isBinary) => messages.push(isBinary ? Buffer.from(data) : String(data)));
     ws.on('close', (code) => { ws.closeCode = code; });
@@ -118,8 +119,8 @@ async function withServer(options, run) {
   await server.ready;
   const base = `ws://127.0.0.1:${server.port}`;
   const sockets = [];
-  const open = async (path) => {
-    const ws = await openSocket(`${base}${path}`);
+  const open = async (path, protocols) => {
+    const ws = await openSocket(`${base}${path}`, protocols);
     sockets.push(ws);
     return ws;
   };
@@ -153,7 +154,9 @@ async function tickets(open) {
   return { ...p, a, b };
 }
 
-const relayPath = (t) => `/relay?s=${t.session}&t=${t.token}`;
+// How a page shows its ticket (client/relay.js), and how one did that was opened before Stage 56.
+const shown = (t) => ['/relay', [RELAY_PROTOCOL, t.session, t.token]];
+const shownInAddress = (t) => [`/relay?s=${t.session}&t=${t.token}`];
 
 async function testRooms() {
   await withServer({}, async ({ open }) => {
@@ -185,17 +188,25 @@ async function testRooms() {
     host.send(JSON.stringify({ type: 'relay', to: guestId }));
     assert.strictEqual((await next(host, 'relay-unavailable')).reason, 'off');
     assert.strictEqual((await next(guest, 'relay-unavailable')).reason, 'off');
-    await assert.rejects(openSocket(`${base}/relay?s=${'A'.repeat(22)}&t=${'B'.repeat(32)}`), /HTTP 404/);
+    await assert.rejects(open(...shown({ session: 'A'.repeat(22), token: 'B'.repeat(32) })), /HTTP 404/);
   });
 }
 
 async function testPipe() {
-  await withServer({}, async ({ open, base }) => {
+  await withServer({}, async ({ open }) => {
     const { a, b } = await tickets(open);
-    await assert.rejects(openSocket(`${base}/relay?s=${a.session}&t=${'x'.repeat(32)}`), /HTTP 403/, 'wrong ticket');
-    const A = await open(relayPath(a));
-    await assert.rejects(openSocket(`${base}${relayPath(a)}`), /HTTP 403/, 'a ticket shown twice');
-    const B = await open(relayPath(b));
+    for (const show of [shown, shownInAddress]) {
+      await assert.rejects(open(...show({ ...a, token: 'x'.repeat(32) })), /HTTP 403/, 'wrong ticket');
+    }
+    await assert.rejects(open('/relay'), /HTTP 403/, 'no ticket');
+    const A = await open(...shown(a));
+    // The answer names the relay's protocol alone: a browser takes none without one it asked for.
+    assert.strictEqual(A.protocol, RELAY_PROTOCOL);
+    for (const show of [shown, shownInAddress]) {
+      await assert.rejects(open(...show(a)), /HTTP 403/, 'a ticket shown twice');
+    }
+    // The other device may have a page that was opened before.
+    const B = await open(...shownInAddress(b));
     await until(() => A.messages[0] === RELAY_READY && B.messages[0] === RELAY_READY, 'ready on both');
 
     A.send(Buffer.from([1, 2, 3]));
@@ -213,8 +224,8 @@ async function testPipe() {
   await withServer({}, async ({ open }) => {
     // A message too large ends the session; the other device hears it has gone.
     const { a, b } = await tickets(open);
-    const A = await open(relayPath(a));
-    const B = await open(relayPath(b));
+    const A = await open(...shown(a));
+    const B = await open(...shown(b));
     await until(() => A.messages.length && B.messages.length, 'ready');
     A.send(Buffer.alloc(RELAY_MAX_MESSAGE_BYTES + 1));
     assert.strictEqual(await withTimeout(closed(A), 2000, 'oversized'), 1009);
@@ -224,7 +235,7 @@ async function testPipe() {
   await withServer({}, async ({ open }) => {
     // Nothing is passed before the other device is there.
     const { a } = await tickets(open);
-    const A = await open(relayPath(a));
+    const A = await open(...shown(a));
     A.send(Buffer.from([9]));
     assert.strictEqual(await withTimeout(closed(A), 2000, 'early message'), RELAY_CLOSE_REFUSED);
   });
@@ -233,8 +244,8 @@ async function testPipe() {
   const allowance = Math.floor(RELAY_REPORT_EVERY * 1.5);
   await withServer({ relayMessagesPerDay: allowance }, async ({ open }) => {
     const { host, guest, guestId, a, b } = await tickets(open);
-    const A = await open(relayPath(a));
-    const B = await open(relayPath(b));
+    const A = await open(...shown(a));
+    const B = await open(...shown(b));
     await until(() => A.messages.length && B.messages.length, 'ready');
     for (let i = 0; i < 2 * RELAY_REPORT_EVERY; i += 1) A.send(Buffer.from([i & 0xff]));
     assert.strictEqual(await withTimeout(closed(A), 5000, 'limit a'), RELAY_CLOSE_LIMIT);

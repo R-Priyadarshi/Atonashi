@@ -359,6 +359,8 @@ async function startSecureDevServer(port) {
 
 // Filled in by watchPage() inside run(); read when the run fails.
 const lastWaitFailure = { at: null, error: null, pages: null };
+// Sockets opened with something in their address, looked at once everything has run (Stage 56).
+const socketsThatTell = [];
 
 async function run() {
   const { chromium } = require('playwright-core');
@@ -646,6 +648,7 @@ async function run() {
       failedRequests.set(page, failed);
       page.on('requestfailed', (request) => failed.push(`${request.url()}: ${request.failure()?.errorText}`));
       page.on('response', (response) => { if (response.status() >= 400) failed.push(`${response.url()}: ${response.status()}`); });
+      page.on('websocket', (socket) => { if (new URL(socket.url()).search) socketsThatTell.push(socket.url()); });
       const waitForFunction = page.waitForFunction.bind(page);
       page.waitForFunction = async (...args) => {
         try {
@@ -935,10 +938,11 @@ async function run() {
       const shouldUseSameOrigin = sameOrigin || !activeSignalUrl;
       const roomId = `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}-${label}`;
       const roomJoinKey = generateRoomJoinKey(label);
-      const secretParams = new URLSearchParams();
-      secretParams.set('roomJoinKey', roomJoinKey);
+      // What a link says stands behind the '#' (Stage 56). Scenarios that write the room into the
+      // query open it as a link from before would.
+      const secretParams = new URLSearchParams({ roomId, roomJoinKey });
       if (passphrase) secretParams.set('passphrase', passphrase);
-      const secretHash = secretParams.toString() ? `#${secretParams.toString()}` : '';
+      const secretHash = `#${secretParams}`;
 
       const sigQ = shouldUseSameOrigin ? '' : `&signalUrl=${encodeURIComponent(activeSignalUrl)}`;
       const normalizeExtraQuery = (value) => {
@@ -949,9 +953,9 @@ async function run() {
       const senderExtraQ = normalizeExtraQuery(senderExtraQuery);
       const receiverExtraQ = normalizeExtraQuery(receiverExtraQuery);
 
-      const senderUrl = `${activeBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${sigQ}${senderExtraQ}${secretHash}`;
+      const senderUrl = `${activeBaseUrl}/index.html?e2e=1&role=create${sigQ}${senderExtraQ}${secretHash}`;
       const recvDelay = Number.isFinite(recvDelayMs) && recvDelayMs > 0 ? `&recvDelayMs=${Math.floor(recvDelayMs)}` : '';
-      const receiverUrl = `${activeBaseUrl}/index.html?e2e=1&role=join&autoReady=1&roomId=${encodeURIComponent(roomId)}${sigQ}${recvDelay}${receiverExtraQ}${secretHash}`;
+      const receiverUrl = `${activeBaseUrl}/index.html?e2e=1&role=join&autoReady=1${sigQ}${recvDelay}${receiverExtraQ}${secretHash}`;
 
       const fileList = (Array.isArray(files) && files.length > 0) ? files : [filePathSingle];
       const expectedCount = fileList.length;
@@ -2091,15 +2095,10 @@ async function run() {
         const joinLink = await sender.evaluate(() => (document.getElementById('join-link') || {}).value || '');
         if (!joinLink) throw new Error('Expected join link to be populated');
         const parsedJoinLink = new URL(joinLink);
-        if (parsedJoinLink.searchParams.get('autojoin') !== '1') throw new Error('Expected join link to include autojoin=1');
-        if (!parsedJoinLink.searchParams.get('roomId')) throw new Error('Expected join link to include roomId');
-        if (parsedJoinLink.searchParams.has('roomJoinKey') || parsedJoinLink.searchParams.has('joinKey')) {
-          throw new Error('Expected join link to keep roomJoinKey out of query params');
-        }
-        if (parsedJoinLink.searchParams.has('passphrase')) {
-          throw new Error('Expected join link to keep passphrase out of query params');
-        }
+        if (parsedJoinLink.search) throw new Error(`Expected a join link without a query, which reaches the server: ${parsedJoinLink.search}`);
         const joinHash = new URLSearchParams(parsedJoinLink.hash.replace(/^#/, ''));
+        if (joinHash.get('autojoin') !== '1') throw new Error('Expected join link hash to include autojoin=1');
+        if (joinHash.get('roomId') !== roomId) throw new Error('Expected join link hash to include roomId');
         if (!joinHash.get('roomJoinKey')) throw new Error('Expected join link hash to include roomJoinKey');
         if (!joinHash.get('passphrase')) throw new Error('Expected join link hash to include passphrase (test sets checkbox)');
 
@@ -2362,19 +2361,17 @@ async function run() {
         }
 
         // A phone's camera app or Google Lens opens whatever the QR holds, so it must be a
-        // plain link to this app that joins by itself, with the secrets only in the fragment.
+        // plain link to this app that joins by itself, with all it says in the fragment.
         let qrLink = null;
         try { qrLink = new URL(qr.payload); } catch {}
         if (!qrLink || qrLink.origin !== new URL(appBaseUrl).origin) {
           throw new Error(`Expected the invite QR to hold a link to the app, got ${String(qr.payload).slice(0, 40)}...`);
         }
-        if (qrLink.searchParams.get('autojoin') !== '1' || !qrLink.searchParams.get('roomId')) {
-          throw new Error('Expected the invite QR link to carry roomId and autojoin=1');
-        }
-        for (const k of ['roomJoinKey', 'joinKey', 'passphrase']) {
-          if (qrLink.searchParams.has(k)) throw new Error(`Expected ${k} to stay out of the invite QR link's query`);
-        }
+        if (qrLink.search) throw new Error(`Expected an invite QR link without a query, got ${qrLink.search}`);
         const qrSecrets = new URLSearchParams(qrLink.hash.replace(/^#/, ''));
+        if (qrSecrets.get('autojoin') !== '1' || !qrSecrets.get('roomId')) {
+          throw new Error('Expected the invite QR link fragment to carry roomId and autojoin=1');
+        }
         if (!qrSecrets.get('roomJoinKey')) throw new Error('Expected the invite QR link fragment to carry roomJoinKey');
         const senderPass = await sender.evaluate(() => String((document.getElementById('passphrase') || {}).value || '').trim());
         if (senderPass && qrSecrets.get('passphrase') !== senderPass) {
@@ -4949,7 +4946,7 @@ async function run() {
     async function connectPair({ label, hostExtra = '', guestExtra = '', hostHash = '', guestHash = '', hostCtxOptions = null, guestCtxOptions = null, initScript = null, hostInit = null, guestInit = null, verify = true, base = appBaseUrl }) {
       const roomId = `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}-${label}`;
       const roomJoinKey = generateRoomJoinKey(label);
-      const secretHash = `#roomJoinKey=${encodeURIComponent(roomJoinKey)}&passphrase=e2e-passphrase`;
+      const secretHash = `#${new URLSearchParams({ roomId, roomJoinKey, passphrase: 'e2e-passphrase' })}`;
       const hostCtx = await newContext(hostCtxOptions || {});
       const guestCtx = await newContext(guestCtxOptions || {});
       if (initScript) {
@@ -4961,9 +4958,9 @@ async function run() {
       for (const script of [].concat(guestInit || [])) await guestCtx.addInitScript(script);
       const host = await hostCtx.newPage();
       const guest = await guestCtx.newPage();
-      await host.goto(`${base}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${hostExtra}${secretHash}${hostHash}`, { waitUntil: 'domcontentloaded' });
+      await host.goto(`${base}/index.html?e2e=1&role=create${hostExtra}${secretHash}${hostHash}`, { waitUntil: 'domcontentloaded' });
       await host.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
-      await guest.goto(`${base}/index.html?e2e=1&role=join&roomId=${encodeURIComponent(roomId)}${guestExtra}${secretHash}${guestHash}`, { waitUntil: 'domcontentloaded' });
+      await guest.goto(`${base}/index.html?e2e=1&role=join${guestExtra}${secretHash}${guestHash}`, { waitUntil: 'domcontentloaded' });
       if (verify) await waitLinkVerified(host, guest);
       return { host, guest, hostCtx, guestCtx, roomId, roomJoinKey };
     }
@@ -7199,11 +7196,11 @@ async function run() {
 
     async function openCodeHost(label, initScript = null) {
       const roomId = `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}-${label}`;
-      const secretHash = `#roomJoinKey=${encodeURIComponent(generateRoomJoinKey(label))}&passphrase=e2e-passphrase`;
+      const secrets = new URLSearchParams({ roomId, roomJoinKey: generateRoomJoinKey(label), passphrase: 'e2e-passphrase' });
       const hostCtx = await newContext();
       if (initScript) await hostCtx.addInitScript(initScript);
       const host = await hostCtx.newPage();
-      await host.goto(`${appBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
+      await host.goto(`${appBaseUrl}/index.html?e2e=1&role=create#${secrets}`, { waitUntil: 'domcontentloaded' });
       await host.waitForFunction(() => /^[0-9]{9}$/.test(window.__atonashiE2E.joinCode || ''), null, { timeout: 10_000 });
       const code = await host.evaluate(() => window.__atonashiE2E.joinCode);
       return { host, hostCtx, code };
@@ -7847,7 +7844,7 @@ async function run() {
           if (leaked.length > 0) throw new Error(`The ${name} sent the link's secret to the server: ${leaked[0]}`);
         }
         const invite = new URL(await pair.host.inputValue('#join-link'));
-        if (new URLSearchParams(invite.hash.slice(1)).get('linkKey') !== key || invite.search.includes('linkKey')) {
+        if (new URLSearchParams(invite.hash.slice(1)).get('linkKey') !== key || invite.search) {
           throw new Error(`The host's invite does not carry its secret after the #: ${invite.href}`);
         }
         await pair.host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
@@ -7892,6 +7889,97 @@ async function run() {
         await closePair(old);
       }
       console.log(`--- E2E (${label}) PASS: checked by the link's own secret, which never reached the server; a changed link and an old device refused ---`);
+    }
+
+    // Stage 56: whoever delivers the site writes down every address it is asked for, with the IP
+    // address that asked. So no room, no key and no ticket for the relay stands in one of them.
+    async function runNothingInAnAddressScenario() {
+      const label = 'nothing-in-an-address';
+      // A page that begins anew has nothing in it for a moment.
+      const says = (page, text) => page.waitForFunction(
+        (wanted) => document.getElementById('product-signal-label')?.textContent === wanted,
+        text,
+        { timeout: 25_000 }
+      );
+      for (const made of ['now', 'before Stage 56']) {
+        console.log(`--- E2E (${label}): an invite link as it is made ${made} ---`);
+        const contexts = [await newContext(), await newContext()];
+        const asked = [];
+        for (const context of contexts) {
+          context.on('request', (request) => asked.push(request.url().split('#')[0]));
+          context.on('page', (page) => page.on('websocket', (socket) => asked.push(socket.url())));
+        }
+        try {
+          // Pages as people have them, with nothing of the tests in their addresses.
+          const [host, guest] = await Promise.all(contexts.map((context) => context.newPage()));
+          await host.goto(`${appBaseUrl}/?dashboard=1`, { waitUntil: 'domcontentloaded' });
+          await host.check('#hide-address');
+          await host.click('#launchpad-host');
+          await host.check('#include-passphrase-link');
+          await host.waitForFunction(() => document.getElementById('join-link').value.includes('passphrase='), null, { timeout: 10_000 });
+          const link = new URL(await host.inputValue('#join-link'));
+          const said = new URLSearchParams(link.hash.slice(1));
+          const secrets = ['roomId', 'roomJoinKey', 'linkKey', 'passphrase'].map((name) => said.get(name));
+          if (link.search || said.get('autojoin') !== '1' || !secrets.every(Boolean)) throw new Error(`The invite link: ${link.href}`);
+
+          const names = new URLSearchParams({ roomId: said.get('roomId'), autojoin: '1' });
+          if (made === 'now') {
+            // Followed on a page that is open already: for the browser it is the same page, which
+            // begins anew by itself.
+            await guest.goto(`${appBaseUrl}/`, { waitUntil: 'domcontentloaded' });
+          } else {
+            link.search = names;
+            for (const name of names.keys()) said.delete(name);
+            link.hash = said;
+          }
+          await guest.goto(link.href, { waitUntil: 'domcontentloaded' });
+          await Promise.all([says(host, 'Connected, your address hidden'), says(guest, 'Connected through a relay')]);
+          const bar = await guest.evaluate(() => location.search + location.hash);
+          if (bar !== (made === 'now' ? `#${names}` : `?${names}`)) throw new Error(`The guest's address bar after it joined: ${bar}`);
+
+          // The same invite once more: the page is in that room already, and stays. (The host's page
+          // would take an older link for another page.)
+          for (const [page, text] of [[host, 'Connected, your address hidden'], [guest, 'Connected through a relay']]) {
+            if (page === host && made !== 'now') continue;
+            const query = await page.evaluate((again) => { location.hash = again; return location.search; }, link.hash);
+            await page.waitForFunction(() => location.hash === '', null, { timeout: 5_000 });
+            await sleep(400);
+            const after = await page.evaluate(() => [location.search, document.getElementById('product-signal-label').textContent]);
+            if (after.join() !== [query, text].join()) throw new Error(`After the same invite once more: ${after.join()}`);
+          }
+
+          const relayed = asked.filter((url) => new URL(url).pathname === '/relay');
+          const telling = asked.filter((url) => !['', '?dashboard=1'].includes(new URL(url).search) || secrets.some((secret) => url.includes(secret)));
+          if (relayed.length !== 2 || telling.length !== (made === 'now' ? 0 : 1)) {
+            throw new Error(`What the host of the site was asked for: ${JSON.stringify({ relayed, telling })}`);
+          }
+        } finally {
+          for (const context of contexts) await context.close().catch(() => {});
+        }
+      }
+
+      console.log(`--- E2E (${label}): an invite followed on a page with a file on its way ---`);
+      const pair = await connectPair({ label, guestExtra: '&autoReady=1&recvDelayMs=40' });
+      try {
+        const follow = () => pair.guest.evaluate(() => {
+          window.__before = true;
+          location.hash = `roomId=another-room&autojoin=1&roomJoinKey=${'0'.repeat(32)}`;
+        });
+        await pair.host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
+        await selectAndSend(pair.host, [{ name: 'on-its-way.bin', mimeType: 'application/octet-stream', buffer: crypto.randomBytes(3 * MIB) }]);
+        await waitRowText(pair.guest, 'in', '%');
+        const address = pair.guest.url().split('#')[0];
+        await follow();
+        await waitNotice(pair.guest, 'The invite was not opened');
+        if (await pair.guest.evaluate(() => location.href) !== address) throw new Error(`The address after an invite was not opened: ${pair.guest.url()}`);
+        await pair.host.waitForFunction(() => (window.__atonashiE2E.deliveredCount || 0) === 1, null, { timeout: 20_000 });
+        // Nothing would be lost now.
+        await follow();
+        await pair.guest.waitForFunction(() => !window.__before && window.__atonashiE2E?.notice === 'Could not join that room', null, { timeout: 15_000 });
+      } finally {
+        await closePair(pair);
+      }
+      console.log(`--- E2E (${label}) PASS: no room, key or ticket in any address; an older link and one followed on an open page join too ---`);
     }
 
     async function runScanCheckScenario() {
@@ -14114,9 +14202,9 @@ async function run() {
           key: document.getElementById('room-join-key').value,
           link: document.getElementById('join-link').value,
         }));
-        const madeLink = made.link ? new URL(made.link) : null;
-        if (!/^[0-9a-f]{4}(?:-[0-9a-f]{4}){7}$/.test(made.id) || !/^[0-9a-f]{48}$/.test(made.key) || !madeLink
-          || madeLink.searchParams.get('roomId') !== made.id || new URLSearchParams(madeLink.hash.slice(1)).get('roomJoinKey') !== made.key) {
+        const madeLink = new URLSearchParams(made.link ? new URL(made.link).hash.slice(1) : '');
+        if (!/^[0-9a-f]{4}(?:-[0-9a-f]{4}){7}$/.test(made.id) || !/^[0-9a-f]{48}$/.test(made.key)
+          || madeLink.get('roomId') !== made.id || madeLink.get('roomJoinKey') !== made.key) {
           throw new Error(`Generated room values: ${JSON.stringify(made)}`);
         }
         await third.fill('#room-id', '');
@@ -14607,6 +14695,7 @@ async function run() {
       });
       await runFolderInputFallbackScenario();
       await runInvitePackageApplyScenario();
+      await runNothingInAnAddressScenario();
       await runInviteQrPairingScenario({
         label: 'remote-fast-invite-qr-pairing-jsqr',
         receiverExtraQuery: 'qrScanMode=jsqr',
@@ -14720,6 +14809,7 @@ async function run() {
       await runNoWebRtcScenario();
       await runAlertsScenario();
       await runInviteLinkCheckScenario();
+      await runNothingInAnAddressScenario();
       await runScanCheckScenario();
       await runSeenOnceScenario();
       await runSeenOnceMediaScenario();
@@ -14903,6 +14993,7 @@ async function run() {
       await runCleanEveryFileScenario();
       await runAlertsScenario();
       await runInviteLinkCheckScenario();
+      await runNothingInAnAddressScenario();
       await runScanCheckScenario();
       await runSeenOnceScenario();
       await runSeenOnceMediaScenario();
@@ -15171,6 +15262,7 @@ async function run() {
     await runRelayLimitScenario();
     await runAlertsScenario();
     await runInviteLinkCheckScenario();
+    await runNothingInAnAddressScenario();
     await runScanCheckScenario();
     await runSeenOnceScenario();
     await runSeenOnceMediaScenario();
@@ -15306,7 +15398,9 @@ async function run() {
 	  }
 	}
 
-run().catch((err) => {
+run().then(() => {
+  if (socketsThatTell.length) throw new Error(`The address of a socket says something, and hosts write addresses down: ${socketsThatTell[0]}`);
+}).catch((err) => {
   console.error(err && err.stack ? err.stack : String(err));
   if (lastWaitFailure.pages) {
     console.error(`--- E2E: the last wait that timed out (${lastWaitFailure.at}): ${lastWaitFailure.error} ---`);

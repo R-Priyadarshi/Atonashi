@@ -4,6 +4,24 @@ Entries before 27 December 2026 call the app by its first name, Ephera.
 
 ## 2027-01-01
 
+### Nothing of a room in an address (Stage 56)
+
+Atonashi's servers write nothing down. Cloudflare, which delivers the site, does: for each request the IP address, the
+time, the address that was asked for and the browser. Whoever runs the site can look that up for 31 days. We had not said
+so, and two of those addresses said more than they should.
+
+- **An invite link no longer names its room to anybody on the way.** The room stood in the part of the link that is sent,
+  so that record could show which IP addresses had been in the same room. It never had the keys, the passphrase or
+  anything that was sent. Now all a link says stands behind the `#`, which browsers never send.
+- **Nor do two devices on Atonashi's relay stand there together.** Each of them had the number of their connection in the
+  address it asked for. It goes along inside the request now, where nothing records it.
+- **The Privacy page says what Cloudflare records,** for how long it can be looked up, and that it is used only to count
+  visits. It also says what remains: the times could hint at who was here together, and in Tor Browser the address is not
+  yours.
+- **Links made before still work,** and so do pages that were opened before.
+- **An invite followed on a page that is open** makes that page begin anew and join. While a file is on its way or a call
+  is going, the page stays as it is and says so.
+
 ### A call that goes on (Stage 55)
 
 - **A call goes on after a break.** When a phone left the Wi-Fi, or a connection stood still for more than three

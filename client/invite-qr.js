@@ -3,9 +3,9 @@ import { sanitizeRoomJoinKey } from './invite-package.js';
 
 /**
  * The invite QR holds a plain join link, so a phone's camera app or Google Lens can open
- * it and the page joins the room on its own. The room ID and autojoin go in the query.
- * The join key and passphrase go in the fragment, which browsers never send to a server,
- * and the page removes them from the address bar as soon as it has read them.
+ * it and the page joins the room on its own. All it says goes in the fragment, which browsers
+ * never send to a server, and the page removes the join key and the passphrase from the address
+ * bar as soon as it has read them.
  * Atonashi's own scanner reads the same link (parseInvitePackageText).
  */
 function buildInviteQrPayload({ roomId = '', roomJoinKey = '', joinLink = '', passphrase = '' } = {}) {
@@ -24,12 +24,12 @@ function buildInviteQrPayload({ roomId = '', roomJoinKey = '', joinLink = '', pa
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
 
-  url.searchParams.set('roomId', rid);
-  url.searchParams.set('autojoin', '1');
-  for (const k of ['roomJoinKey', 'joinKey', 'passphrase']) url.searchParams.delete(k);
+  for (const k of ['roomId', 'autojoin', 'roomJoinKey', 'joinKey', 'passphrase']) url.searchParams.delete(k);
 
   const secret = new URLSearchParams(url.hash.replace(/^#/, ''));
   secret.delete('joinKey');
+  secret.set('roomId', rid);
+  secret.set('autojoin', '1');
   secret.set('roomJoinKey', key);
   if (pass) secret.set('passphrase', pass);
   else secret.delete('passphrase');

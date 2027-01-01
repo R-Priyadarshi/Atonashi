@@ -20,7 +20,8 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
   - Root scripts:
     - `npm run dev` / `npm run dev:secure` for local usage.
     - `npm start` for a single-port deployable server (`server/serve.js`).
-    - `npm run scan` runs a lightweight zero-memory compliance scan (guards against persistence regressions).
+    - `npm run scan` runs a lightweight zero-memory compliance scan (guards against persistence regressions,
+      and since Stage 56 against a page that says anything in an address).
     - `npm test` for regression tests (client + server).
     - `npm run e2e` for real WebRTC E2E with Playwright.
     - `npm run e2e:relay` for relay-runtime E2E (dynamic TURN secret or static TURN creds).
@@ -164,6 +165,7 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
     are held, and only when the receiver chose it. Bounded, RAM-only, released on teardown.
 - `client/invite-package.js`, `client/invite-qr.js`
   - Parse a pasted invite (text, JSON or link) and build the QR payload (a plain join link).
+    Stage 56: all a link says is in its fragment; the room is read from the query of an older one.
 - `client/resume.js`
   - Stage 26: the rules for continuing a transfer after a dropped connection (file ids, the
     resume fields in META, what the receiver accepts, how long anything is kept). No state of its own.
@@ -220,6 +222,7 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
     (`sendLive`, `onlive`).
   - Stage 53: the way may be a socket of the page's own, through the device that opened the room
     (`PassSocket` in `client/circle.js`).
+  - Stage 56: the ticket goes among the protocols of the socket (`relaySocket`), not in its address.
 - `client/circle.js`
   - Stage 53: everyone sends to everyone. `CircleHost`, on the device that opened a room of several,
     introduces its guests to each other, gives each pair a secret and passes on what they need to find
@@ -367,8 +370,11 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
     - WebSocket signaling (create/join room, relay SDP/ICE)
     - Ephemeral room admission key handling (`roomJoinKey`) for create/join/reconnect
     - Secret-link hygiene for `roomJoinKey`/`passphrase`:
-      - Generate join links with secrets in URL fragment (`#...`), not query
+      - Generate join links with secrets in URL fragment (`#...`), not query; since Stage 56 the
+        room and `autojoin` too, so that no address names a room
       - Accept legacy query secrets as fallback, then strip from address bar
+      - An invite followed on a page that is open (`hashchange`) begins it anew, unless something
+        would be lost by that (`leavingLoses`) or it is in that room already (Stage 56)
     - Creates `AtonashiTransport` and hooks it to the signaling channel
     - Sets up `AtonashiReceiver + SessionManager` for inbound transfers
     - Streams outbound files with `AtonashiSender` (supports concurrent sends + weights)
@@ -602,7 +608,9 @@ All tests here run against the real engine stack using loopback transports (fast
 - `server/relay-desk.js`
   - Stage 43: who may use Atonashi's relay. Hands out a session's two tickets, each good once for
     60 seconds, admits them, and counts the messages relayed in a UTC day against
-    `RELAY_MESSAGES_PER_DAY`. In memory, with the rooms; shared with the Cloudflare copy.
+    `RELAY_MESSAGES_PER_DAY`. In memory, with the rooms; shared with the Cloudflare copy. Stage 56:
+    `relayTicket` reads a ticket from the protocols of the socket, or from the address of a page
+    that was opened before.
 - `server/relay.js`
   - Stage 43: the relay on the app server, at `/relay`: joins the two sockets of one session
     and passes binary messages between them, nothing else, and reports what passed to the desk.
@@ -671,6 +679,7 @@ All tests here run against the real engine stack using loopback transports (fast
 - `server/test/relay.test.js`
   - Stage 43: the desk's tickets, expiry, waiting cap and daily allowance at UTC midnight; relay
     requests and refusals through the rooms; the pipe's messages both ways and every refusal.
+    Stage 56: tickets shown either way.
 - `server/test/serve.test.js`
   - Verifies static/security headers, path guards, app-server health/readiness/runtime-config endpoints, and same-origin WS signaling.
   - `testHostileStaticPathsNeverCrashServer`: NUL bytes, broken encodings, traversal, private paths, wrong methods.
@@ -752,7 +761,7 @@ All tests here run against the real engine stack using loopback transports (fast
       peer-left (receiver signaling close), signaling restart, signaling server crash mid-transfer,
       sender tab close mid-transfer, receiver cancel mid-transfer, repeated connect/disconnect cycles (no reload),
       `npm start` app-server path, relay-runtime-config path (`E2E_RELAY_RUNTIME=1`),
-      join-link fragment secret assertions (no secret query params),
+      join-link fragment assertions (no query at all since Stage 56),
       owner-authority control flows (`owner-authority-ui`, `owner-disconnect-transfer-ui`),
       and a forced-GC session leak gate.
     - Optional perf mode (`npm run e2e:perf` / `E2E_PERF=1`):
@@ -780,6 +789,8 @@ All tests here run against the real engine stack using loopback transports (fast
       microphone that is off, too late, hung up meanwhile, over the relay and back, with another page in
       its place, with one that cannot prove who it is, and with an older Atonashi) and `taken-back` (each
       kind of request crossed by its end, and the next one of each kind).
+    - Stage 56 scenario: `nothing-in-an-address` (what two pages ask for, one of them on the relay, an invite
+      followed on an open page, and a link from before); in every scenario no socket may have a query.
     - When a channel never opens, the error carries both pages' state and activity log.
 - `e2e/mobile-layout.e2e.cjs`
   - Layout gate at 320, 360, 390, 430 and 768 px: no horizontal overflow, no overlapping or clipped

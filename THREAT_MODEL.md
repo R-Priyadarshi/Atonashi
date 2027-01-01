@@ -95,7 +95,8 @@
 **Blast radius limitation:**
 - Server holds no file data — compromise yields zero payload recovery
 - Server state is RAM-only — restart erases all room metadata
-- No logs, no analytics, no persistence layer to exfiltrate
+- No logs, no analytics, no persistence layer to exfiltrate. What the company that delivers the
+  site records by itself is below
 - In passphrase mode a MITM gets ciphertext it cannot open, and cannot make either side send:
   both devices must prove to each other, peer-to-peer, that they hold the same passphrase first.
   Sending a device's own proof back to it, or a proof recorded on an earlier connection, does not
@@ -113,6 +114,18 @@
 - Signaling runs on Cloudflare: a Worker and one Durable Object, which holds the rooms in
   memory only, with Workers Logs, traces and Logpush off. Cloudflare, like any host, sees the
   connections and their IP addresses at its edge, and is in this section's position.
+- Cloudflare also records each request for the site, whatever Atonashi does: the IP address, the
+  time, the path and the query, the kind of device and the browser. Whoever owns the account can look that
+  up for 31 days. Until Stage 56 an invite link had its room in the query, and a device on the
+  relay its session, so the record could show which IP addresses had been in one room. Now no
+  address names either: all a link says is behind the `#`, which browsers never send, and the
+  relay's ticket is among the protocols of its socket, which the record does not have. What was
+  recorded before stays until 31 days after Stage 56 went live.
+- What is left is when. Two devices that meet open the page and their sockets at about the same
+  time. Where few people use the site, whoever reads the record could guess from that who met whom,
+  and nothing of what was sent. In Tor Browser the address in it is one of Tor's.
+- Cloudflare's own figures about Durable Objects have the object of a relay session by its name,
+  which is that session, a random number. No address of anybody stands there.
 - The same company serves the page, so it could serve different code. Every hour a public
   GitHub job compares every file the site serves with this repository, byte for byte
   (`scripts/verify-live.cjs`), and anyone can run it. It sees what one visitor is served at
@@ -259,7 +272,9 @@ it, so the two devices are never on different routes.
   it has one chance in about a trillion (2^40), and the two screens show different codes.
 - Keep anything. A message is held only while it is passed on; nothing is logged or stored. A
   ticket is good once, for 60 seconds, for one of the two devices it was given to; text, an
-  oversized message or a message before both devices are there closes the session.
+  oversized message or a message before both devices are there closes the session. A device shows
+  its ticket among the protocols of its socket and not in the address, which a host records
+  (Stage 56, see 1.3).
 
 **Limits:** the relay passes a set number of messages in a UTC day (50,000 on the public site,
 about 2.7 GB of files), so that on Cloudflare's free plan the rooms always keep their share.
@@ -865,6 +880,7 @@ connect by swapping QR codes (Stage 36)
 | Nothing of a session in the browser's files | Every control refuses to be kept (3.3). Checked by searching ordinary profiles of Chrome and Firefox on the disk (Stage 53) |
 | Nobody told by the browser because of the page | Forms that look like a search, no spelling check and no suggested words, what people send kept from translators, and no reports of failed connections (3.3, Stage 54) |
 | No link without an end | An invite ends with its room, a join code after one use, and a sealed note after a day, a week or a month (Stage 54) |
+| No address that says who meets whom | Whoever delivers the site records the addresses it is asked for. None names a room or a connection: a link says everything behind the `#`, and no socket has a query (Stage 56, see 1.3) |
 | Ephemeral rooms | Waiting-room TTL enforced (0-1 peer); auto-destroy when empty |
 | Honest delivery state | "Delivered" only after the receiver's receipt; a partial file is never reported as received |
 | A paused transfer continues only to the same device | Per-session marker checked on the new connection, after the checks every transfer needs (Stage 26) |
@@ -876,6 +892,7 @@ connect by swapping QR codes (Stage 36)
 | Prevention of receiver saving data locally | Outside Atonashi's control |
 | Protection against compromised browser/extensions | Endpoint security is user responsibility |
 | Anonymity of IP addresses | Direct P2P exposes IPs to the other peer; a relay, TURN or Atonashi's, hides them from the peer but not from the relay |
+| That nobody records a visit | Cloudflare, which delivers the site, records that an IP address opened it, when, and with which browser, and whoever runs the site can look that up for 31 days. The times could hint at who met whom (Stage 56, see 1.3) |
 | Protection against traffic analysis | Byte counts and timing visible to network observers |
 | Protection against physical memory forensics | Requires OS/hardware-level protection |
 | Secrecy against an active MITM in plain mode | Without a passphrase, a malicious signaling server could interpose |

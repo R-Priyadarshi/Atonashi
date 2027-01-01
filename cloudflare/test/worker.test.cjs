@@ -22,6 +22,7 @@ const {
   RELAY_CLOSE_PEER_GONE,
   RELAY_CLOSE_REFUSED,
   RELAY_MAX_MESSAGE_BYTES,
+  RELAY_PROTOCOL,
   RELAY_READY,
   RELAY_REPORT_EVERY,
 } = require('../../server/relay-desk');
@@ -189,10 +190,14 @@ async function checkRooms(cf) {
 }
 
 // Stage 43: Atonashi's relay through the site, as on the app server (server/test/relay.test.js):
-// each session its own object, the tickets checked by the rooms that handed them out.
-function openRelay(cf, ticket) {
+// each session its own object, the tickets checked by the rooms that handed them out. A ticket
+// goes among the socket's protocols; from a page opened before Stage 56 it came in the address.
+function openRelay(cf, ticket, { inAddress = false } = {}) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${cf.base.replace('http', 'ws')}/relay?s=${ticket.session}&t=${ticket.token}`);
+    const address = `${cf.base.replace('http', 'ws')}/relay`;
+    const ws = inAddress
+      ? new WebSocket(`${address}?s=${ticket.session}&t=${ticket.token}`)
+      : new WebSocket(address, [RELAY_PROTOCOL, ticket.session, ticket.token]);
     const pipe = { ws, got: [], closed: null };
     ws.on('message', (data, isBinary) => pipe.got.push(isBinary ? Buffer.from(data) : String(data)));
     ws.on('close', (code) => { pipe.closed = code; });
@@ -237,8 +242,13 @@ async function checkRelay(cf) {
   // Passed on as it is, both ways; text ends the session for both.
   let { a, b } = await relaySession(cf, host, guest, joined.peerId);
   assert.strictEqual((await fetch(`${cf.base}/relay?s=${a.session}&t=${a.token}`)).status, 404, 'not a socket');
-  await assert.rejects(openRelay(cf, { session: a.session, token: 'x'.repeat(32) }), /HTTP 403/, 'unknown ticket');
+  for (const how of [{}, { inAddress: true }]) {
+    await assert.rejects(openRelay(cf, { session: a.session, token: 'x'.repeat(32) }, how), /HTTP 403/, 'unknown ticket');
+  }
+  await assert.rejects(openRelay(cf, { session: 'no session', token: a.token }, { inAddress: true }), /HTTP 404/, 'no session');
   const A = await openRelay(cf, a);
+  // The answer names the relay's protocol alone: a browser takes none without one it asked for.
+  assert.strictEqual(A.ws.protocol, RELAY_PROTOCOL);
   await assert.rejects(openRelay(cf, a), /HTTP 403/, 'a ticket shown twice');
   const B = await openRelay(cf, b);
   await waitFor(() => A.got[0] === RELAY_READY && B.got[0] === RELAY_READY, 'ready');
@@ -254,7 +264,7 @@ async function checkRelay(cf) {
   // One device leaves: the other hears it has gone.
   ({ a, b } = await relaySession(cf, host, guest, joined.peerId));
   const C = await openRelay(cf, a);
-  const D = await openRelay(cf, b);
+  const D = await openRelay(cf, b, { inAddress: true });
   await waitFor(() => C.got.length && D.got.length, 'ready again');
   D.ws.close();
   await waitFor(() => C.closed !== null, 'peer gone', RELAY_CLOSED_MS);

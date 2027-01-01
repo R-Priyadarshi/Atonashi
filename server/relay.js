@@ -19,6 +19,7 @@ const {
   RELAY_CLOSE_LIMIT,
   RELAY_CLOSE_REFUSED,
   TICKET_TTL_MS,
+  relayTicket,
 } = require('./relay-desk');
 
 const OPEN = 1;
@@ -114,11 +115,12 @@ function createRelayServer(desk) {
     }
   }
 
-  // An upgrade to /relay?s=<session>&t=<ticket>. A ticket shown twice, or one the desk does
-  // not know, is refused before any WebSocket is made.
+  // An upgrade to /relay, with a ticket (relayTicket). One that is shown twice, or that the desk does
+  // not know, is refused before any WebSocket is made. `ws` answers with the first of the
+  // protocols a page asks for, which is the relay's own.
   function handleUpgrade(req, socket, head, url) {
-    const session = url.searchParams.get('s');
-    const role = desk.admit(session, url.searchParams.get('t'));
+    const { session, token } = relayTicket(req.headers['sec-websocket-protocol'], url);
+    const role = desk.admit(session, token);
     if (!role) {
       refuse(socket, 403, 'Forbidden');
       return;

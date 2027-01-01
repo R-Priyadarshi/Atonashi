@@ -26,6 +26,7 @@ import {
   RELAY_CLOSE_LIMIT,
   RELAY_MAX_FRAME_BYTES,
   RELAY_MAX_MESSAGE_BYTES,
+  RELAY_PROTOCOL,
   RELAY_QUIET_MS,
   RELAY_READY,
 } from '../relay.js';
@@ -75,15 +76,17 @@ class PlayedRelay {
     this.messages = [];
     const relay = this;
     this.Socket = class {
-      constructor(url) {
-        const target = new URL(url);
+      constructor(url, protocols) {
+        // The ticket is no part of the address, which a host writes down (Stage 56).
+        assert(url === URL_BASE, `the relay's address says ${url}`);
+        assert(protocols.length === 3 && protocols[0] === RELAY_PROTOCOL, 'the ticket among the protocols');
         this.binaryType = 'blob';
         this.bufferedAmount = 0;
         this.readyState = 1;
         this.onmessage = null;
         this.onclose = null;
         this.closedWith = 0;
-        relay.join(this, target.searchParams.get('s'));
+        relay.join(this, protocols[1]);
       }
 
       send(data) {
@@ -476,6 +479,7 @@ function testSharedRules() {
   assert(RELAY_MAX_MESSAGE_BYTES === desk.RELAY_MAX_MESSAGE_BYTES, 'message limit shared with the server');
   assert(RELAY_READY === desk.RELAY_READY, 'ready shared with the server');
   assert(RELAY_CLOSE_LIMIT === desk.RELAY_CLOSE_LIMIT, 'limit close code shared with the server');
+  assert(RELAY_PROTOCOL === desk.RELAY_PROTOCOL, 'protocol shared with the server');
 
   const d = desk.createRelayDesk();
   const issued = d.issue('host', 'guest');

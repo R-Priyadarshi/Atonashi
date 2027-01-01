@@ -29,8 +29,10 @@ import {
   RELAY_CLOSE_PEER_GONE,
   RELAY_CLOSE_REFUSED,
   RELAY_MAX_MESSAGE_BYTES,
+  RELAY_PROTOCOL,
   RELAY_READY,
   RELAY_REPORT_EVERY,
+  relayTicket,
 } from '../../server/relay-desk.js';
 import { SECURITY_HEADERS, STRICT_TRANSPORT_SECURITY } from '../../server/security-headers.js';
 
@@ -44,6 +46,9 @@ const PING = JSON.stringify({ type: 'ping' });
 
 // Said to a socket that has stopped answering, as it is let go.
 const GOING_AWAY = 1001;
+
+// Where a page shows its ticket for the relay (relayTicket).
+const PROTOCOLS_HEADER = 'Sec-WebSocket-Protocol';
 
 const decoder = new TextDecoder();
 
@@ -204,8 +209,9 @@ export class RelayPipe extends DurableObject {
 
   async fetch(request) {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response(null, { status: 426 });
-    const url = new URL(request.url);
-    const role = await rooms(this.env).admitRelay(url.searchParams.get('s'), url.searchParams.get('t'));
+    const protocols = request.headers.get(PROTOCOLS_HEADER);
+    const { session, token } = relayTicket(protocols, new URL(request.url));
+    const role = await rooms(this.env).admitRelay(session, token);
     if (role !== 'a' && role !== 'b') return new Response(null, { status: 403 });
     const [page, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server, [role]);
@@ -216,7 +222,9 @@ export class RelayPipe extends DurableObject {
       a.send(RELAY_READY);
       b.send(RELAY_READY);
     }
-    return new Response(null, { status: 101, webSocket: page });
+    // A browser that asked for protocols takes no answer without one of them.
+    const headers = protocols ? { [PROTOCOLS_HEADER]: RELAY_PROTOCOL } : {};
+    return new Response(null, { status: 101, webSocket: page, headers });
   }
 
   async webSocketMessage(ws, message) {
@@ -336,7 +344,7 @@ export default {
     // Stage 43: one relay session's socket goes to that session's own object. The ticket is
     // checked there, by the rooms that handed it out.
     if (pathname === '/relay') {
-      const session = new URL(request.url).searchParams.get('s');
+      const { session } = relayTicket(request.headers.get(PROTOCOLS_HEADER), new URL(request.url));
       if (request.headers.get('Upgrade') !== 'websocket' || !relayOn(env) || !isRelaySession(session)) {
         return respond(404, 'Not Found');
       }

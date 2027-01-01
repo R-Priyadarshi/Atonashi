@@ -9,6 +9,7 @@
  *   the signaling server (file metadata must stay on the peer-to-peer channel).
  * - Catch the dashboard deriving a passphrase key that is not bound to the connection.
  * - Catch a control on the page that the browser would keep, or read to a spelling service.
+ * - Catch the page saying something in an address, which whoever delivers the site writes down.
  * - Catch the Cloudflare Worker or its Durable Object using any of Cloudflare's storage.
  *
  * This is a lightweight guardrail, not a formal audit.
@@ -128,6 +129,18 @@ const RULES = [
     targets: new Set(['client']),
     re: /<(?:textarea|input\b(?=[^>]*\stype="(?:text|search)"))\b(?![^>]*\sspellcheck="false")/g,
     message: 'What is typed must not go to a spelling service of the browser: spellcheck="false".',
+  },
+  {
+    // Whoever delivers the site keeps a list of the addresses it was asked for, Cloudflare for a
+    // month, each with the visitor's IP address (Stage 56). So nothing that names a room, a
+    // connection or what is sent goes into one: what a link says belongs behind the '#', and a
+    // ticket for the relay among the protocols of its socket. A page may ask for its language,
+    // and a script for another attempt; "invariant" is in the text of React's errors.
+    id: 'said-in-an-address',
+    targets: new Set(['client']),
+    only: /^client\/(?!test\/)/,
+    re: /\bsearchParams\.(?:set|append)\((?!'lang',)|\.search\s*=(?!=|\s*'')|[?&](?!(?:attempt|invariant)=)\w+=(?:\$\{|['"`]\s*\+)/g,
+    message: 'Hosts write addresses down: put it behind the "#" of a link, or into what is sent over the socket.',
   },
   {
     id: 'server-disk-write',

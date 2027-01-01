@@ -31,14 +31,14 @@
 
     <article class="doc-body">
       <h1>Privacy</h1>
-      <p class="doc-date">Last updated 30 December 2026</p>
+      <p class="doc-date">Last updated 1 January 2027</p>
       <p class="doc-lead">Atonashi sends files from one device to another and keeps nothing. This page says exactly what passes through its servers, who else takes part, and for how long.</p>
 
       <h2>In short</h2>
       <ul>
         <li>No account, no sign-up, and no name or email address asked for.</li>
-        <li>No cookies, no analytics, no advertising and no tracking.</li>
-        <li>No logs. Atonashi’s servers write nothing down, and they forget a room as soon as it closes.</li>
+        <li>No cookies, no advertising, no tracking, and no analytics in the page.</li>
+        <li>Atonashi keeps no logs. Its servers write nothing down, and they forget a room as soon as it closes. Cloudflare, which hosts them, records each visit: see “What Cloudflare records”.</li>
         <li>Your files go from your device to the other one, sealed so that no server can read them.</li>
       </ul>
 
@@ -62,7 +62,7 @@
         <li>the connection details the two devices exchange, which include their IP addresses;</li>
         <li>through the relay, sealed pieces only, and how many, how large and when.</li>
       </ul>
-      <p>All of this is held in memory only, while the room or the connection lasts, and none of it is written down. To stop abuse, the server also counts recent requests from each IP address, and forgets each count within two minutes.</p>
+      <p>All of this is held in memory only, while the room or the connection lasts, and the server writes none of it down. To stop abuse, it also counts recent requests from each IP address, and forgets each count within two minutes.</p>
       <p>File names, file contents, messages and your passphrase never reach the server in a form it can read.</p>
 
       <h2>Your address and the other device</h2>
@@ -78,6 +78,10 @@
         <li>If you set your own STUN or TURN servers under Advanced, your browser uses those, under their operators’ terms.</li>
         <li>Atonashi’s old address on Render only sends visitors on to this one. Render, which hosts it, handles that one request.</li>
       </ul>
+
+      <h2>What Cloudflare records</h2>
+      <p>Each time your browser asks this site for something, Cloudflare records your IP address, the time, what was asked for, and which browser and kind of device you use. Whoever runs Atonashi can look this record up for about a month, and uses it only to count visits.</p>
+      <p>It does not say which room you were in, which device you met, or anything you sent, said or wrote. Only the times could hint at who was here together. In Tor Browser, the IP address in it is not yours.</p>
 
       <h2>Camera, microphone, screen and your files</h2>
       <p>Atonashi turns on your camera or microphone only when you ask it to: to scan a code or a paper, to read what is sent by light, to record something to send, to show a room, or for a call. What it sees and hears stays on your device, unless you send it or it is part of a call, which goes only to the devices in that call.</p>
@@ -96,8 +100,8 @@
       <p>Your browser may ask its maker whether a file you save is safe. For a program, Chrome can send Google its name, its size and a fingerprint of it. That is a setting of the browser, and Atonashi cannot turn it off.</p>
       <p>If you let your browser translate a page, it may send the page’s text to its maker for that. Atonashi tells it to leave out your messages, your notes and the names of your files.</p>
 
-      <h2>Nothing to hand over</h2>
-      <p>Atonashi keeps no personal data, so there is nothing to look up, correct, hand over or delete.</p>
+      <h2>What could be handed over</h2>
+      <p>Atonashi keeps no personal data, so it has nothing to look up, correct, hand over or delete. What Cloudflare records of a visit could be asked for, for about a month.</p>
 
       <h2>Who runs Atonashi</h2>
       <p>Atonashi is run by R Priyadarshi.</p>

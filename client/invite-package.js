@@ -131,9 +131,10 @@ function parseInvitePackageText(rawText) {
   if (joinLink) {
     try {
       const u = new URL(joinLink);
-      if (!roomId) roomId = String(u.searchParams.get('roomId') || '').trim();
-
       const h = new URLSearchParams(String(u.hash || '').replace(/^#/, ''));
+      // In the query it stood before Stage 56.
+      if (!roomId) roomId = String(h.get('roomId') || u.searchParams.get('roomId') || '').trim();
+
       if (!roomJoinKey) {
         roomJoinKey = sanitizeRoomJoinKey(
           h.get('roomJoinKey')

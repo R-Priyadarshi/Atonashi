@@ -1892,10 +1892,11 @@ async function runSharedPage(browser, baseUrl, tall) {
     await host.waitForFunction(() => !document.querySelector('#call-clock').hidden, null, { timeout: 20_000 });
     await press(host, '#call-camera');
     await host.waitForFunction(() => !document.querySelector('#call-self').hidden, null, { timeout: 20_000 });
-    // The minute it is held for, and the two in which the page reconnects, do not run out while it is looked at.
+    // However long it is looked at, it waits: the eight seconds after which it would go on over the relay do not
+    // run out, nor the minute it is held for, nor the two in which the page reconnects.
     await host.evaluate(() => {
       const { setTimeout: wait } = window;
-      window.setTimeout = (act, ms, ...more) => wait(act, ms > 50_000 && ms <= 120_000 ? 900_000 : ms, ...more);
+      window.setTimeout = (act, ms, ...more) => wait(act, ms >= 8_000 && ms <= 120_000 ? 900_000 : ms, ...more);
     });
     await guest.evaluate(() => {
       RTCPeerConnection.prototype.setRemoteDescription = () => new Promise(() => {});
@@ -2523,7 +2524,7 @@ async function runLandingNeverArrives(browser, baseUrl) {
 async function runPartMissing(browser, baseUrl) {
   for (const [what, address, says, view] of [
     ['a first visit', '', /did not load completely/, '.app-shell-landing'],
-    ['a join link in Hindi', '?roomId=part-missing&autojoin=1&lang=hi', /पूरा लोड नहीं हुआ/, '.app-shell-dashboard'],
+    ['a join link in Hindi', '?lang=hi#roomId=part-missing&autojoin=1', /पूरा लोड नहीं हुआ/, '.app-shell-dashboard'],
   ]) {
     const label = `a part of the app missing, ${what}`;
     // eslint-disable-next-line no-await-in-loop
@@ -3062,7 +3063,8 @@ async function runSearchEngineView(browser, baseUrl) {
   }
 }
 
-// A join link is not a page to keep in a search index, nor another address for the home page.
+// A join link from before Stage 56, with its room in the query, is not a page to keep in a search
+// index, nor another address for the home page. One of today has the home page's own address.
 // And a visit that opens on the dashboard never shows the landing page's HTML, not even before
 // the app's script has run: app.js is held back here.
 async function runDashboardVisitsBeforeTheApp(browser, baseUrl) {
@@ -3076,6 +3078,7 @@ async function runDashboardVisitsBeforeTheApp(browser, baseUrl) {
     await page.route('**/app.js', (route) => route.abort());
     for (const [address, robots, canonical] of [
       ['?roomId=a-room-from-a-search&autojoin=1', 'noindex', 0],
+      ['#roomId=a-room-from-a-link&autojoin=1', 'max-image-preview:large', 1],
       ['?dashboard=1', 'max-image-preview:large', 1],
     ]) {
       // eslint-disable-next-line no-await-in-loop

@@ -74,7 +74,10 @@
   window.addEventListener('error', ({ target }) => {
     if (target.localName === 'script' && target.type === 'module') tellNotLoaded();
   }, true);
-  const joinLink = params.get('autojoin') === '1' || Boolean(String(params.get('roomId') || '').trim());
+  // An invite keeps all it says behind the '#' (Stage 56). One made before had its room in the query.
+  const namesRoom = (said) => said.get('autojoin') === '1' || Boolean(String(said.get('roomId') || '').trim());
+  const oldInvite = namesRoom(params);
+  const joinLink = oldInvite || namesRoom(new URLSearchParams(window.location.hash.slice(1)));
   // Stage 46: a sealed note's link (client/sealed-note.js) opens on the dashboard, asking for
   // the note's words.
   const noteLink = /(?:^#|&)note=[A-Za-z0-9_-]/.test(window.location.hash);
@@ -115,9 +118,10 @@
     },
   });
 
-  if (joinLink) {
-    // A join link opens one room for a short while. It is not a page for a search engine to
-    // keep, and it is not another address for the home page either.
+  if (oldInvite) {
+    // It opens one room for a short while. It is not a page for a search engine to keep, and it
+    // is not another address for the home page either. An invite of today has that page's own
+    // address: what is behind the '#' is no part of one.
     let robots = document.head.querySelector('meta[name="robots"]');
     if (!robots) {
       robots = document.createElement('meta');

@@ -13,7 +13,7 @@ export async function runInvitePackageParsingTest() {
       'Atonashi Invite Package',
       'Room ID: room-alpha',
       `Room Auth Key: ${key}`,
-      'Join Link: https://example.test/index.html?roomId=room-alpha#roomJoinKey=abcdef0123456789abcdef0123456789',
+      'Join Link: https://example.test/index.html#roomId=room-alpha&roomJoinKey=abcdef0123456789abcdef0123456789',
       'Passphrase: s3cur3-pass',
     ].join('\n');
 
@@ -32,7 +32,7 @@ export async function runInvitePackageParsingTest() {
       'Atonashi Invite Package',
       'Room ID: room-none',
       `Room Auth Key: ${key}`,
-      `Join Link: https://example.test/index.html?roomId=room-none#roomJoinKey=${key}`,
+      `Join Link: https://example.test/index.html#roomId=room-none&roomJoinKey=${key}`,
       'Passphrase: none',
     ].join('\n');
     const out = parseInvitePackageText(pkg);
@@ -58,7 +58,7 @@ export async function runInvitePackageParsingTest() {
 
   {
     const key = 'fedcba9876543210fedcba9876543210';
-    const link = `https://host.test/index.html?roomId=room-link&autojoin=1#roomJoinKey=${key}&passphrase=pp-123`;
+    const link = `https://host.test/index.html#roomId=room-link&autojoin=1&roomJoinKey=${key}&passphrase=pp-123`;
     const out = parseInvitePackageText(link);
     assert(out.ok === true, 'FAIL: raw join link should parse');
     assert(out.source === 'link', 'FAIL: source should be link for raw URL input');
@@ -73,13 +73,22 @@ export async function runInvitePackageParsingTest() {
     // a server, and only in its one shape.
     const key = 'fedcba9876543210fedcba9876543210';
     const secret = 'AbCdEfGhIjKlMnOpQrSt-_';
-    const out = parseInvitePackageText(`https://host.test/index.html?roomId=room-link#roomJoinKey=${key}&linkKey=${secret}`);
+    const out = parseInvitePackageText(`https://host.test/index.html#roomId=room-link&roomJoinKey=${key}&linkKey=${secret}`);
     assert(out.ok === true && out.linkKey === secret, 'FAIL: the link secret should be read from the fragment');
     const query = parseInvitePackageText(`https://host.test/index.html?roomId=room-link&linkKey=${secret}#roomJoinKey=${key}`);
     assert(query.ok === true && !query.linkKey, 'FAIL: a link secret in the query must be ignored');
-    const bad = parseInvitePackageText(`https://host.test/index.html?roomId=room-link#roomJoinKey=${key}&linkKey=short`);
+    const bad = parseInvitePackageText(`https://host.test/index.html#roomId=room-link&roomJoinKey=${key}&linkKey=short`);
     assert(bad.ok === true && !bad.linkKey, 'FAIL: a malformed link secret must be ignored');
     assert(sanitizeLinkKey(secret) === secret && sanitizeLinkKey(`${secret}x`) === '' && sanitizeLinkKey('a+b/cdefghijklmnopqrst') === '', 'FAIL: sanitizeLinkKey shape');
+  }
+
+  {
+    // A link made before Stage 56, with the room in the query. What the fragment says counts first.
+    const key = 'fedcba9876543210fedcba9876543210';
+    const before = parseInvitePackageText(`https://host.test/?roomId=room-before&autojoin=1#roomJoinKey=${key}`);
+    assert(before.ok === true && before.roomId === 'room-before', 'FAIL: an older link should still name its room');
+    const both = parseInvitePackageText(`https://host.test/?roomId=room-query#roomId=room-fragment&roomJoinKey=${key}`);
+    assert(both.ok === true && both.roomId === 'room-fragment', 'FAIL: the fragment should name the room');
   }
 
   {

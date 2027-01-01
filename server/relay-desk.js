@@ -42,6 +42,8 @@ const RELAY_READY = '{"type":"ready"}';
 const RELAY_CLOSE_PEER_GONE = 4001;
 const RELAY_CLOSE_LIMIT = 4002;
 const RELAY_CLOSE_REFUSED = 4003;
+// A device shows its ticket in the protocols it asks for: this name, the session, the token.
+const RELAY_PROTOCOL = 'atonashi-relay';
 
 function isRelaySession(value) {
   return typeof value === 'string' && SESSION_PATTERN.test(value);
@@ -49,6 +51,17 @@ function isRelaySession(value) {
 
 function isRelayToken(value) {
   return typeof value === 'string' && TOKEN_PATTERN.test(value);
+}
+
+/**
+ * The ticket that came with an upgrade to /relay, by the protocols the page asks for. It is in the
+ * address (?s=&t=) where the page was opened before Stage 56: a host writes addresses down, and by the
+ * session in them both devices of a connection stood there together.
+ */
+function relayTicket(protocols, url) {
+  const [name, session, token] = String(protocols || '').split(',').map((part) => part.trim());
+  if (name === RELAY_PROTOCOL) return { session, token };
+  return { session: url.searchParams.get('s'), token: url.searchParams.get('t') };
 }
 
 function sameToken(a, b) {
@@ -161,10 +174,12 @@ module.exports = {
   RELAY_CLOSE_PEER_GONE,
   RELAY_CLOSE_REFUSED,
   RELAY_MAX_MESSAGE_BYTES,
+  RELAY_PROTOCOL,
   RELAY_READY,
   RELAY_REPORT_EVERY,
   TICKET_TTL_MS,
   createRelayDesk,
   isRelaySession,
   isRelayToken,
+  relayTicket,
 };

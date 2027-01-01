@@ -114,12 +114,11 @@ function safeError(err) {
 function makeScenarioUrls({ baseUrl, signalUrl, label, recvDelayMs = 0 }) {
   const roomId = `staging-${Date.now()}-${randomUUID().slice(0, 8)}-${label}`;
   const roomJoinKey = createRoomJoinKey(label);
-  const hash = new URLSearchParams({ roomJoinKey }).toString();
+  const hash = new URLSearchParams({ roomId, roomJoinKey }).toString();
 
   const senderUrl = new URL('/index.html', `${baseUrl}/`);
   senderUrl.searchParams.set('e2e', '1');
   senderUrl.searchParams.set('role', 'create');
-  senderUrl.searchParams.set('roomId', roomId);
   if (signalUrl) senderUrl.searchParams.set('signalUrl', signalUrl);
   senderUrl.hash = hash;
 
@@ -127,7 +126,6 @@ function makeScenarioUrls({ baseUrl, signalUrl, label, recvDelayMs = 0 }) {
   receiverUrl.searchParams.set('e2e', '1');
   receiverUrl.searchParams.set('role', 'join');
   receiverUrl.searchParams.set('autoReady', '1');
-  receiverUrl.searchParams.set('roomId', roomId);
   if (Number.isFinite(recvDelayMs) && recvDelayMs > 0) {
     receiverUrl.searchParams.set('recvDelayMs', String(Math.floor(recvDelayMs)));
   }

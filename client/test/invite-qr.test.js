@@ -23,24 +23,22 @@ export async function runInviteQrPayloadTest() {
   console.log('--- STARTING INVITE QR PAYLOAD TEST ---');
 
   {
-    // A phone's camera app or Google Lens opens whatever the QR holds, so it has to be a
-    // plain link to the app that joins on its own, with the secrets only in the fragment.
+    // A phone's camera app or Google Lens opens whatever the QR holds, so it has to be a plain
+    // link to the app that joins on its own. All it says stands in the fragment (Stage 56).
     const passphrase = 'amber river+7 & delta=#';
     const payload = buildInviteQrPayload({
       roomId: 'room-qr',
       roomJoinKey: KEY,
-      joinLink: `https://atonashi.test/index.html?roomId=room-qr&autojoin=1#roomJoinKey=${KEY}`,
+      joinLink: `https://atonashi.test/index.html#roomId=room-qr&autojoin=1&roomJoinKey=${KEY}`,
       passphrase,
     });
     const url = parseLink(payload);
     assert(!!url, 'FAIL: QR payload must be a plain link');
     assert(url.origin === 'https://atonashi.test' && url.pathname === '/index.html', 'FAIL: QR link must point at the app');
-    assert(url.searchParams.get('roomId') === 'room-qr', 'FAIL: QR link roomId mismatch');
-    assert(url.searchParams.get('autojoin') === '1', 'FAIL: QR link must join when opened');
-    for (const k of ['roomJoinKey', 'joinKey', 'passphrase']) {
-      assert(!url.searchParams.has(k), `FAIL: ${k} must stay out of the query, which reaches the server`);
-    }
+    assert(url.search === '', `FAIL: the query reaches the server and its host, and says ${url.search}`);
     const hash = fragmentOf(url);
+    assert(hash.get('roomId') === 'room-qr', 'FAIL: QR link roomId mismatch');
+    assert(hash.get('autojoin') === '1', 'FAIL: QR link must join when opened');
     assert(hash.get('roomJoinKey') === KEY, 'FAIL: QR link fragment roomJoinKey mismatch');
     assert(hash.get('passphrase') === passphrase, 'FAIL: QR link fragment passphrase mismatch');
 
@@ -53,9 +51,9 @@ export async function runInviteQrPayloadTest() {
   }
 
   {
-    // The join link may already carry a passphrase (the "put it in the link" option) or
-    // stray secrets in its query; the QR link uses the current values and keeps them out
-    // of the query.
+    // The join link may already carry a passphrase (the "put it in the link" option), or be one
+    // from before Stage 56 with the room and stray secrets in its query; the QR link uses the
+    // current values and has no query.
     const payload = buildInviteQrPayload({
       roomId: 'room-qr',
       roomJoinKey: KEY,
@@ -64,7 +62,8 @@ export async function runInviteQrPayloadTest() {
     });
     const url = parseLink(payload);
     assert(!!url, 'FAIL: expected a QR link');
-    assert(!url.searchParams.has('passphrase') && !url.searchParams.has('joinKey'), 'FAIL: secrets must be removed from the query');
+    assert(url.search === '', 'FAIL: the room and the secrets must be taken out of the query');
+    assert(fragmentOf(url).getAll('roomId').join() === 'room-qr', 'FAIL: QR link must name the room once');
     assert(fragmentOf(url).get('passphrase') === 'new-pass', 'FAIL: QR link must carry the current passphrase');
   }
 
@@ -73,7 +72,7 @@ export async function runInviteQrPayloadTest() {
     const payload = buildInviteQrPayload({
       roomId: 'room-qr-no-pass',
       roomJoinKey: '00112233445566778899aabbccddeeff',
-      joinLink: 'https://atonashi.test/index.html?roomId=room-qr-no-pass#roomJoinKey=00112233445566778899aabbccddeeff',
+      joinLink: 'https://atonashi.test/index.html#roomId=room-qr-no-pass&roomJoinKey=00112233445566778899aabbccddeeff',
       passphrase: '   ',
     });
     const url = parseLink(payload);
@@ -87,7 +86,7 @@ export async function runInviteQrPayloadTest() {
     const payload = buildInviteQrPayload({
       roomId: '',
       roomJoinKey: KEY,
-      joinLink: `https://atonashi.test/index.html?roomId=x#roomJoinKey=${KEY}`,
+      joinLink: `https://atonashi.test/index.html#roomId=x&roomJoinKey=${KEY}`,
     });
     assert(payload === '', 'FAIL: missing roomId should produce empty payload');
   }
@@ -96,12 +95,12 @@ export async function runInviteQrPayloadTest() {
     const payload = buildInviteQrPayload({
       roomId: 'room-qr',
       roomJoinKey: 'bad@key',
-      joinLink: 'https://atonashi.test/index.html?roomId=room-qr',
+      joinLink: 'https://atonashi.test/index.html#roomId=room-qr',
     });
     assert(payload === '', 'FAIL: invalid roomJoinKey should produce empty payload');
   }
 
-  for (const joinLink of ['not a link', 'javascript:alert(1)', 'ftp://atonashi.test/?roomId=room-qr']) {
+  for (const joinLink of ['not a link', 'javascript:alert(1)', 'ftp://atonashi.test/#roomId=room-qr']) {
     const payload = buildInviteQrPayload({ roomId: 'room-qr', roomJoinKey: KEY, joinLink, passphrase: 'p' });
     assert(payload === '', `FAIL: a non-web join link must produce empty payload (${joinLink})`);
   }

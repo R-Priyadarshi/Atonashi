@@ -850,8 +850,26 @@ async function cannotTalk(label, { page, engine }, other) {
 async function onePage(label, a, b) {
   const what = `${label}, the shared page`;
   const sides = [a, b];
-  const until = (which, { page, engine }, test, arg = null) => page.waitForFunction(test, arg, { timeout: 10_000 })
-    .catch((err) => { throw new Error(`${what}: ${which} in ${engine.name} (${String(err && err.message ? err.message : err).split('\n')[0]})`); });
+  // What a side has of it when a step fails: its tool, where anybody points, and the pictures it draws
+  // in half a second.
+  const seen = ({ page, engine }) => page.evaluate(async () => {
+    const box = document.getElementById('board-page').getBoundingClientRect();
+    const points = Array.from(document.querySelectorAll('.board-trails .board-dot'), (dot) => {
+      const { left, top, width, height } = dot.getBoundingClientRect();
+      return [(left + width / 2 - box.left) / box.width, (top + height / 2 - box.top) / box.height].map((part) => Number(part.toFixed(3)));
+    });
+    let drawn = 0;
+    let going = true;
+    const count = () => { drawn += 1; if (going) requestAnimationFrame(count); };
+    requestAnimationFrame(count);
+    await new Promise((done) => { setTimeout(done, 500); });
+    going = false;
+    return { state: document.getElementById('board-state').textContent, tool: document.querySelector('.board-tools input:checked')?.value, points, drawn };
+  }).then(JSON.stringify, String).then((view) => `${engine.name} has ${view}`);
+  const until = (which, { page, engine }, test, arg = null) => page.waitForFunction(test, arg, { timeout: 10_000 }).catch(async (err) => {
+    const first = String(err && err.message ? err.message : err).split('\n')[0];
+    throw new Error(`${what}: ${which} in ${engine.name} (${first}); ${(await Promise.all(sides.map(seen))).join(', ')}`);
+  });
   const at = ({ page }, place) => page.evaluate(([x, y]) => {
     const box = document.getElementById('board-page').getBoundingClientRect();
     return [box.left + box.width * x, box.top + box.height * y];

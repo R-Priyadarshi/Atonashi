@@ -22,7 +22,11 @@ since Stage 43.
 
 1. Terminate TLS at a reverse proxy (so browsers see `https://...` and `wss://...`).
 2. Forward all requests (including WebSocket upgrades) to the Atonashi app server (`npm start`).
+   A device shows its ticket for the relay in `Sec-WebSocket-Protocol` (Stage 56), which has to pass
+   both ways, as it does through Nginx and Caddy.
 3. Disable access logs at the reverse proxy if you want the strongest "no metadata retention" posture.
+   They hold each visitor's IP address, the time and the browser. Since Stage 56 no address in them
+   names a room or a connection.
 
 Why TLS matters:
 - Folder-based streaming receive (`showDirectoryPicker`) requires a **secure context**.

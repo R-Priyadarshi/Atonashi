@@ -169,9 +169,11 @@ const HASH_PARAMS = (() => {
     return new URLSearchParams();
   }
 })();
-// Relay (STUN/TURN) settings in an invite link travel in the fragment, which browsers
-// never send to a server: they can include TURN credentials. The query string is still
-// read, for links made by older builds and for local test set-ups.
+// What an invite link says travels in its fragment, which browsers never send to a server: its
+// relay (STUN/TURN) settings can include TURN credentials, and whoever delivers this site keeps a
+// list of the addresses it was asked for, in which no room is to be named (Stage 56). The query
+// string is still read, for links made by older builds and for local test set-ups.
+const ROOM_LINK_KEYS = Object.freeze(['roomId', 'autojoin', 'signalUrl', 'signalPort', 'signal']);
 const ICE_LINK_KEYS = Object.freeze([
   'iceServers',
   'icePolicy',
@@ -182,7 +184,7 @@ const ICE_LINK_KEYS = Object.freeze([
   'turnPass',
   'turnCredential',
 ]);
-for (const key of ICE_LINK_KEYS) {
+for (const key of [...ROOM_LINK_KEYS, ...ICE_LINK_KEYS]) {
   if (PARAMS.has(key)) continue;
   for (const value of HASH_PARAMS.getAll(key)) PARAMS.append(key, value);
 }
@@ -2245,26 +2247,19 @@ function buildJoinLink({ includePassphrase = false, includeIce = false } = {}) {
   const roomJoinKey = sanitizeRoomJoinKey(roomJoinKeyInput ? roomJoinKeyInput.value : '');
   if (!roomJoinKey) return '';
 
+  // All of it goes into the fragment, which is never sent to a server.
   const url = new URL(location.origin + location.pathname);
+  const secret = new URLSearchParams();
 
   // Carry connection config forward if it was explicitly set.
-  const passthrough = [
-    'signalUrl',
-    'signalPort',
-    'signal',
-  ];
-
-  for (const k of passthrough) {
+  for (const k of ['signalUrl', 'signalPort', 'signal']) {
     const v = PARAMS.get(k);
-    if (v) url.searchParams.set(k, v);
+    if (v) secret.set(k, v);
   }
 
-  url.searchParams.set('roomId', roomId);
+  secret.set('roomId', roomId);
   // UX: opening a join link should immediately join the room (no extra clicks).
-  url.searchParams.set('autojoin', '1');
-
-  // Everything below goes into the fragment, which is never sent to a server.
-  const secret = new URLSearchParams();
+  secret.set('autojoin', '1');
   secret.set('roomJoinKey', roomJoinKey);
   // Stage 38: the secret the two devices check their connection with. Only where this
   // browser can do the check.
@@ -6157,12 +6152,33 @@ function openNoteFromLink(token) {
   requestDashboardView();
   noteSheet.show(null, 'open', token);
 }
-// A note link followed on a page that is already open changes only the fragment.
+// A link followed on a page that is already open changes only the fragment: a note's and, since
+// Stage 56, an invite's. With an invite the page begins anew, as it does in a tab of its own, unless
+// it is in that room already or something would be lost by it.
 window.addEventListener('hashchange', () => {
   const token = readNoteLink(location.hash);
-  if (!token) return;
-  stripNoteFromUrl();
-  openNoteFromLink(token);
+  if (token) {
+    stripNoteFromUrl();
+    openNoteFromLink(token);
+    return;
+  }
+  const invite = parseInvitePackageText(location.href);
+  if (!invite.ok) return;
+  const inThatRoom = invite.roomId === activeRoomId;
+  if (!inThatRoom && !leavingLoses()) {
+    // From its top, and not from where it was scrolled to.
+    history.scrollRestoration = 'manual';
+    location.reload();
+    return;
+  }
+  history.replaceState(history.state, '', location.pathname + location.search);
+  if (inThatRoom) return;
+  requestDashboardView();
+  showNotice({
+    tone: 'warn',
+    title: 'The invite was not opened',
+    text: 'This page is in the middle of something that would be lost. Finish it or leave the room, then open the invite again.',
+  });
 });
 
 // Stage 53: a text or a small file from one screen to the other device's camera
@@ -18518,10 +18534,14 @@ document.addEventListener('keydown', (event) => {
 // file being sealed or opened (Stage 45), pages scanned and not yet in the list, what goes or came
 // by light (Stage 53), and a live call (Stage 46). The teardown itself runs on pagehide, i.e. only
 // once the page really goes.
+function leavingLoses() {
+  return hasLiveTransfers() || !!(sealSheet && sealSheet.busy) || !!scanSheet?.pages.length || !!lightSheet?.holds
+    || callIsLive() || callWaits() || !!boardView?.onlyHere
+    || links.some((l) => l.outboundResumables.size > 0 || l.inboundPartials.size > 0);
+}
+
 window.addEventListener('beforeunload', (event) => {
-  if (quickExiting) return;
-  if (!hasLiveTransfers() && !(sealSheet && sealSheet.busy) && !scanSheet?.pages.length && !lightSheet?.holds && !callIsLive() && !callWaits() && !boardView?.onlyHere
-    && !links.some((l) => l.outboundResumables.size > 0 || l.inboundPartials.size > 0)) return;
+  if (quickExiting || !leavingLoses()) return;
   event.preventDefault();
   // Legacy browsers need a return value to show their own generic prompt.
   event.returnValue = '';
