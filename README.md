@@ -1,39 +1,54 @@
 # Atonashi
 
-Atonashi sends files **directly from one browser to another**, and lets the two devices write, talk,
-share a screen and draw on one page. Nothing is uploaded and nothing is stored. In Japanese, *ato*
-means “trace” and *nashi* means “without”.
+[![Nobody in between: a call between a computer and a phone in Atonashi](client/social.jpg)](https://atonashi.pages.dev)
 
-## Live Website
+[![CI](https://github.com/R-Priyadarshi/Atonashi/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/R-Priyadarshi/Atonashi/actions/workflows/ci.yml)
+[![live-check](https://github.com/R-Priyadarshi/Atonashi/actions/workflows/live-check.yml/badge.svg)](https://github.com/R-Priyadarshi/Atonashi/actions/workflows/live-check.yml)
 
-**Production URL:** https://atonashi.pages.dev
+Atonashi sends files straight from one browser to another, and lets the two devices write, talk, share a screen and draw on one page. There is nothing to install and no account. Nothing is uploaded, and nothing is stored. In Japanese, *ato* means “trace” and *nashi* means “without”.
 
-What the site sees and keeps, and the terms of using it: https://atonashi.pages.dev/privacy and
-https://atonashi.pages.dev/terms.
+**Open it: https://atonashi.pages.dev** · [Privacy](https://atonashi.pages.dev/privacy) · [Terms](https://atonashi.pages.dev/terms)
 
-- Files travel over a WebRTC DataChannel between the two devices
-- The server introduces the two browsers (signaling). Where they cannot reach each other directly, its relay passes on what they send, sealed on the devices so that it cannot read it, and keeps nothing
-- No accounts, no server-side storage, no transfer history, no payload logs
-- Optional passphrase adds AES-256-GCM encryption on top of WebRTC's own, verified on both devices before anything is sent
-- Quantum-safe: every key also takes a secret the two devices agree with ML-KEM-768 and X25519, so a recording made today stays sealed even against a future quantum computer, with or without a passphrase
-- Proof a file is untouched: both devices show the same fingerprint (SHA-256) for every file, and each row says when they match; any file can also be checked under Advanced, with no room and nothing sent
-- Hide my address: one tick sends everything through Atonashi's relay, so the other device never sees this device's address
-- Works in Tor Browser, and in any browser with WebRTC turned off: Atonashi's relay carries the whole connection, sealed end to end, and nearby devices stay off for visits through Tor, whose addresses many people share
-- Works in every current browser: files are saved straight into a folder where the browser allows it, and delivered as a normal download everywhere else
-- Files go without their hidden details, unless you untick it: where a photo or video was taken, and the camera, names, times and edit history in photos, videos, PDFs and Word, Excel and PowerPoint files
-- Made here, hidden first: **Camera or voice** makes a photo, a video or a voice note in the page that is never saved to the gallery; **Black out or crop** covers a face, a name or a number with solid black on the device before the photo leaves; **Hide file names** sends photo-1.jpg, file-1.pdf and so on
-- **Scan a paper**: the camera finds the paper, takes each page by itself, lays it flat and cleans it; the pages become one PDF that says nothing of who made it, when or with what. **Print only** lets the other device print a photo, a text or a PDF, and no file is saved there
-- **Quick exit**: one press, or Esc twice, leaves the room and blanks the tab, and Back does not bring it back
-- The security code also reads as four words, to compare on a call
-- Light or dark as the device is set, with more contrast when it asks for it
-- Any device to any device: phone, tablet or computer, on Android, iPhone, iPad, Windows, Mac or Linux
-- **Pause** holds everything this device sends and receives, nothing lost, and the other device sees why; a **speed limit** keeps a large transfer from taking the whole connection; a batch can download as **one zip** instead of one download per file
-- In English or **Hindi** (हिन्दी), as the browser is set, with a switch in the top bar; file names, messages and the security code are never translated, and nothing remembers the choice
-- No internet needed: two devices on the same Wi-Fi, or one on the other's hotspot, connect by showing each other a QR code, and no server takes part
-- No network needed at all: **Send by light** flashes a text, a document or a small photo from one screen into the other device's camera
-- Hosted on Cloudflare's free plan, where it answers at once at any hour; rooms live in memory only and Cloudflare's storage is never used
+Made by [R Priyadarshi](https://github.com/R-Priyadarshi).
 
-### Check that the site runs this code
+## What It Does
+
+### Sending
+
+Files and folders go from any phone, tablet or computer to any other. The other side accepts or declines. If the connection drops, a transfer continues where it stopped, and at the end both screens show the same SHA-256 fingerprint. Where the browser allows it, files are saved straight into a folder; everywhere else they arrive as a normal download, or a whole batch as one zip. **Pause** holds everything, and a speed limit leaves room for others on the same connection. Up to eight devices can join a room.
+
+### Live
+
+Messages, voice and video calls (also with several people), screen sharing from a computer, in Chrome and Edge with its sound, and one page to write and draw on together. If the connection breaks, a call waits for up to a minute and picks up again by itself.
+
+### Before a file leaves
+
+Photos, videos, PDFs and Office files lose their hidden details before they are sent: the place, the camera, names, times and the edit history. You can untick that. **Black out or crop** covers a face or a number, **Hide file names** sends photo-1.jpg, and **Camera or voice** makes a picture or a voice note that never reaches the gallery. **Scan a paper** turns pages into a PDF that says nothing of who made it. With **Show only**, **Read once** and **Print only**, the other side can see or print something without getting the file.
+
+### Without internet
+
+Once the page is open on both, two devices on the same Wi-Fi or hotspot connect by showing each other a QR code, with no server involved. With no network at all, **Send by light** flashes a text or a small photo from a screen into a camera. For somebody who is not there now, files and notes can be sealed with seven words.
+
+### Keeping to yourself
+
+**Hide my address** sends everything through the relay, so that the other device never sees where you are. It works in Tor Browser. **Quick exit** leaves the room and blanks the tab with one press. The page is light or dark as the device is set, in English or Hindi, and nothing remembers which.
+
+## How It Works
+
+The server introduces the two browsers, and from then on they talk to each other over WebRTC. Where no direct way is found within eight seconds, a relay passes on what they send, sealed on the devices before it leaves.
+
+| | What it does | What it sees |
+|---|---|---|
+| The two browsers | Hold the keys, the files and the call | Everything, and only while the page is open |
+| Signaling server | Introduces them; keeps rooms in memory only | Room numbers, times, and how each browser can be reached, with its IP address |
+| Relay, if needed | Passes sealed messages on | Both IP addresses, how much and when |
+| STUN server | Tells a browser its own address | That address |
+
+Files and messages are encrypted under keys that the two devices agree on with X25519 and ML-KEM-768, so a recording made today stays closed even to a later quantum computer. A passphrase adds protection that does not depend on the server at all, and both devices prove that they have it before anything is sent. The invite link carries its secret behind the `#`, which browsers never send. Both screens show one security code, also as four words to read out on a call. Calls and screens that go directly have WebRTC’s own encryption only.
+
+What this protects from, and what it does not, is in [`THREAT_MODEL.md`](THREAT_MODEL.md).
+
+## Check That the Site Runs This Code
 
 Several times a day the public [`live-check`](https://github.com/R-Priyadarshi/Atonashi/actions/workflows/live-check.yml) job downloads each file of the app from the live site and compares it, byte for byte, with this repository: its log names the commit the site serves and lists the SHA-256 of every file. Anyone can run the same check from a clone:
 
@@ -42,6 +57,14 @@ node scripts/verify-live.cjs https://atonashi.pages.dev
 ```
 
 It sees what any visitor is served. What the server runs cannot be seen from outside, which is why files, messages, calls, screens and shared pages reach it only sealed, when its relay carries them, and the passphrase does not depend on it.
+
+## How It Is Built
+
+The app is plain JavaScript modules: no framework, no bundler, nothing loaded from another site. The landing page is React, drawn into HTML when it is built. The server is Node with `ws`; on the public site the same code keeps the rooms inside a Cloudflare Durable Object, on the free plan.
+
+Before a stage goes live it runs through 129 scenarios in real browsers, every pairing of Chromium, Firefox and WebKit, the layout from 320 pixels up, a relay between two browsers that cannot see each other, and a scan that fails if a line of code would store anything. The cryptography that browsers do not offer, ML-KEM-768 and CPace, is checked against the published test vectors. It has not been audited by anyone outside yet.
+
+[`docs/INVARIANTS.md`](docs/INVARIANTS.md) says what has to stay true, [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md) where everything is, and `docs/` has a note for almost every stage: what changed, why, and what was checked.
 
 See `ZERO_MEMORY_MANIFESTO.md` for the non-negotiable constraints, and `docs/ARCHITECTURE_FREEZE_STAGE_23.0.md` for the one bounded exception to stream-only receiving.
 
