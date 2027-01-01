@@ -10844,8 +10844,12 @@ async function run() {
         if (await host.isVisible('#call-view')) throw new Error(`${label}: a call lies on the screen that fills the display`);
         await host.evaluate(() => document.exitFullscreen());
         await full('');
+        // The page is told of that a moment later than it can be seen.
+        await host.waitForFunction(() => {
+          const call = document.getElementById('call-view');
+          return !call.parentElement.closest('dialog, .screen-view') && call.classList.contains('is-beside');
+        }, null, { timeout: 5_000 }).catch(async () => { throw new Error(`${label}: beside the screen it stands in ${await stands(host, 'call-view')}`); });
         await reached(host, ['call-end', 'screen-stop-watching'], 'beside the screen');
-        if (await stands(host, 'call-view') !== 'the page' || !(await isBeside(host))) throw new Error(`${label}: beside the screen it stands in ${await stands(host, 'call-view')}`);
         await host.click('#screen-stop-watching');
 
         console.log(`--- E2E (${label}): leaving ends the call, and says so to the other ---`);

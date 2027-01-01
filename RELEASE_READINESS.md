@@ -1641,6 +1641,14 @@ After the Privacy page had lost its chapter about Cloudflare's record, on the sa
 passed: the scan, `npm test`'s client half, the part of the layout gate with the Privacy and Terms pages, in both fonts
 and both languages, and the Cloudflare copy's tests. Nothing but that page and its Hindi had changed.
 
+On GitHub, `full-e2e` and `relay-required` stopped on that commit (`ab22a97`) at one step of `call-over`, and the other
+three jobs passed. A call that goes on behind a screen which fills the display comes back beside it once the display is
+free again. Chrome says that it is free a moment before it tells the page, and the test looked in that moment. It waits
+for the page now. With the page told 0.4 seconds late on purpose, the step as it was failed with the words of GitHub's
+log, and the new one passed. The same step had failed in two of GitHub's daily runs of Stage 54. The 27 scenarios from
+there on, which GitHub had not come to, were run here as GitHub runs them, on four processor threads and with no sound
+device, with Chrome 153 and with Chrome 161 (GitHub has 159), and passed.
+
 | Gate | Command | Result |
 |---|---|---|
 | Zero-memory scan | `npm run scan` | pass (Node 22 and Node 20) |
