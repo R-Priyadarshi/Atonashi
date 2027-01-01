@@ -35,7 +35,7 @@ https://atonashi.pages.dev/terms.
 
 ### Check that the site runs this code
 
-Every hour the public [`live-check`](https://github.com/R-Priyadarshi/Atonashi/actions/workflows/live-check.yml) job downloads each file of the app from the live site and compares it, byte for byte, with this repository: its log names the commit the site serves and lists the SHA-256 of every file. Anyone can run the same check from a clone:
+Several times a day the public [`live-check`](https://github.com/R-Priyadarshi/Atonashi/actions/workflows/live-check.yml) job downloads each file of the app from the live site and compares it, byte for byte, with this repository: its log names the commit the site serves and lists the SHA-256 of every file. Anyone can run the same check from a clone:
 
 ```bash
 node scripts/verify-live.cjs https://atonashi.pages.dev

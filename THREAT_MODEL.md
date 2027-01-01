@@ -126,7 +126,7 @@
   and nothing of what was sent. In Tor Browser the address in it is one of Tor's.
 - Cloudflare's own figures about Durable Objects have the object of a relay session by its name,
   which is that session, a random number. No address of anybody stands there.
-- The same company serves the page, so it could serve different code. Every hour a public
+- The same company serves the page, so it could serve different code. Several times a day a public
   GitHub job compares every file the site serves with this repository, byte for byte
   (`scripts/verify-live.cjs`), and anyone can run it. It sees what one visitor is served at
   that moment: a site serving altered files only to some visitors would not show there.

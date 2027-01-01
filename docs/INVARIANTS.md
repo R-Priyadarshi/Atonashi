@@ -352,7 +352,7 @@
     Workers Logs, traces, Logpush and source maps off
   - Both servers serve the same files with the same headers, endpoints, close codes and
     limits, from shared code
-  - The live site is compared with the public repository every hour, in public
+  - The live site is compared with the public repository several times a day, in public
 - Connecting Without Internet (Stage 36):
   - Without the server, nothing is sent to anything but the other device: no ICE servers, no
     request to any site

@@ -10,7 +10,7 @@ is sealed on the devices, so the relay carries what it cannot read. The site no 
 on a TURN plan with a monthly quota, and its default STUN server is Cloudflare's
 (`stun:stun.cloudflare.com:3478`) in place of Google's. Nothing new is stored anywhere.
 
-The zero-memory rule was changed for it, with the owner's agreement: no server may read, keep or
+The zero-memory rule was changed for it: no server may read, keep or
 inspect file bytes (it used to say "receive, relay, or inspect"), and servers exist for
 signaling, connection coordination and the relay.
 

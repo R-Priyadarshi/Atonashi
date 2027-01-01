@@ -5,8 +5,6 @@ dist
 .atonashi-dev-tls
 artifacts
 .wrangler
-.playwright-cli
-.playwright-mcp
 atonashi-*.png
 
 # Screenshots from test runs and design reviews: kept on the machine that took them, not in

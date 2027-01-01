@@ -241,10 +241,10 @@ rooms give out their numbers differently, so the Worker is deployed as well as t
 (`docs/ARCHITECTURE_FREEZE_STAGE_55.0.md`). Its gates are under "Gates".
 
 Stage 56 (no address that the page asks for names a room or a connection any more, since Cloudflare, which delivers the
-site, records the addresses it is asked for) follows. It was found when the owner asked how many people visit the site.
+site, records the addresses it is asked for) follows. It came up while counting how many people visit the site.
 The relay takes its tickets in another place, so the Worker is deployed as well as the files, and it still takes those
 of pages that were opened before (`docs/ARCHITECTURE_FREEZE_STAGE_56.0.md`). Its gates are under "Gates". The Privacy
-page said what Cloudflare records as well, until the owner had that taken out on the same day.
+page said what Cloudflare records as well; that chapter went again on the same day.
 
 What changed since the last checkpoint (details in `CHANGELOG.md`, 2026-11-27 and 2026-11-28):
 
@@ -1776,7 +1776,7 @@ Also checked, outside the gates:
   icon on an Android home screen and Safari's Add to Home Screen have not been seen.
 - **Search engines' own view.** What a search engine reads and is shown was checked from here,
   with the HTML alone and with an automated browser. Google's and Bing's own tools (URL
-  inspection, the rich results test) need the owner's account and were not used, and whether
+  inspection, the rich results test) need a signed-in account and were not used, and whether
   the site is in their indexes is up to them.
 - **Alerts on real devices** (Stage 35). The chime, the count in the title and the pop-ups
   were tested in Chrome on Linux, the chime since Stage 51 in Firefox and WebKit there too, and the
@@ -1825,14 +1825,13 @@ checked on the deployed code (for the third of these, see the `CI` row under "Ga
 2. In the same session: send a large file and switch the phone's network off for a few seconds
    mid-transfer (both pages should say "Reconnecting…" and the file should continue), and leave
    the phone untouched during a long transfer to see that its screen stays on.
-3. Finish telling Google about the site, which only its owner can do. On 2026-11-28 the owner
-   added a "URL prefix" property for `https://ephera.onrender.com/` in Google Search Console,
-   verified it with the tag (`google-site-verification`) in the head of `client/index.html`,
-   and submitted `sitemap.xml`, which Google read at once. On 2026-12-16, after the move, the
-   owner added `https://ephera.pages.dev/` the same way; Google gave it a tag of its own, which
+3. Finish telling Google about the site. On 2026-11-28 I added a "URL prefix" property for
+   `https://ephera.onrender.com/` in Google Search Console, verified it with the tag (`google-site-verification`) in the head of `client/index.html`,
+   and submitted `sitemap.xml`, which Google read at once. On 2026-12-16, after the move, I
+   added `https://ephera.pages.dev/` the same way; Google gave it a tag of its own, which
    sits beside the first. Google verified it, took `sitemap.xml` (listed at first as "Couldn't
    fetch") and showed the home page as indexed, all that day. On 2026-12-27, after Stage 51 gave
-   the app its new address, the owner added `https://atonashi.pages.dev/` too. Google verified it
+   the app its new address, I added `https://atonashi.pages.dev/` too. Google verified it
    at once by a tag that was already there, took `sitemap.xml` ("Couldn't fetch" at first again),
    and its live test found the home page available and fit to be indexed. Two things it would not
    do that day: it took no request to index the page ("Quota Exceeded", to be tried the next day),

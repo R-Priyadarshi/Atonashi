@@ -179,7 +179,7 @@ Nothing is kept in the browser.
   ping covers (06:00 to 02:00 IST). A crawler that comes then waits for it to wake.
 - The sitemap's date is set by hand when the page changes.
 - Checked in three browser engines on one computer, and as a search engine would see it from
-  here. Not in Google's or Bing's own tools, which need the owner's account.
+  here. Not in Google's or Bing's own tools, which need a signed-in account.
 
 ## Change Gate
 

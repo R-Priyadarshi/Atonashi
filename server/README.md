@@ -138,16 +138,12 @@ two dev runners):
 
 ---
 
-## What This Server Does NOT Do
+## What This Server Does Not Do
 
-- ❌ Store files or file metadata
-- ❌ Read or keep file bytes: when two devices cannot connect directly, its relay passes their
-  sealed messages on and holds none
-- ❌ Log signaling content
-- ❌ Persist rooms across restarts
-- ❌ Authenticate users
-- ❌ Track analytics or metrics
-- ❌ Recover from crashes
+It does not store files or file metadata, log what it passes on, keep rooms across a restart,
+know who its users are, or keep statistics about them. It never reads or keeps file bytes: when two devices cannot
+connect directly, its relay passes their sealed messages on and holds none. If it crashes, its
+rooms are gone, and that is meant.
 
 ---
 

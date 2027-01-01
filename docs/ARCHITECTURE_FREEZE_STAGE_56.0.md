@@ -9,7 +9,7 @@ wrote down nothing and said so, and had not looked at what its host records.
 
 - **No address names a room or a connection.** An invite link had its room in the query, and a device on the relay its
   session. Both are gone from there.
-- **The Privacy page said what Cloudflare records,** for how long it can be looked up, and what for. The owner had that
+- **The Privacy page said what Cloudflare records,** for how long it can be looked up, and what for. That was
   taken out again on the same day (see "What the Privacy Page Says").
 
 The files and the Worker both change. Nothing between the devices does, and nothing new is stored anywhere.
@@ -63,7 +63,7 @@ far that was so for a sealed note (Stage 46).
 - That Cloudflare hosts the site and, like any host, handles IP addresses to deliver it, with a link to its privacy
   policy. That was there before.
 - For the first hours it also had a chapter on what Cloudflare records of each visit and for how long that can be looked
-  up, and said that this record could be handed over. The owner decided that visitors do not need to know this, and had it
+  up, and said that this record could be handed over. Visitors do not need to know this to use the site, so it was
   taken out. So that nothing untrue is left, the page does not promise any more to say exactly who takes part for how
   long, nor that there is nothing to hand over: it says that nothing is kept on Atonashi's servers.
 
