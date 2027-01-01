@@ -210,10 +210,14 @@ function openContext() {
   }
 }
 
-// The page's sound in Safari, given a first file for its audio thread, stands still for as long as
-// it has been on before. So there it gets this one, which any call may need, at once.
+// In WebKit as it is built for Linux the page's sound stands still for as long as it has been on before
+// when it is given a first file for its audio thread, and again (Stage 55) when the first thing that is
+// not silence goes to its output: a call that moved to the relay was silent for as long as it had lasted.
+// So both come at once: this file, which any call may need, and a sound far too quiet for anybody to
+// hear. By that sound Safari also lets a room that is watched be heard again once its connection is back.
 const EAR = new URL('./live-ear.js', import.meta.url);
 const STANDS_STILL = /AppleWebKit\//.test(userAgent) && !CHROME;
+const UNHEARD = 1e-7;
 
 let sound = null; // { ctx, files }
 const holds = new Set();
@@ -246,7 +250,11 @@ function startSound() {
   const ctx = openContext();
   keepOn(ctx);
   sound = { ctx, files: new Map() };
-  if (STANDS_STILL && ctx.audioWorklet) loadFile(EAR).catch(() => {});
+  if (!STANDS_STILL || !ctx.audioWorklet) return;
+  loadFile(EAR).catch(() => {});
+  const unheard = new ConstantSourceNode(ctx, { offset: UNHEARD });
+  unheard.connect(ctx.destination);
+  unheard.start();
 }
 
 function stopSound() {

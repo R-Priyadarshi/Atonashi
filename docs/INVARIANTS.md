@@ -416,8 +416,8 @@
     device at a time that offers `call-v1`, and nothing of it is sent until that device
     presses Answer
   - The microphone is asked for only by a press of Talk live or Answer, and the camera only by
-    Camera on or Switch camera; Hang up, a call unanswered after 45 seconds, or a lost
-    connection stops every track at once
+    Camera on or Switch camera; Hang up or a call unanswered after 45 seconds stops every track
+    at once, and so does a lost connection, but for a call that goes on (Stage 55)
   - Each connection keeps one sound and one picture transceiver for calls, made by the device
     that answers the first call and used again for every later one
   - A request to watch a screen or to answer a call gets exactly one reply: the description,
@@ -609,6 +609,25 @@
   - A button may give way to a press, and the place it is pressed on stays: a press that began on it is heard
   - Whatever a person does on the page counts as using it: a file chosen or dropped, and a press or a word that comes
     without a pointer or a key
+- A Call Goes On (Stage 55):
+  - When the connection to somebody in a call breaks, their place is held for a minute at most, however often it
+    breaks meanwhile. With nobody else in the call the microphone and the camera of this device give nothing until it goes
+    on, the card says so, and Hang up ends it
+  - It goes on by itself and nobody is asked, so it does with no other page than the one the place is held for. Each of
+    the two proves that it is that page, with a secret of that call and the certificates of the new connection, once this
+    has passed every check. Without a proof nothing is sent
+  - The secret goes from one device to the other over the connection of the call and is gone with it. No server is told of it
+  - It goes on as it was: a microphone that was off stays off, and a button that was held down has to be pressed anew
+  - With a device that does not know how to go on, a call ends with its connection, and so it does without internet, where
+    nothing but codes swapped anew brings the two together
+  - A page that watches a room keeps its sound on while it waits for that, and no longer: Safari would start none when the
+    room is back
+- What a Request Taken Back Leaves (Stage 55):
+  - The transceivers it added are used by the next request on that connection, and never stopped: Chrome and Safari would
+    take the next ones for them, and nothing asked for later would come about
+- A Code That Was Replaced (Stage 55):
+  - A room gets none of its last hundred numbers again, so whoever types a code that was replaced reads that no room
+    has it
 - Always at Hand (Stage 53):
   - The button to hold and the one that ends a call are in sight in every window, however low, without scrolling
   - In a call of several, one's own picture covers nobody's face

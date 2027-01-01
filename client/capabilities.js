@@ -101,6 +101,9 @@ export const DEFAULT_FEATURES = Object.freeze([
   // introductions by the device that opened the room (Stage 53, circle.js). Optional: a peer that
   // does not advertise it goes on sending to that device only.
   'circle-v1',
+  // A call between two goes on by itself once a connection that broke is back (Stage 55). Optional:
+  // with a peer that does not advertise it, a call ends with its connection.
+  'call-goes-on-v1',
 ]);
 
 export const FEATURE_FLOW_CONTROL = 'flow-v1';
@@ -126,6 +129,7 @@ export const FEATURE_PRINT = 'print-v1';
 export const FEATURE_PRINT_PDF = 'print-pdf-v1';
 export const FEATURE_WAYS = 'call-ways-v1';
 export const FEATURE_CIRCLE = 'circle-v1';
+export const FEATURE_GOES_ON = 'call-goes-on-v1';
 
 export function peerSupportsFeature(peerCaps, feature) {
   const caps = sanitizeCapabilities(peerCaps);

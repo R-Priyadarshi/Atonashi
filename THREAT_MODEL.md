@@ -594,11 +594,30 @@ them hides its address, their sealed records (1.8) go through that device in pla
 | Read a screen that sends by light | Whoever can film it can: light goes to everybody in the room. The sheet says so, and to seal a secret first |
 | Slip something else into what is read by light | Each code has a check of its own against errors, and the whole is compared with its SHA-256. That finds damage, not a liar: whoever holds another screen in front of the camera sends what they like, and the person sees which screen the camera looks at |
 | Have a small thing read by light unpack to a huge one | It is unpacked only as far as the size it states, at most 2 MB |
-| Turn on a camera or a microphone from afar | Watching a room begins on the device in the room, by a press there, and the other device is asked. A call never answers by itself; only a watched room goes on by itself after a break, on the device that was watching it already |
+| Turn on a camera or a microphone from afar | Watching a room begins on the device in the room, by a press there, and the other device is asked. A call never answers by itself. After a break a room that is watched goes on by itself on the device that was watching it, and a call between the two pages that were in it (2.18) |
 | Listen through a button that seems let go | The microphone is off from the moment the press ends, whatever ends it, and the other device is told |
 | Know a disguised voice again | Much harder, not impossible: a program that knows voices found the right one of 40 people 15 times in 100, where guessing finds two or three, and 43 when it was told how far the ranges had been moved. How somebody speaks, and what they say, stays theirs |
 | Have a voice sent to the browser's maker for subtitles | The browser is told to write it down on the device, and one that cannot is never asked. Fetching a language tells the browser's maker that this browser wants that language, once |
 | Read subtitles that others asked for | They go to the devices only that asked for them, sealed like the call's other messages |
+
+### 2.18 A call that goes on (Stage 55)
+
+When the connection of a call breaks, the call waits for a minute at most and goes on by itself once the two devices are
+connected again. Nobody is asked, so each of the two has to know that the other is the page that was in the call. While it
+was live, the device that called sent the other a secret of 16 random bytes over the connection of the call, which had
+passed every check. Over the new one each says SHA-256 of a fixed label, that secret and the fingerprints of both
+certificates, its own first.
+
+| Attack | Outcome |
+|--------|---------|
+| Take somebody's place in a call whose connection broke | Another page has no such secret: not with the invitation and the passphrase, and not with the help of whoever runs the server. The call waits for its minute and is over |
+| Sit in between and pass the proof on | It names the certificates of one connection. Whoever sits in between has a connection of their own with each device, with other certificates |
+| Send a device its own proof back | Each names its own certificate first, so the two proofs differ |
+| Use the marker by which a page comes back into its room | That one goes through the server, so it proves nothing here. It only ends the call at once where it shows that another page has come |
+| Learn the secret | It goes over the connection of the call once, sealed where that is the relay. No server is told of it, and it is gone with the call |
+| Hear or see somebody while the call waits | With nobody else in the call, the microphone and the camera of both give nothing until the other's proof has been checked |
+| Keep a call waiting | A minute at most, counted from the first break, however often the connection comes and goes |
+| Type a join code that was replaced | No room has it. Once in a thousand times the new code used to have the same room number; whoever typed the old one then failed the check, which closes the room |
 
 ---
 

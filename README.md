@@ -111,7 +111,7 @@ Notes:
 - QR pairing renders the code locally and scans with `BarcodeDetector` when available, with `jsQR` as the fallback. Both QR libraries come from this site and are fetched the first time they are needed, or once the connect screen is up (connecting without internet needs them when nothing can be fetched), not with the page.
 - A join link goes straight to the dashboard and fetches neither the intro's extras nor the landing page. The page loads nothing from another site: fonts, scripts, styles and pictures are all served here. (Finding a route between two devices still asks the STUN server, and the relay when one is needed.)
 - If the other device drops out before connecting, or the link to the server blips, the host keeps its room and the invite keeps working.
-- If the connection drops in the middle of a transfer, both devices reconnect in the same room and the file continues from where it stopped. This lasts as long as both pages stay open; nothing is stored to make it work.
+- If the connection drops in the middle of a transfer, both devices reconnect in the same room and the file continues from where it stopped. This lasts as long as both pages stay open; nothing is stored to make it work. A call goes on too, by itself, if the connection is back within a minute.
 - While a file is moving, the page asks the browser to keep the screen on, so a phone does not lock mid-transfer.
 - Legacy secret links that used query params are still accepted, then stripped immediately.
 

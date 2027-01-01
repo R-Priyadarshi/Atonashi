@@ -29,7 +29,9 @@
  *
  * Before that screen come the two other ways to call (Stage 53). With a walkie-talkie each hears
  * the other while that one holds the button, and only then. The room that one of them is in is seen
- * and heard by the other, which is heard there while it holds the button.
+ * and heard by the other, which is heard there while it holds the button. The connection breaks under
+ * that room, and under a call after it (Stage 55): both go on by themselves and are heard, a direct
+ * call also where only the relay is left, and directly again.
  *
  * Then both have one page open (Stage 52): each draws and writes on it, one puts a picture there
  * and saves it, the other points. It is the same in both, and gone once it is closed.
@@ -651,6 +653,24 @@ async function heardWhileHeld(what, talker, listener, relayed) {
   await hears(`${heard} once it let go`, listener.page, [], silent);
 }
 
+// The connection of a room breaks, which goes on by itself and is heard at once (Stage 55), long after the
+// last press on the page that watches it: Safari's engine starts no sound without one. Each question of a
+// test lends the page a press, so nothing is asked from well before the break until the room is back.
+async function roomGoesOn(what, room, watcher, relayed) {
+  await watcher.page.evaluate(() => {
+    window.__broke = false;
+    setTimeout(() => window.__line.close(), 6000);
+  });
+  await watcher.page.waitForFunction(() => {
+    const gone = document.getElementById('call-clock').hidden;
+    window.__broke ||= gone;
+    return window.__broke && !gone;
+  }, null, { timeout: 40_000 });
+  const says = await watcher.page.locator('#call-notice').textContent();
+  assert.ok(!/holds their voice back/.test(says), `${what}, back after a break: ${says}`);
+  await hears(`${what}, back after a break`, watcher.page, sendsWell(room, relayed) ? [room.tone] : null);
+}
+
 // The two other ways to call (Stage 53): a walkie-talkie, and a device left in a room, which the
 // other one sees and hears.
 async function heldCalls(label, a, b, relayed) {
@@ -669,9 +689,83 @@ async function heldCalls(label, a, b, relayed) {
   await answer(watched, watcher);
   await hears(watched, watcher.page, sendsWell(room, relayed) ? [room.tone] : null);
   if (sendsWell(room, relayed)) await seesItMove(watched, watcher, CAMERA, 4 / 3);
+  await roomGoesOn(watched, room, watcher, relayed);
   await heardWhileHeld(watched, watcher, room, relayed);
   await press(watcher.page.locator('#call-end'));
   await over(watched, [room, watcher]);
+}
+
+// What a page sends goes by here, so that its connection can be broken, and the next answer to a call
+// (`__lateAnswer`) be held up on its way. With `__apart` on both the two find no direct way to each
+// other, as from two networks that let nobody in.
+function tapConnection() {
+  const tap = (Line, ours) => {
+    const { send } = Line.prototype;
+    Line.prototype.send = function tapped(data) {
+      if (ours(this)) window.__line = this;
+      const late = window.__lateAnswer === 'next' && ArrayBuffer.isView(data) && new TextDecoder('latin1').decode(data).includes('"t":"pickup"');
+      if (!late) return send.call(this, data);
+      window.__lateAnswer = 'held up';
+      setTimeout(() => {
+        send.call(this, data);
+        window.__lateAnswer = 'gone';
+      }, 600);
+      return undefined;
+    };
+  };
+  if (window.RTCDataChannel) tap(RTCDataChannel, () => true);
+  tap(WebSocket, ({ url }) => url.includes('/relay'));
+  if (!window.RTCPeerConnection) return;
+  const { addIceCandidate } = RTCPeerConnection.prototype;
+  RTCPeerConnection.prototype.addIceCandidate = function add(...args) {
+    return window.__apart ? Promise.resolve() : addIceCandidate.apply(this, args);
+  };
+}
+
+// The connection breaks in the middle of a call, which goes on by itself once it is back (Stage 55), from a
+// direct one also where only the relay is left, and back again. Before that one is ended in the very moment
+// it is answered, as the first thing asked for on a connection: what that leaves behind stands in the way of
+// nothing.
+async function callGoesOn(label, caller, callee, relayed) {
+  const what = `${label}: ${caller.engine.name} calls ${callee.engine.name}, and the connection breaks`;
+  const sides = [caller, callee];
+  const both = (check, arg = null) => Promise.all(sides.map(({ page }) => page.waitForFunction(check, arg, { timeout: 40_000 })));
+  const breakIt = async (seen) => {
+    const broken = both(seen);
+    await callee.page.evaluate(() => window.__line.close());
+    await broken;
+  };
+  const late = (state) => callee.page.waitForFunction((wanted) => window.__lateAnswer === wanted, state, { timeout: 10_000 });
+
+  await breakIt(() => document.getElementById('talk-live').disabled);
+  if (!relayed) {
+    await callee.page.evaluate(() => { window.__lateAnswer = 'next'; });
+    await ring(caller);
+    await callee.page.locator('#call-answer').waitFor({ state: 'visible', timeout: 10_000 });
+    await press(callee.page.locator('#call-answer'));
+    await late('held up');
+    await press(caller.page.locator('#call-end'));
+    await over(`${what}, ended as it was answered`, sides);
+    await late('gone');
+  }
+  await ring(caller);
+  await answer(what, callee);
+  for (const way of relayed ? [''] : ['directly', 'through a relay', 'directly once more']) {
+    const byRelay = relayed || way.endsWith('relay');
+    for (const { page } of sides) await page.evaluate((apart) => { window.__apart = apart; }, byRelay);
+    await breakIt(() => /^Reconnecting to /.test(document.getElementById('call-title').textContent));
+    // Firefox cannot always tell that a connection is direct, and then the page does not say so.
+    await both((relay) => /^Talking live with /.test(document.getElementById('call-title').textContent)
+      && !document.getElementById('call-clock').hidden
+      && (relay === null || (document.getElementById('product-signal-label').textContent === 'Connected through a relay') === relay), relayed ? null : byRelay);
+    for (const [side, other] of [[callee, caller], [caller, callee]]) {
+      const heard = `${what}, heard by ${side.engine.name} once it is back${way && `, connected ${way}`}`;
+      if (sendsWell(other, byRelay)) await hears(heard, side.page, [other.tone], without(side, byRelay, [side.tone]));
+      else await hears(heard, side.page, null);
+    }
+  }
+  await press(caller.page.locator('#call-end'));
+  await over(what, sides);
 }
 
 // One side calls the other in the same room, where its microphone hears what that one plays of it.
@@ -968,6 +1062,7 @@ async function runPair({ baseUrl, host, joiner, byCode, hideAddress = false }) {
       for (const { page, tone, ears } of sides) {
         await page.evaluate(fakeDevices, { tone, ears });
         await page.evaluate(countSound);
+        await page.evaluate(tapConnection);
       }
       const unable = sides.find((side) => side.engine.caps.media === false);
       await screenBothWays(label, ...sides, relayed);
@@ -975,11 +1070,12 @@ async function runPair({ baseUrl, host, joiner, byCode, hideAddress = false }) {
       else {
         await callBothWays(label, ...sides, relayed);
         await heldCalls(label, ...sides, relayed);
+        await callGoesOn(label, ...sides, relayed);
       }
       if (hideAddress) await oneRoom(`${label}: in one room`, ...sides, joinSide);
       await screenBothWays(`${label}, after a call`, ...sides, relayed);
       await onePage(label, ...sides);
-      live = `${unable ? `its screen watched in ${unable.engine.name}` : 'screens and calls both ways, a walkie-talkie and a room'}, one page for both`;
+      live = `${unable ? `its screen watched in ${unable.engine.name}` : 'screens and calls both ways, one that goes on after a break, a walkie-talkie, and a room that does too'}, one page for both`;
     } catch (err) {
       throw await explained(err, [hostSide, joinSide]);
     }

@@ -586,10 +586,11 @@ async function testWithoutOutput() {
   }
 }
 
-// Stage 53: the page's sound in Safari stands still when it is given a first file for its audio
-// thread, for as long as it has been on before. There it gets one the moment it is made.
+// Stage 53: the page's sound in WebKit stands still when it is given a first file for its audio thread,
+// for as long as it has been on before, and (Stage 55) when the first thing that is not silence goes to
+// its output. There it gets both the moment it is made, and nobody can hear the second.
 async function testFirstFile() {
-  const kept = ['navigator', 'AudioContext'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+  const kept = ['navigator', 'AudioContext', 'ConstantSourceNode'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
   const put = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
   try {
     for (const [browser, userAgent, atOnce] of [
@@ -599,10 +600,18 @@ async function testFirstFile() {
       ['Firefox', 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0', 0],
     ]) {
       const files = [];
+      const unheard = [];
       let lost = false;
       put('navigator', { userAgent });
+      put('ConstantSourceNode', class {
+        constructor(ctx, { offset }) { Object.assign(this, { ctx, offset }); }
+
+        connect(node) { this.out = node === this.ctx.destination; }
+
+        start() { unheard.push(this); }
+      });
       put('AudioContext', class {
-        constructor() { this.sampleRate = 48_000; this.audioWorklet = { addModule: async (href) => { files.push(href); if (lost) throw new Error('lost'); } }; }
+        constructor() { this.sampleRate = 48_000; this.destination = {}; this.audioWorklet = { addModule: async (href) => { files.push(href); if (lost) throw new Error('lost'); } }; }
 
         async resume() {}
 
@@ -611,6 +620,7 @@ async function testFirstFile() {
       const { holdSound } = await import(`../live-relay.js?first-file-${browser}`);
       const [one, two] = [holdSound(), holdSound()];
       assert(files.length === atOnce && files.every((href) => /live-ear\.js$/.test(href)), `${browser} gets ${atOnce ? 'its first file at once' : 'none before it is needed'}: ${files}`);
+      assert(unheard.length === atOnce && unheard.every(({ out, offset }) => out && offset > 0 && offset < 1e-6), `${browser} gets ${atOnce ? 'a sound at once that nobody hears' : 'no sound of its own'}`);
       const own = new URL('./disguise-worklet.js', import.meta.url);
       await Promise.all([one.load(own), two.load(own)]);
       assert(files.length === atOnce + 1, `${browser} gets each file once`);
@@ -623,7 +633,7 @@ async function testFirstFile() {
       one.release();
       two.release();
       await holdSound().load(own);
-      assert(files.length === 2 * atOnce + 4, `${browser}, with its sound made anew, needs them anew`);
+      assert(files.length === 2 * atOnce + 4 && unheard.length === 2 * atOnce, `${browser}, with its sound made anew, needs them anew`);
     }
   } finally {
     for (const [name, was] of kept) {

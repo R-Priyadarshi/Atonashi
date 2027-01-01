@@ -18,6 +18,8 @@ const DEFAULT_WAITING_TTL_MS = 10 * 60 * 1000; // 10 minutes
 // a digit longer while half of the shorter ones are taken, so a random pick is rarely in use.
 const NAMEPLATE_MIN_DIGITS = 3;
 const NAMEPLATE_MAX_TRIES = 64;
+// How many of the numbers it has had a room remembers.
+const NAMEPLATES_SPENT = 100;
 
 function createRoomStore({ waitingTtlMs = DEFAULT_WAITING_TTL_MS } = {}) {
   const WAITING_TTL_MS = Number.isFinite(waitingTtlMs) ? Math.max(0, waitingTtlMs) : DEFAULT_WAITING_TTL_MS;
@@ -77,6 +79,7 @@ function createRoomStore({ waitingTtlMs = DEFAULT_WAITING_TTL_MS } = {}) {
       peerIds: new Map(),
       waitingTimer: null,
       nameplate: null,
+      spentNameplates: new Set(),
     };
 
     rooms.set(roomId, room);
@@ -178,10 +181,14 @@ function createRoomStore({ waitingTtlMs = DEFAULT_WAITING_TTL_MS } = {}) {
   function releaseNameplate(room) {
     if (!room.nameplate) return;
     nameplates.delete(room.nameplate);
+    const { spentNameplates: spent } = room;
+    if (spent.size === NAMEPLATES_SPENT) spent.delete(spent.values().next().value);
+    spent.add(room.nameplate);
     room.nameplate = null;
   }
 
-  // A new number for the room, in place of any it had. Null when none is free.
+  // A new number for the room, in place of any it had, and none that it has had of late: whoever
+  // still types such a code is told that no room has it. Null when none is free.
   function assignNameplate(roomId) {
     const room = rooms.get(roomId);
     if (!room) return null;
@@ -191,7 +198,7 @@ function createRoomStore({ waitingTtlMs = DEFAULT_WAITING_TTL_MS } = {}) {
     while (nameplates.size * 2 >= 10 ** digits) digits += 1;
     for (let i = 0; i < NAMEPLATE_MAX_TRIES; i++) {
       const nameplate = String(randomInt(10 ** digits)).padStart(digits, '0');
-      if (nameplates.has(nameplate)) continue;
+      if (nameplates.has(nameplate) || room.spentNameplates.has(nameplate)) continue;
       nameplates.set(nameplate, room);
       room.nameplate = nameplate;
       return nameplate;

@@ -230,7 +230,15 @@ Google what its fields are for, Cloudflare which connections failed, Microsoft w
 file is called) follows. It came of holding every feature, and what browsers do by themselves, against
 `ZERO_MEMORY_MANIFESTO.md`. Nothing between the devices is new, and the rooms and the relay stay as they are. Two headers on
 every answer are new, and `_worker.js` of the site puts them on the answers of the rooms, so only the files are deployed
-(`docs/ARCHITECTURE_FREEZE_STAGE_54.0.md`). Its gates are under "Gates".
+(`docs/ARCHITECTURE_FREEZE_STAGE_54.0.md`). Its gates are under "Gates". It went live on 2026-12-30 (`d443722`): the live
+check, the smoke test and every job of `CI` passed.
+
+Stage 55 (a call goes on by itself when its connection breaks and comes back; a call or a screen that was ended in the
+moment it was answered no longer keeps later ones from coming about; a room that is watched is heard again after a break in
+Safari as well; and a new join code never has the room number of one that it replaced) follows. The first and the last were
+found by the gates of Stage 54. Between the devices it adds one feature, which a page from before is never asked for. The
+rooms give out their numbers differently, so the Worker is deployed as well as the files
+(`docs/ARCHITECTURE_FREEZE_STAGE_55.0.md`). Its gates are under "Gates".
 
 What changed since the last checkpoint (details in `CHANGELOG.md`, 2026-11-27 and 2026-11-28):
 
@@ -1513,6 +1521,57 @@ Two more were found by reading. A note's link that opened the page before the Hi
 refusal under the wrong heading. And a date in Canada's English has a full stop at its end of its own, which made two of
 them after a sentence.
 
+Then, on Stage 55 (a call that goes on, and a new code that is new), these were run and passed, on Node 22, after the
+last change to the app: the zero-memory scan; `npm test`; the landing page's prerendered HTML; the layout gate, and
+again with DejaVu Sans, now with the card of a call that waits in sixteen windows; the full E2E (128 scenario checks and
+the GC check, in four parts side by side); every text it showed (26,118 in its four parts), checked for English left in
+it in Hindi; the cross-browser gate in its three parts (15 pairings), now with a call and a watched room that break in
+every one of them, and a direct call over the relay and back; the offline gate, all 9 pairings; the checks of Stages 41,
+42 and 45 across engines (9, 9 and 6 pairings); the Cloudflare copy's tests and its remote E2E (30 fast, 99 full); the
+relay gate, against a coturn 4.6.2 container on this machine with a secret made for the run (130 scenario checks and the
+GC check); the 100 MB performance check (peak heap growth about 2.1 MB on the sending page and 1.4 MB on the receiving
+one, 0.2 to 0.3 MB above the start after GC, peak `bufferedAmount` 0.31 MB); and the soak. The scan, `npm test`, the
+fast E2E (93 scenario checks) and the layout gate passed on Node 20 too. As GitHub runs them, on four processor threads
+and with no sound device, the full E2E passed in one go as well (all 129, with 17,859 texts), and the whole layout gate
+in one process.
+
+The gates of Stage 54 had found two of the four: the call that was over after three seconds of silence, and the number
+that came again. The third had been there since Stage 46, and the tests of the first brought it to light. A page that
+cannot prove who it is has its answer refused, its request is taken back, and after that no call on that connection came
+about any more. The same happened to anybody who hung up in the moment of the answer. `taken-back` asks for it now, and
+the page before this stage fails it at the first call.
+
+The fourth came of the last step that was added. That a call goes on where only the relay is left had been seen in
+Chromium alone, so the cross-browser gate was to ask for it of every pairing. In WebKit nothing was heard then for more
+than ten seconds. What arrived was played by a clock that had leapt ahead by as long as the page's sound had been on,
+and then stood still. Two things do that to WebKit's build for Linux: a first file for the audio thread, which Stage 53
+had met, and the first thing that is not silence. Its source was read to tell whether Safari does the same. It does not
+seem to, but it says when Safari lets a page start its sound: after a press, or while it uses a microphone. A page that
+only watches a room has none. So that was tried next, with no press near the break, and the room came back with its
+picture alone. It had been so since Stage 53, and the page had said so. The first form of the new step could not show
+it: WebKit takes each question that a test asks the page for a press, and three seconds later that still counted.
+Nothing is asked now from six seconds before the break until the room is back, and without the change the step fails.
+
+This is what else was found while it was built, by the tests and by reading, and put right before the gates were run
+from the beginning:
+
+- What the first device said as soon as it was back was lost when the other one had not checked the new connection yet.
+  It is said every second now. And how many others are in the call is told once more, which was lost in the same way.
+- Who is there was first believed by the marker of a page's session, which comes through the server. With the invitation
+  and the help of whoever runs the server another page could have taken that place, and nobody would have been asked.
+  Each of the two has to prove it now. `call-goes-on` sends a guest and a host that say all the right things and cannot.
+- Without internet the card said that the call goes on by itself. It could not have: there the two swap codes anew, and
+  the call would have held the camera that reads them. It is over at once.
+- The page said the same thing twice, on the card and above it, and in the two smallest windows the end of the sentence
+  was cut off. `call-goes-on` asks for the first now, and the sentence is shorter.
+- A new code was first kept only from having the number of the one right before it. It is the last hundred now.
+
+Before they went live the changed rooms ran on Cloudflare itself for a quarter of an hour, apart from the live ones,
+with the test address in front of them: a call whose connection breaks, and four codes in a row. When that address was
+pointed back at the live rooms, the smoke check failed once. One of its two devices had still been sent to the rooms of
+before, as Cloudflare's own log shows to the second, and there nobody waited for it. The files were the same in both, so
+comparing them could not tell. It passed in the next minute.
+
 | Gate | Command | Result |
 |---|---|---|
 | Zero-memory scan | `npm run scan` | pass (Node 22 and Node 20) |
@@ -1524,7 +1583,7 @@ them after a sentence.
 | Soak | `npm run e2e:soak` | pass: 60 s idle session then a 10 MB transfer; 20 connect/disconnect cycles with every session collectible |
 | Cross-browser | `npm run e2e:cross-browser` | pass: Chromium 149, Firefox 141, WebKit 26.0: the front door in each (the intro, the landing page and the invite QR code fetched when needed, a failed fetch tried again, and since Stage 30 the landing page's HTML taken over, not drawn again, by an automated browser), then all 6 pairings, both directions, SHA-256 verified. Since Stage 37 each pairing also agrees quantum-safe keys, since Stage 45 shows a screen both ways (twice each since Stage 48), and since Stage 46 makes a call both ways (with the cameras on since Stage 48). Since Stage 46, too, a Firefox set up as Tor Browser is at its Safer level connects with each engine through Atonashi's relay, and a note sealed in any of the four opens in every other. Since Stage 48 the browser without WebRTC is offered a recording of its screen. Since Stage 49 the calls and the screens go both ways through Atonashi's relay too, each device told apart by its tone; every packet of a call's sound is of one size; each engine is the middle of a call of three; and the browser without WebRTC watches a screen and hears it. Since Stage 53 each pairing that calls also uses a walkie-talkie and watches a room, and in rooms of three, with each engine in the middle, the two guests are brought together, directly and through that one, and send to each other |
 | Without internet | `npm run e2e:offline` | pass on Stage 36: Chromium 149, Firefox 141 and WebKit 26.0, all 9 pairings with the server stopped: the page says the server cannot be reached, the two devices swap QR codes read from pictures, check the same security code, send files both ways (SHA-256 verified), continue a 16 MiB file cut off at 20 % or more after swapping new codes, and leave; each engine with the network switched off shows the way to connect without it. Again with addresses hidden behind `.local` names (`OFFLINE_HIDE_ADDRESSES=1`, `OFFLINE_SCAN_PAUSE_MS=20000`). In CI with Chromium, in `fast-checks`. Again on Stage 37, all 9 pairings, the file that was cut off with one fingerprint on both devices, and on Stage 38. Since Stage 53, in all 9 pairings, a paper is scanned, a room is watched until it gets loud and a voice is disguised with the server stopped |
-| TURN relay | `npm run e2e:relay:required` | pass on Stage 30, and again on Stages 32, 33, 34, 35, 36, 37, 38, 46, 47, 48, 49, 50, 51, 52, 53 and 54, against a coturn 4.6.2 container on this machine, with a secret made for each run (59, 62, 69, 70, 73, 73, 79, 84, 103, 103, 104, 106, 107, 108, 115, 129 and 129 scenario checks; `relay-runtime-config` requires the page to say "Connected through a relay"). In CI: see the `CI` row |
+| TURN relay | `npm run e2e:relay:required` | pass on Stage 30, and again on Stages 32, 33, 34, 35, 36, 37, 38, 46, 47, 48, 49, 50, 51, 52, 53, 54 and 55, against a coturn 4.6.2 container on this machine, with a secret made for each run (59, 62, 69, 70, 73, 73, 79, 84, 103, 103, 104, 106, 107, 108, 115, 129, 129 and 131 scenario checks; `relay-runtime-config` requires the page to say "Connected through a relay"). In CI: see the `CI` row |
 | Cloudflare copy | `npm --prefix cloudflare test`, then `npm --prefix cloudflare run e2e`, with and without `E2E_FAST=1` | pass on Stage 35, in `workerd`, Cloudflare's runtime, run by Wrangler on this machine: the same 48 files, bytes and headers as the app server, the same answers to the health checks and `/runtime-config`, and the same rooms, refusals, pings and nearby devices; then the remote E2E against it, with its server pinging every 2 s (8 scenario checks fast, 46 full). Again with Cloudflare Pages in front of the Worker (`wrangler pages dev`), for the move to `ephera.pages.dev`: the same files and headers (Pages' own `Access-Control-Allow-Origin: *` taken off), nearby devices grouped by the address Pages passes on and kept apart from another, the Worker's own address sending visitors on to the same path of the site, and the remote E2E (8 fast, 46 full). Again on Stage 37 (8 fast, 50 full) and Stage 38 (8 fast, 55 full) |
 | Live check | `npm run verify:live -- <site>` | pass on Stage 35, in `npm test` (a repository made for the test: its newest commit, an older one, too few commits, a changed file, a missing file, a weaker header and bad usage), and against the app server serving this stage, committed in a scratch clone: all 48 files and the four security headers the same. On GitHub, the `Live check` workflow runs it against the public site every hour; it passed after the Stage 35 deploy (`1bdf984`), all 48 files the same. On Stage 36, against the test address and then the public site (`305955f`), all 49 files the same |
 | Deployed-site smoke test, against a local `npm start` | `STAGING_BASE_URL=http://127.0.0.1:<port> npm run e2e:staging-smoke` | pass on Stage 30 (3 checks); the remote fast list, `npm run e2e:remote:fast`, passed against the same server (8 scenarios) |
@@ -1818,7 +1877,7 @@ checked on the deployed code (for the third of these, see the `CI` row under "Ga
   second that they are there (Stage 33), and through the relay every ten, since each message costs
   its allowance. The page then says that it is reconnecting, and gives up after two minutes. A
   goodbye relayed by the signaling server does not shorten this, because the server is not trusted
-  to end a connection that is open between the two devices.
+  to end a connection that is open between the two devices. A call waits for a minute of that (Stage 55).
 - **The sending line and each row count what is confirmed.** They trail the receiving device by
   what is in flight, and a file smaller than 64 KiB is confirmed in one step. Towards a device from
   before Stage 51 only the line does, in steps of 512 KiB.

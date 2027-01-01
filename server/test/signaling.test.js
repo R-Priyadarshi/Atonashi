@@ -1701,8 +1701,8 @@ async function testJoinCodeEndsWithItsRoom() {
     // A new number replaces the old one.
     await createRoom(a, 'room-code-new', 'create a');
     const first = await askRoomCode(a, 'first code');
-    let second = await askRoomCode(a, 'second code');
-    while (second.nameplate === first.nameplate) second = await askRoomCode(a, 'another code');
+    const second = await askRoomCode(a, 'second code');
+    assert.notStrictEqual(second.nameplate, first.nameplate);
     assert.strictEqual((await tryJoinCode(c, first.nameplate, 'replaced code')).message, 'Join unavailable');
 
     // A device entering by invite uses the number up, and the owner hears of no code.
@@ -1768,6 +1768,21 @@ function testNameplatesGrowWhenCrowded() {
   const n1 = store.getRoom('r1').nameplate;
   store.destroyRoom('r1');
   assert.strictEqual(store.claimNameplate(n1), null);
+  store.destroyAll();
+}
+
+// Stage 55: by chance alone, one new number in a thousand was the old one.
+function testNameplateIsNeverGivenAgain() {
+  const store = createRoomStore({ waitingTtlMs: 0 });
+  store.createRoom('r');
+  const last = [];
+  for (let i = 0; i < 20_000; i++) {
+    const nameplate = store.assignNameplate('r');
+    assert.ok(!last.includes(nameplate), `${nameplate} again`);
+    if (last.push(nameplate) > 100) last.shift();
+    // Used up, it is not given again either.
+    if (i % 2) assert.strictEqual(store.claimNameplate(nameplate).id, 'r');
+  }
   store.destroyAll();
 }
 
@@ -2152,6 +2167,7 @@ async function runSignalingTestSuite() {
   await testJoinCodeEndsWithItsRoom();
   await testJoinCodeCostsMore();
   testNameplatesGrowWhenCrowded();
+  testNameplateIsNeverGivenAgain();
   await testOwnerAddsSeats();
   await testHostKeepsItsRoom();
   await testRoomOfTwoPassesToTheGuest();

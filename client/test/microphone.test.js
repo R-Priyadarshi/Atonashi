@@ -200,6 +200,7 @@ function standIn() {
         made.louder = this.gain;
       }
     },
+    ConstantSourceNode: class extends Node { start() {} },
     DynamicsCompressorNode: Node,
     DelayNode: Node,
     AudioWorkletNode: class extends Node {

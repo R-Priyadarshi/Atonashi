@@ -1883,8 +1883,36 @@ async function runSharedPage(browser, baseUrl, tall) {
       await press(host, '#call-end');
       await host.waitForFunction(() => document.querySelector('#call-view').hidden, null, { timeout: 10_000 });
     }
+
+    // Stage 55: a call whose connection broke, and is not back yet. The other device takes in no offer.
+    await guest.waitForFunction(() => document.querySelector('#talk-live').disabled === false, null, { timeout: 20_000 });
+    await press(guest, '#talk-live');
+    await rings(host);
+    await press(host, '#call-answer');
+    await host.waitForFunction(() => !document.querySelector('#call-clock').hidden, null, { timeout: 20_000 });
+    await press(host, '#call-camera');
+    await host.waitForFunction(() => !document.querySelector('#call-self').hidden, null, { timeout: 20_000 });
+    // The minute it is held for, and the two in which the page reconnects, do not run out while it is looked at.
+    await host.evaluate(() => {
+      const { setTimeout: wait } = window;
+      window.setTimeout = (act, ms, ...more) => wait(act, ms > 50_000 && ms <= 120_000 ? 900_000 : ms, ...more);
+    });
+    await guest.evaluate(() => {
+      RTCPeerConnection.prototype.setRemoteDescription = () => new Promise(() => {});
+      const { send } = RTCDataChannel.prototype;
+      RTCDataChannel.prototype.send = function breaks() {
+        RTCDataChannel.prototype.send = send;
+        this.close();
+      };
+    });
+    await host.waitForFunction(() => /^Reconnecting to .+…$/.test(document.querySelector('#call-title').textContent), null, { timeout: 20_000 });
+    await fits(host, 'beside a call that waits', { within: ['#board-view', '#call-view'], shown: [...inCall, '#call-state'], ...page(0.11) });
+    await press(host, '#board-hide');
+    await fits(host, 'a call that waits', { within: ['#call-view'], shown: ['#call-title', '#call-state', '#call-mute', '#call-camera', '#call-end'], atOnce: ['#call-end'] });
+    await press(host, '#call-end');
+    await host.waitForFunction(() => document.querySelector('#call-view').hidden, null, { timeout: 10_000 });
     assert.deepStrictEqual(errors.flat(), [], `${label}: console errors`);
-    console.log(`PASS ${label}: asked, open, with something arrived, rung, beside a screen and each kind of call, and those by themselves, in ${SHARED_VIEWPORTS.length} windows, in English and Hindi`);
+    console.log(`PASS ${label}: asked, open, with something arrived, rung, beside a screen and each kind of call, one that waits for its connection, and those by themselves, in ${SHARED_VIEWPORTS.length} windows, in English and Hindi`);
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
   }

@@ -109,7 +109,7 @@ export async function runCapabilitiesNegotiationTest() {
   // Stage 53: a device of Stage 52 reads the first 32 names only. All it knows is among them, and
   // what it does not know is asked for by nobody.
   const names = local.features;
-  const added = ['print-v1', 'print-pdf-v1', 'call-ways-v1', 'circle-v1'];
+  const added = ['print-v1', 'print-pdf-v1', 'call-ways-v1', 'circle-v1', 'call-goes-on-v1'];
   assert(added.every((name) => names.indexOf(name) >= names.length - added.length), 'New names come last');
   assert(names.length - added.length <= 32, `An older device misses ${names.slice(32).filter((name) => !added.includes(name))}`);
   assert(!local.requiredFeatures.some((name) => added.includes(name)), 'And are not required');

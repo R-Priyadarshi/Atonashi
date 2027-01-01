@@ -80,10 +80,11 @@ import {
   FEATURE_PRINT,
   FEATURE_PRINT_PDF,
   FEATURE_WAYS,
+  FEATURE_GOES_ON,
   FEATURE_CIRCLE,
 } from './capabilities.js';
 import { makePqOffer, answerPqOffer, finishPqOffer, PQ_OFFER_BYTES, PQ_ANSWER_BYTES } from './pq-link.js';
-import { digestBlob } from './sha256.js';
+import { Sha256, digestBlob } from './sha256.js';
 import {
   RESUME_HOLD_MS,
   LINK_RECOVERY_MS,
@@ -1169,7 +1170,7 @@ let inboundRunGraceOver = false;
 function syncTransferWakeLock() {
   // Stage 46: and while a call is live. Stage 53: and while codes are shown or read, or something is recorded.
   const busy = hasLiveTransfers() || links.some((l) => l.outboundResumables.size > 0 || l.inboundPartials.size > 0)
-    || callIsLive() || !!call?.lost.size || !!lightSheet?.awake || !!capture?.records;
+    || callIsLive() || callWaits() || !!call?.lost.size || !!lightSheet?.awake || !!capture?.records;
   transferWakeLock.setActive(busy);
   if (E2E_STATE) {
     E2E_STATE.wakeLockWanted = busy;
@@ -4398,7 +4399,7 @@ function renderVoices() {
     threadEl.toggleAttribute('data-voices', live);
   }
   // It rings: a light goes to the device that is called, again and again.
-  const role = call && !live && call.legs.length ? call.legs[0].role : '';
+  const role = call && !live && !callWaits() && call.legs.length ? call.legs[0].role : '';
   callLineEl.hidden = !(live || role);
   const way = { calling: 'out', ringing: 'in' }[role];
   if (!way) {
@@ -8611,14 +8612,19 @@ function createPeerLink(side = null) {
     if (E2E_STATE) E2E_STATE.liveness = true;
   }
 
+  // What goes live over the connection hears that it ended, or that the device is gone `forGood`.
+  function linkGone(forGood = false) {
+    screenLinkGone(api);
+    callLinkGone(api, forGood);
+    board.linkGone(api);
+  }
+
   /**
    * The WebRTC transport closed or errored. Say what happened instead of
    * silently dropping the person back at the start.
    */
   function handleTransportEnded() {
-    screenLinkGone(api);
-    callLinkGone(api);
-    board.linkGone(api);
+    linkGone();
     if (transport && transport.wentSilent) {
       addActivity('conn', `Nothing heard from the other device for ${Math.round(transport.silentMs / 1000)} seconds`);
       if (E2E_STATE) E2E_STATE.silentDrops = (E2E_STATE.silentDrops || 0) + 1;
@@ -8720,8 +8726,8 @@ function createPeerLink(side = null) {
       // The device that opened the room says when another guest is gone for good (circle.js).
       if (!side) linkRecoveryTimer = setTimeout(giveUpLinkRecovery, LINK_RECOVERY_MS);
       addActivity('conn', 'Connection to the other device lost; reconnecting in the same room');
-      // Who watched a room through it has been told more than this (roomLost).
-      if (offline || roomWatched !== api) showNotice(offline ? {
+      // Who waits for it in a call, or watched a room through it, has been told more than this (roomLost).
+      if (offline || !(roomWatched === api || (callWaits() && call.lost.has(api)))) showNotice(offline ? {
         tone: 'warn',
         title: 'Connection lost. Swap codes again',
         text: 'Transfers that were running continue from where they stopped once the two devices are connected again.',
@@ -8895,8 +8901,10 @@ function createPeerLink(side = null) {
         // device on the relay.
         if (transport && (transport.relay || isFreshConnectionOffer(payload.sdp))) {
           addActivity('conn', 'The other device offered a new connection; replacing the old one');
-          if (transportOpen) beginLinkRecovery({ wasOpen: true });
-          else resetPeerLink();
+          if (transportOpen) {
+            linkGone();
+            beginLinkRecovery({ wasOpen: true });
+          } else resetPeerLink();
         }
         if (!transport) createTransport();
         if (startsRelayed()) {
@@ -11470,9 +11478,7 @@ function createPeerLink(side = null) {
   // The session is over for this connection: stop everything it runs and let go of what
   // it holds.
   function destroy() {
-    screenLinkGone(api);
-    callLinkGone(api, true);
-    board.linkGone(api);
+    linkGone(true);
     linkEpoch += 1;
     resetLinkBinding();
     resetOutboundQueue();
@@ -13695,18 +13701,22 @@ function sendLiveFrame(l, message) {
 
 // The one transceiver a connection uses for a screen's picture, or its sound, whichever way it
 // goes: never one that carries a call (Stage 46), nor one left by a request that was taken back,
-// which the other device knows nothing of (Stage 48).
+// which the other device knows nothing of (Stage 48). Of several, both devices take the first in
+// their description (Stage 55).
 function screenTransceiver(pc, kind) {
   const calls = callTransceivers(pc);
-  return pc.getTransceivers().find((t) => !t.stopped && t.mid !== null && !calls.has(t) && t.receiver.track.kind === kind) || null;
+  const { sdp } = pc.remoteDescription;
+  const place = (t) => sdp.indexOf(`\na=mid:${t.mid}\r`);
+  return pc.getTransceivers().filter((t) => !t.stopped && t.mid !== null && !calls.has(t) && t.receiver.track.kind === kind)
+    .sort((a, b) => place(a) - place(b))[0] || null;
 }
 
 // The same, to watch or hear a screen with: made when the connection has none.
 function toReceive(pc, kind) {
-  const kept = screenTransceiver(pc, kind);
-  if (!kept) return pc.addTransceiver(kind, { direction: 'recvonly' });
-  kept.direction = 'recvonly';
-  return kept;
+  const line = screenTransceiver(pc, kind) || spareLine(pc, kind);
+  if (!line) return pc.addTransceiver(kind, { direction: 'recvonly' });
+  line.direction = 'recvonly';
+  return line;
 }
 
 /* Stage 48: a picture that arrives and is not drawn. A decoder can begin to draw at a whole
@@ -13995,7 +14005,7 @@ async function sendWaitingOffer(l) {
   if (st && st.role === 'watching' && st.needsOffer && st.transport === l.transport) {
     st.needsOffer = false;
     try {
-      dropUnagreed(pc);
+      restSpareLines(pc);
       const sdp = await describe(pc, 'offer');
       if (screenLinks.get(l) !== st) {
         takeBackOffer(st.transport);
@@ -14021,15 +14031,25 @@ function takeBackOffer(transport) {
   if (pc && pc.signalingState === 'have-local-offer') pc.setLocalDescription({ type: 'rollback' }).catch(() => {});
 }
 
-// Before this device asks for a description: what earlier requests of its own added and the
-// two devices never agreed on, and no screen or call under way still wants, goes, so that it
-// is not offered again for nothing.
-function dropUnagreed(pc) {
-  for (const t of pc.getTransceivers()) {
-    if (t.stopped || t.mid !== null) continue;
-    if (call && call.legs.some((leg) => t === leg.audio || t === leg.video)) continue;
-    if ([...screenLinks.values()].some((st) => t === st.picture || t === st.sound)) continue;
-    try { t.stop(); } catch {}
+// What a request of this device's that was taken back left behind: the two never agreed on it, and no
+// screen or call under way wants it. The next request uses it again (Stage 55). Stopping it will not do:
+// Chrome and Safari then take what is asked for next for it, and that never comes to anything.
+function spareLines(pc) {
+  const wanted = new Set([...(call ? call.legs : []), ...screenLinks.values()].flatMap((one) => [one.audio, one.video, one.picture, one.sound]));
+  return pc.getTransceivers().filter((t) => !t.stopped && t.mid === null && !wanted.has(t));
+}
+
+function spareLine(pc, kind) {
+  const line = spareLines(pc).find((t) => t.receiver.track.kind === kind);
+  callTransceivers(pc).delete(line);
+  return line;
+}
+
+// Before this device asks: what is still left of it goes along, and is there for a screen later.
+function restSpareLines(pc) {
+  for (const line of spareLines(pc)) {
+    line.direction = 'inactive';
+    callTransceivers(pc).delete(line);
   }
 }
 
@@ -14160,9 +14180,9 @@ async function watchScreen(l) {
       openScreenView(l, st);
       sendLiveMessage(l, { t: 'watch' });
     } else {
-      dropUnagreed(pc);
       st.picture = toReceive(pc, 'video');
       if (st.hasSound) st.sound = toReceive(pc, 'audio');
+      restSpareLines(pc);
       const sdp = await describe(pc, 'offer');
       if (screenLinks.get(l) !== st) {
         takeBackOffer(st.transport);
@@ -14413,8 +14433,13 @@ document.addEventListener('keydown', (event) => {
  * is off but while a button is held; with "Watch a room" the device that calls stays in the room, and
  * its camera and microphone go one way (room-watch.js). A device that knows only the first is offered
  * no other.
+ *
+ * Since Stage 55 a call goes on by itself when its connection breaks and comes back, as a room that is
+ * watched does (holdPlace).
  */
 const CALL_IS_LIVE = 'Live, and never recorded';
+const CALL_WAITS = 'It goes on by itself once the connection is back. Until then nobody hears you.';
+const CALL_WAITS_UNSEEN = 'It goes on by itself once the connection is back. Until then nobody hears or sees you.';
 const CALL_ENGAGED = 'The other device is on another call. Try again later.';
 const CALL_WAYS = Object.freeze({
   talk: {
@@ -14451,13 +14476,15 @@ const MIC_SILENT = 'Nothing is heard from your microphone. If you are speaking, 
 const MIC_SILENT_AFTER_MS = 6 * 1000;
 const OUTPUT_LOST = 'The sound output of this device failed, so you may hear nobody. Check it in this device’s sound settings, then open this page again.';
 const NEAR_EACH_OTHER = 'These devices hear each other, so the sound is kept low. Use headphones, or take one to another room.';
-const CALL_MESSAGES = new Set(['ring', 'pickup', 'connect', 'decline', 'engaged', 'hangup', 'mic', 'cam', 'group', 'room', 'subtitles', 'said']);
+const CALL_MESSAGES = new Set(['ring', 'pickup', 'connect', 'again', 'decline', 'engaged', 'hangup', 'mic', 'cam', 'group', 'room', 'subtitles', 'said']);
 const CALL_RING_MS = 45 * 1000;
 // The device called gives up a little later than the one calling, which says when it does.
 // How long a call that has just come to the screen takes no press.
 const TOO_SOON_MS = 600;
 const CALL_RING_GRACE_MS = 5 * 1000;
 const CALL_CONNECT_MS = 15 * 1000;
+// How long the place of a device is held in a call whose connection broke.
+const CALL_HELD_MS = 60 * 1000;
 const CALL_MID_RE = /^[\x21-\x7e]{1,64}$/;
 // The transceivers that carry calls, never a screen's, for as long as their connection lasts.
 // Held, not only marked: Safari forgets the object of one that nothing holds, makes another the
@@ -14506,6 +14533,11 @@ function callIsLive() {
   return liveLegs().length > 0;
 }
 
+// Whether the call only waits for a connection that broke.
+function callWaits() {
+  return !!call && !call.inRoom && !callIsLive() && (call.lost.size > 0 || call.legs.some((leg) => leg.again));
+}
+
 function canCall(l, way = 'talk') {
   return carriesLive(l) && peerSupportsFeature(l.peerCapabilities, FEATURE_CALL)
     && (way === 'talk' || peerSupportsFeature(l.peerCapabilities, FEATURE_WAYS))
@@ -14538,7 +14570,7 @@ function renderTalkButton() {
   wordsFor(talkBtn, call, 'Hang up', 'Talk live');
   if (call) talkBtn.disabled = false;
   disguiseRowEl.hidden = !open || !canDisguise;
-  watchAgain();
+  ringAgain();
   renderPeople();
   renderLiveCard();
 }
@@ -14603,7 +14635,7 @@ function newCall({ way = 'talk', mic = null, sound = null, camera = null, facing
     legs: [],
     several: false, // whether it was ever one of more than two
     wanting: new Set(), // devices that called during it
-    lost: new Map(), // devices that watched this room until their connection broke, and that one
+    lost: new Map(), // devices whose connection broke during it, and what goes on once it is back (holdPlace)
     mic,
     camera,
     facing,
@@ -14634,8 +14666,9 @@ function newCall({ way = 'talk', mic = null, sound = null, camera = null, facing
   };
 }
 
-function newLeg(l, role) {
-  const row = addTransferRow({ direction: role === 'calling' ? 'out' : 'in', title: CALL_WAYS[call.way].title, device: l, ours: true });
+// `again`: what was kept of this device's place in the call when its connection broke.
+function newLeg(l, role, again = null) {
+  const row = again?.row || addTransferRow({ direction: role === 'calling' ? 'out' : 'in', title: CALL_WAYS[call.way].title, device: l, ours: true });
   row.setProgress(-1);
   const leg = {
     link: l,
@@ -14644,7 +14677,12 @@ function newLeg(l, role) {
     row,
     timer: null,
     offered: false,
-    startedAt: 0,
+    startedAt: again?.startedAt || 0,
+    again,
+    // The page it is with, and a secret of the two: none where one of them does not know how a call goes
+    // on (proofOf).
+    token: l.peerSessionToken,
+    secret: again?.secret,
     // How many others are in the call, as that device says and as it has been told.
     others: 0,
     told: 0,
@@ -14828,6 +14866,13 @@ function askToAnswer(leg, { others, way, again }) {
   else if (call.mic) call.mic.turn(way === 'talk');
   Object.assign(call, { way, inRoom: false, camera: null, mic: way === 'room' ? null : call.mic, muted: way !== 'talk' });
   leg.role = 'ringing';
+  if (leg.again) {
+    // Who watched this room calls in another way, now that the connection is back.
+    leg.again = null;
+    clearInterval(call.clock);
+    Object.assign(call, { startedAt: 0, openSince: 0 });
+  }
+  clearInterval(leg.telling);
   leg.others = others;
   leg.row.setStatus('Waiting for you');
   leg.row.setOutcome(`${CALL_WAYS[way].asks('The other device')}. ${CALL_WAYS[way].asked}`);
@@ -14888,6 +14933,7 @@ async function answerCall() {
 async function answerNow(leg) {
   leg.role = 'answering';
   leg.offered = false;
+  clearInterval(leg.telling);
   armLegTimer(leg, CALL_CONNECT_MS, () => {
     sendLiveMessage(leg.link, { t: 'hangup' });
     endLeg(leg, 'The call could not be connected.');
@@ -14906,13 +14952,11 @@ function takeRelayLines(leg) {
 // The two transceivers this connection keeps for calls: those of an earlier call on it, or
 // new ones.
 function callPair(pc, leg) {
-  const kept = [...callTransceivers(pc)].filter((t) => !t.stopped);
-  const audio = (leg.audio && !leg.audio.stopped && leg.audio) || kept.find((t) => t.receiver.track.kind === 'audio');
-  const video = (leg.video && !leg.video.stopped && leg.video) || kept.find((t) => t.receiver.track.kind === 'video');
-  return [
-    audio || pc.addTransceiver('audio', { direction: 'sendrecv' }),
-    video || pc.addTransceiver('video', { direction: 'sendrecv' }),
-  ];
+  const kept = [...callTransceivers(pc)].filter((t) => !t.stopped && t.mid !== null);
+  return ['audio', 'video'].map((kind) => (leg[kind] && !leg[kind].stopped && leg[kind])
+    || kept.find((t) => t.receiver.track.kind === kind)
+    || spareLine(pc, kind)
+    || pc.addTransceiver(kind, { direction: 'sendrecv' }));
 }
 
 function useForCall(pc, leg, pair) {
@@ -14934,9 +14978,10 @@ async function sendPickup(leg) {
     endLeg(leg, 'The connection to this device ended.');
     return;
   }
+  const proof = leg.secret && proofOf(leg);
   if (relay) {
     leg.offered = true;
-    sendLiveMessage(l, { t: 'pickup' });
+    sendLiveMessage(l, { t: 'pickup', proof });
     takeRelayLines(leg);
     shareOut();
     return;
@@ -14944,9 +14989,9 @@ async function sendPickup(leg) {
   // Another description is under way: this one goes once it is answered (sendWaitingOffer).
   if (pc.signalingState !== 'stable') return;
   try {
-    dropUnagreed(pc);
     leg.offered = true;
     useForCall(pc, leg, callPair(pc, leg));
+    restSpareLines(pc);
     const sdp = await describe(pc, 'offer');
     // Ended before the request went: nobody else has seen it.
     if (legOf(l) !== leg || leg.role !== 'answering') {
@@ -14954,7 +14999,7 @@ async function sendPickup(leg) {
       return;
     }
     askSent(l, 'pickup');
-    sendLiveMessage(l, { t: 'pickup', sdp, mids: [leg.audio.mid, leg.video.mid] });
+    sendLiveMessage(l, { t: 'pickup', sdp, mids: [leg.audio.mid, leg.video.mid], proof });
   } catch {
     takeBackOffer(transport);
     legFailed(leg);
@@ -14962,12 +15007,12 @@ async function sendPickup(leg) {
 }
 
 // On the device that called: the other one answered, and asks for the call. The request is
-// answered once, whatever happens meanwhile (see liveAsks).
+// answered once, whatever happens meanwhile (see liveAsks). A call goes on with the page it was with only.
 async function takePickup(l, message) {
   const leg = legOf(l);
   const { pc, relay } = l.transport;
   const mids = Array.isArray(message.mids) && message.mids.length === 2 && message.mids.every((mid) => typeof mid === 'string' && CALL_MID_RE.test(mid)) ? message.mids : null;
-  const ours = !!leg && leg.role === 'calling';
+  const ours = !!leg && leg.role === 'calling' && (!leg.secret || message.proof === proofOf(leg, true));
   if (!ours || (!relay && (!message.sdp || !mids || mids[0] === mids[1]))) {
     sendLiveMessage(l, { t: 'hangup' });
     if (ours) endLeg(leg, 'The call could not be connected.');
@@ -14976,8 +15021,10 @@ async function takePickup(l, message) {
   // Answered: the call no longer rings out.
   clearTimeout(leg.timer);
   leg.timer = null;
+  if (peerSupportsFeature(l.peerCapabilities, FEATURE_GOES_ON)) leg.secret ||= createFileId();
+  const { secret } = leg;
   if (relay) {
-    sendLiveMessage(l, { t: 'connect' });
+    sendLiveMessage(l, { t: 'connect', secret });
     takeRelayLines(leg);
     goLive(leg);
     return;
@@ -15000,7 +15047,7 @@ async function takePickup(l, message) {
     const sdp = await describe(pc, 'answer');
     // Answered even when the call ended meanwhile: the other device's request is settled.
     answered = true;
-    sendLiveFrame(l, { t: 'connect', sdp });
+    sendLiveFrame(l, { t: 'connect', sdp, secret });
     if (legOf(l) === leg) goLive(leg);
     else for (const t of [audio, video]) letGo(t);
   } catch {
@@ -15019,6 +15066,7 @@ async function takePickup(l, message) {
 async function takeConnect(l, message) {
   const leg = legOf(l);
   const waiting = () => !!leg && legOf(l) === leg && leg.role === 'answering' && leg.offered;
+  if (waiting() && isFileId(message.secret)) leg.secret = message.secret;
   if (l.transport.relay) {
     if (waiting()) goLive(leg);
     return;
@@ -15041,14 +15089,17 @@ function legFailed(leg) {
 
 function goLive(leg) {
   clearTimeout(leg.timer);
+  clearInterval(leg.telling);
   leg.timer = null;
   leg.role = 'live';
-  leg.startedAt = Date.now();
+  leg.again = null;
+  leg.startedAt ||= Date.now();
+  call.openSince ||= Date.now();
   if (!call.startedAt) {
     call.startedAt = leg.startedAt;
-    call.openSince = leg.startedAt;
     call.clock = setInterval(renderCallClock, 1000);
   }
+  turnTracks();
   const speaker = new Audio();
   speaker.srcObject = new MediaStream([leg.audio.receiver.track]);
   const { track, canvas } = leg.video.receiver;
@@ -15185,8 +15236,12 @@ function hangUp() {
   if (!call) return;
   for (const leg of call.legs) {
     sendLiveMessage(leg.link, { t: leg.role === 'ringing' ? 'decline' : 'hangup' });
-    if (leg.role === 'live') closeLeg(leg, `You ended the call after ${callClock(Date.now() - leg.startedAt)}. Nothing of it was kept.`);
+    if (leg.startedAt) closeLeg(leg, `You ended the call after ${callClock(Date.now() - leg.startedAt)}. Nothing of it was kept.`);
     else closeLeg(leg, leg.role === 'ringing' ? 'Declined. Nothing was sent.' : 'You ended the call. Nothing was sent.');
+  }
+  // One whose connection is gone hears of it once it is back (goOnWith).
+  for (const { row, startedAt } of call.lost.values()) {
+    if (row) endRow(row, `You ended the call after ${callClock(Date.now() - startedAt)}. Nothing of it was kept.`);
   }
   finishCall();
 }
@@ -15196,7 +15251,7 @@ function takeOut(l) {
   const leg = legOf(l);
   if (!leg) return;
   sendLiveMessage(l, { t: 'hangup' });
-  endLeg(leg, leg.role === 'live'
+  endLeg(leg, leg.startedAt
     ? `You took this device out of the call after ${callClock(Date.now() - leg.startedAt)}. Nothing of it was kept.`
     : 'You stopped calling. Nothing was sent.', { own: true });
 }
@@ -15235,9 +15290,13 @@ function closeLeg(leg, outcome) {
     if (el.srcObject) el.srcObject = null;
     el.remove();
   }
-  leg.row.setStatus('Ended');
-  leg.row.setOutcome(outcome, { ok: true });
-  leg.row.setActions([]);
+  endRow(leg.row, outcome);
+}
+
+function endRow(row, outcome) {
+  row.setStatus('Ended');
+  row.setOutcome(outcome, { ok: true });
+  row.setActions([]);
 }
 
 // The call is over: the microphone and the camera are let go at once.
@@ -15248,6 +15307,7 @@ function finishCall() {
   smallWindow.close();
   if (callOnFullScreen()) document.exitFullscreen().catch(() => {});
   clearInterval(call.clock);
+  for (const { timer } of call.lost.values()) clearTimeout(timer);
   if (call.mic) call.mic.close();
   if (call.camera) call.camera.stop();
   if (call.sound) call.sound.release();
@@ -15258,11 +15318,18 @@ function finishCall() {
   renderCall();
 }
 
+// The microphone and the camera are on for a call that goes on, never for one that waits.
+function turnTracks() {
+  const waits = callWaits();
+  if (call.mic) call.mic.turn(!call.muted && !waits);
+  if (call.camera) call.camera.enabled = !waits;
+}
+
 function setMuted(muted) {
-  if (!callIsLive() || call.muted === muted) return;
+  if (!(callIsLive() || callWaits()) || call.muted === muted) return;
   call.muted = muted;
-  call.mic.turn(!muted);
-  call.openSince = Date.now();
+  turnTracks();
+  call.openSince = callIsLive() ? Date.now() : 0;
   tellMic();
   syncCallKeys();
   renderCall();
@@ -15297,8 +15364,8 @@ async function micChanged() {
       return;
     }
     c.mic = mic;
-    mic.turn(!c.muted);
-    c.openSince = Date.now();
+    turnTracks();
+    c.openSince = callWaits() ? 0 : Date.now();
   }
   useMic();
 }
@@ -15316,6 +15383,7 @@ function useMic() {
 // The camera `track` is the call's from here on.
 function watchCamera(track) {
   const c = call;
+  track.enabled = !callWaits();
   try { track.contentHint = 'motion'; } catch {}
   track.onended = () => {
     if (call !== c || c.camera !== track) return;
@@ -15337,7 +15405,7 @@ function watchCamera(track) {
 // gives one camera at a time.
 async function setCamera(facing) {
   const c = call;
-  if (!c || !(callIsLive() || c.inRoom) || c.cameraBusy) return;
+  if (!c || !(callIsLive() || callWaits() || c.inRoom) || c.cameraBusy) return;
   c.cameraBusy = true;
   c.trouble = '';
   const last = c.camera;
@@ -15402,7 +15470,7 @@ function renderCallNotice() {
 }
 
 function renderCall() {
-  if (E2E_STATE) E2E_STATE.call = call ? (callIsLive() && 'live') || (call.legs.length ? call.legs[0].role : 'lost') : 'ended';
+  if (E2E_STATE) E2E_STATE.call = call ? (callIsLive() && 'live') || (call.legs.length && !callWaits() ? call.legs[0].role : 'lost') : 'ended';
   renderTalkButton();
   if (openCaptureBtn) {
     // The camera and the microphone are the call's while it lasts.
@@ -15426,15 +15494,20 @@ function renderCall() {
     return;
   }
   const live = liveLegs();
-  const [leg] = live.length ? live : call.legs;
+  const waits = callWaits();
+  const awaited = waits ? [...call.lost.keys(), ...call.legs.filter((one) => one.again).map((one) => one.link)] : [];
+  const [leg] = waits ? [{ link: awaited[0], role: 'lost', others: 0 }] : live.length ? live : call.legs;
   const { role } = leg;
   const way = CALL_WAYS[call.way];
-  const several = (live.length || call.legs.length) > 1;
+  const several = (awaited.length || live.length || call.legs.length) > 1;
   const name = leg.link.deviceName ? deviceLabel(leg.link) : '';
   callViewEl.classList.toggle('is-ringing', role === 'ringing');
   if (role === 'calling') {
     if (several) callTitleEl.textContent = `Calling ${call.legs.length} devices…`;
     else callTitleEl.textContent = name ? `Calling ${name}…` : 'Calling the other device…';
+  } else if (role === 'lost') {
+    if (several) callTitleEl.textContent = `Reconnecting to ${awaited.length} devices…`;
+    else callTitleEl.textContent = name ? `Reconnecting to ${name}…` : 'Reconnecting to the other device…';
   } else if (role === 'ringing') callTitleEl.textContent = way.asks(name || 'The other device');
   else if (several) callTitleEl.textContent = way.live(`${devicesBy(live)} devices`);
   else callTitleEl.textContent = way.live(name || 'the other device');
@@ -15443,10 +15516,11 @@ function renderCall() {
   else if (role === 'ringing' && callStarting) state = 'Asking for the microphone…';
   else if (role === 'ringing') state = othersText(leg) + way.asked;
   else if (role === 'answering') state = 'Connecting…';
+  else if (waits) state = call.camera ? CALL_WAITS_UNSEEN : CALL_WAITS;
   else state = (several ? '' : othersText(leg)) + liveState(leg, several);
   if (englishText(callStateEl) !== state) callStateEl.textContent = state;
 
-  const talks = live.length > 0 && call.way === 'talk';
+  const talks = (live.length > 0 || waits) && call.way === 'talk';
   callAnswerBtn.hidden = role !== 'ringing';
   callAnswerBtn.disabled = callStarting;
   callAnswerBtn.textContent = way.answer;
@@ -15596,7 +15670,7 @@ function personState(l, leg) {
     if (!canBringIn(l)) return 'Cannot join: the device you are talking with runs an older Atonashi';
     return call.wanting.has(l) ? 'Wants to join' : 'Not in the call';
   }
-  if (leg.role !== 'live') return leg.role === 'calling' ? 'Ringing…' : 'Connecting…';
+  if (leg.role !== 'live') return leg.role === 'calling' && !leg.again ? 'Ringing…' : 'Connecting…';
   if (call.way === 'push') return leg.peerMuted ? 'Listening' : 'Talking';
   if (leg.others) return leg.others === 1 ? 'In the call, with 1 more device' : `In the call, with ${leg.others} more devices`;
   return leg.peerMuted ? 'In the call, microphone off' : 'In the call';
@@ -15632,7 +15706,7 @@ function renderPeople() {
 function syncCallRoom() {
   if (!callViewEl) return;
   callViewEl.classList.toggle('is-telling', englishText(callStateEl) !== CALL_IS_LIVE || !callNoticeEl.hidden);
-  const beside = call?.legs.length > 0 && !callViewEl.classList.contains('is-ringing') && callViewEl.ownerDocument === document
+  const beside = (call?.legs.length > 0 || callWaits()) && !callViewEl.classList.contains('is-ringing') && callViewEl.ownerDocument === document
     && (!!boardView?.visible || !!screenViewLink || openWindows.size > 0);
   callViewEl.classList.toggle('is-beside', beside);
   const next = beside ? callSmallBtn : callMoreBtn;
@@ -15642,18 +15716,28 @@ function syncCallRoom() {
   document.documentElement.style.setProperty('--call-room', `${room}px`);
 }
 
+const theyEnded = ({ startedAt }) => `The other device ended the call after ${callClock(Date.now() - startedAt)}. Nothing of it was kept.`;
+
 // A call frame from the other device. Only over a checked connection (handleLiveFrame).
 async function handleCallMessage(l, message) {
-  const leg = legOf(l);
   // What belonged to a connection that has since been replaced is gone with it.
-  if (leg && leg.transport !== l.transport) {
+  const calls = message.t === 'ring' || message.t === 'again';
+  const before = legOf(l);
+  if (before && before.transport !== l.transport) {
     callLinkGone(l);
-    return;
+    if (!calls) return;
   }
+  if (calls) ringAgain();
+  let leg = legOf(l);
   const others = Number.isInteger(message.others) && message.others > 0 && message.others < MAX_ROOM_SEATS ? message.others : 0;
   switch (message.t) {
     case 'ring': {
       const ring = { others, way: Object.hasOwn(CALL_WAYS, message.way) ? message.way : 'talk', again: message.again === true };
+      if (leg?.again?.secret) {
+        // It hung up while the connection was gone, and calls anew.
+        endLeg(leg, theyEnded(leg));
+        leg = null;
+      }
       if (!leg) ringIn(l, ring);
       else if (leg.role === 'calling' && givesWay(l)) {
         // Both pressed Talk live at once: this device answers the other's call with the
@@ -15676,6 +15760,9 @@ async function handleCallMessage(l, message) {
     case 'connect':
       await takeConnect(l, message);
       break;
+    case 'again':
+      await goOnWith(l, leg, message.proof, others);
+      break;
     case 'decline':
       if (!leg || leg.role !== 'calling') break;
       endLeg(leg, message.why === 'unable'
@@ -15693,13 +15780,14 @@ async function handleCallMessage(l, message) {
       // A request for the call that was waiting was not taken.
       if (askSettled(l, 'pickup')) takeBackOffer(l.transport);
       if (!leg) break;
-      if (leg.role === 'live') endLeg(leg, `The other device ended the call after ${callClock(Date.now() - leg.startedAt)}. Nothing of it was kept.`);
+      if (leg.startedAt) endLeg(leg, theyEnded(leg));
       else if (leg.role === 'ringing') endLeg(leg, message.why === 'unanswered' ? 'Missed. Nothing was sent.' : 'The other device stopped calling. Nothing was sent.');
       else endLeg(leg, 'The call ended. Nothing was sent.');
       break;
     case 'mic':
     case 'cam':
-      if (!leg || (leg.role !== 'live' && leg.role !== 'answering') || typeof message.on !== 'boolean') break;
+      // Who answers a call that goes on may have a camera on already, and says so first.
+      if (!leg || !(leg.role === 'live' || leg.role === 'answering' || leg.again) || typeof message.on !== 'boolean') break;
       if (message.t === 'mic') leg.peerMuted = !message.on;
       else leg.peerCamera = message.on;
       if (message.t === 'mic' && call.way === 'push') tellMic();
@@ -15745,29 +15833,149 @@ async function handleCallMessage(l, message) {
   }
 }
 
-// A connection ended or was replaced: its part in a call ends with it.
+/* ---------- A call goes on (Stage 55) ----------
+ *
+ * When the connection of somebody in a call breaks, their place is held for a minute at most. With nobody
+ * else in the call, this device's microphone and camera give nothing meanwhile. Once a new connection has passed
+ * every check, each of the two says over it that it is back, until the one that gives way answers by itself.
+ *
+ * Nobody is asked, so each of the two has to be sure who is there. It proves that it is the page that was in
+ * the call: with a secret of that call, which went from one to the other over the connection that broke, and
+ * the certificates of the new one. Another page in that place has no such secret, and whoever sits in between
+ * cannot pass a proof on.
+ */
+const brokeAfter = (ms) => `The connection ended after ${callClock(ms)} of the call. Nothing of it was kept.`;
+
+function callHeldMs() {
+  const t = IS_E2E ? window.__e2eHeldMs : null;
+  return Number.isFinite(t) && t > 0 ? t : CALL_HELD_MS;
+}
+
+// The proof this device gives, or the one that is right for the other.
+function proofOf({ secret, transport }, theirs = false) {
+  const { local, remote } = transport.certificates() || {};
+  const said = ['atonashi-call-goes-on-v1', secret, ...(theirs ? [remote, local] : [local, remote])];
+  return base64Url(new Sha256().update(_enc.encode(said.join('\n'))).digest());
+}
+
+function holdPlace(leg) {
+  const { link: l, transport, token, secret, row, startedAt } = leg;
+  // One that broke again before the call went on has the rest of its time.
+  const held = leg.again || { token, secret, row, startedAt, lasted: Date.now() - startedAt, until: Date.now() + callHeldMs() };
+  closeLeg(leg, 'The connection broke. It goes on by itself once it is back.');
+  row.setStatus('Reconnecting…');
+  held.transport = transport;
+  held.timer = setTimeout(() => { if (call && call.lost.get(l) === held) giveUpPlace(l); }, held.until - Date.now());
+  call.lost.set(l, held);
+  call.legs = call.legs.filter((other) => other !== leg);
+  if (!callIsLive()) {
+    call.openSince = 0;
+    // A button that was held down is pressed anew.
+    if (call.way === 'push') call.muted = true;
+  }
+  turnTracks();
+  shareOut();
+  syncTransferWakeLock();
+  syncCallKeys();
+  renderCall();
+}
+
+// It did not come back in time, or never will, or another page came in its place.
+function giveUpPlace(l) {
+  const held = call.lost.get(l);
+  if (!held) return;
+  const { inRoom, several } = call;
+  call.lost.delete(l);
+  clearTimeout(held.timer);
+  const outcome = held.row && brokeAfter(held.lasted);
+  if (outcome) endRow(held.row, outcome);
+  if (call.legs.length || call.lost.size) {
+    syncTransferWakeLock();
+    renderCall();
+    return;
+  }
+  finishCall();
+  if (inRoom) roomLeft();
+  else tellCallOver({ link: l, role: 'live' }, several, outcome);
+}
+
+// The connections that broke during the call and are back.
+function ringAgain() {
+  if (!call) return;
+  for (const [l, held] of [...call.lost]) {
+    if (!call || call.lost.get(l) !== held || l.transport === held.transport || !canCall(l, call.way)) continue;
+    if (held.secret && l.peerSessionToken !== held.token) {
+      giveUpPlace(l);
+      continue;
+    }
+    call.lost.delete(l);
+    clearTimeout(held.timer);
+    const leg = newLeg(l, 'calling', held);
+    if (held.secret) sayBack(leg);
+    else ringOut(leg, true);
+  }
+}
+
+// Said again and again: the other device may not have checked the new connection yet.
+function sayBack(leg) {
+  const { link: l, again } = leg;
+  try {
+    call.sound ||= soundForCall(leg.transport.relay || call.legs.length > 1);
+  } catch {
+    legFailed(leg);
+    return;
+  }
+  const proof = proofOf(leg);
+  leg.told = devicesBy(call.legs.filter((other) => other !== leg));
+  const say = () => sendLiveMessage(l, { t: 'again', proof, ...(leg.told && { others: leg.told }) });
+  say();
+  leg.telling = setInterval(say, RING_AGAIN_MS);
+  armLegTimer(leg, again.until - Date.now(), () => {
+    sendLiveMessage(l, { t: 'hangup' });
+    endLeg(leg, brokeAfter(again.lasted));
+  });
+}
+
+// The other device says that it is back. The one that gives way answers, without asking the person, who
+// never left. One that hung up meanwhile says so now, and one that calls anew rings once more.
+async function goOnWith(l, leg, proof, others) {
+  if (!leg) sendLiveMessage(l, { t: 'hangup' });
+  else if (leg.role === 'calling' && !leg.secret) ringOut(leg);
+  else if (leg.role === 'calling' && proof === proofOf(leg, true)) {
+    leg.others = others;
+    if (!givesWay(l)) return;
+    // How many hear it, it is told once more: before it had checked the connection, it took in nothing.
+    leg.told = 0;
+    await answerNow(leg);
+  }
+}
+
+// A connection ended or was replaced. A call goes on by itself once it is back, where both devices know
+// how to, and a room that is watched does. Without a server nothing brings the two together but codes that
+// they swap anew, for which each of them needs its camera: there the call is over.
 // `forGood`: the device itself is gone, and nothing with it goes on again.
 function callLinkGone(l, forGood = false) {
   forgetAsk(l);
-  if (forGood && roomWatched === l) roomWatched = null;
+  if (forGood && roomWatched === l) waitForRoom(null);
   if (!call) return;
   call.wanting.delete(l);
   const leg = legOf(l);
-  if (forGood) call.lost.delete(l);
-  else if (leg && leg.role === 'live') {
-    if (call.inRoom) call.lost.set(l, leg.transport);
-    else if (call.way === 'room') roomWatched = l;
+  if (!leg) {
+    if (forGood) giveUpPlace(l);
+    return;
   }
-  if (leg) {
-    let outcome = 'The connection to this device ended. Nothing was sent.';
-    if (roomWatched === l) outcome = 'The connection broke. It goes on by itself once it is back.';
-    else if (leg.role === 'live') outcome = `The connection ended after ${callClock(Date.now() - leg.startedAt)} of the call. Nothing of it was kept.`;
-    endLeg(leg, outcome);
+  if (!forGood && (leg.role === 'live' || leg.again)) {
+    if (call.inRoom) call.lost.set(l, { transport: leg.transport });
+    else if (call.way === 'room') waitForRoom(l);
+    else if (leg.secret && !offline) {
+      holdPlace(leg);
+      return;
+    }
   }
-  else if (!call.legs.length && !call.lost.size) {
-    finishCall();
-    roomLeft();
-  }
+  let outcome = 'The connection to this device ended. Nothing was sent.';
+  if (roomWatched === l) outcome = 'The connection broke. It goes on by itself once it is back.';
+  else if (leg.startedAt) outcome = brokeAfter(leg.again ? leg.again.lasted : Date.now() - leg.startedAt);
+  endLeg(leg, outcome);
 }
 
 /* ---------- The last word of a call (Stage 53) ----------
@@ -15864,6 +16072,19 @@ const roomSheet = new RoomSheet(roomSheetEl, {
 });
 const timeNow = () => timeText(new Date());
 
+// The page waits for the room of that device, or for none any more. Its sound stays on for that long
+// (Stage 55): Safari starts none without a press, and the room would come back with nothing to be heard.
+let roomSound = null;
+
+function waitForRoom(l) {
+  roomWatched = l;
+  if (l) roomSound ||= holdSound();
+  else if (roomSound) {
+    roomSound.release();
+    roomSound = null;
+  }
+}
+
 // One more device watches this room, or this one begins to watch that device's.
 function startRoom(leg) {
   if (call.inRoom) {
@@ -15876,7 +16097,7 @@ function startRoom(leg) {
   const { ctx } = c.sound;
   const { receiver } = leg.audio;
   if (roomWatched) {
-    roomWatched = null;
+    waitForRoom(null);
     arrivalAlerts.hush();
     tellAboutRoom({ tone: 'info', title: 'The room is watched again', text: `Since ${timeNow()}.` });
   }
@@ -15954,16 +16175,6 @@ function roomLost(outcome) {
 // Nor is there anybody left to watch it, on the device that stays there.
 function roomLeft() {
   tellAboutRoom({ tone: 'info', title: 'Nobody watches this room any more', text: 'The camera and the microphone of this device are off.' });
-}
-
-// The devices that watched this room when their connection broke are shown it again once it is back.
-function watchAgain() {
-  if (!call) return;
-  for (const [l, broken] of call.lost) {
-    if (l.transport === broken || !canCall(l, 'room')) continue;
-    call.lost.delete(l);
-    ringOut(newLeg(l, 'calling'), true);
-  }
 }
 
 /* ---------- Subtitles (Stage 53, client/subtitles.js) ----------
@@ -16130,7 +16341,8 @@ function aboveKeyboard() {
 function syncCallKeys() {
   const { mediaSession } = navigator;
   if (!mediaSession) return;
-  const live = callIsLive() && !call.inRoom;
+  const waits = callWaits();
+  const live = waits || (callIsLive() && !call.inRoom);
   const acts = {
     togglemicrophone: () => { if (call.mic.track) setMuted(!call.muted); },
     togglecamera: () => { if (call.way === 'talk') setCamera(call.camera ? null : call.facing); },
@@ -16142,8 +16354,8 @@ function syncCallKeys() {
   }
   // Some browsers answer with a promise, which fails while the page is out of sight.
   try {
-    mediaSession.setMicrophoneActive(live && !call.muted)?.catch(() => {});
-    mediaSession.setCameraActive(live && !!call.camera)?.catch(() => {});
+    mediaSession.setMicrophoneActive(live && !waits && !call.muted)?.catch(() => {});
+    mediaSession.setCameraActive(live && !waits && !!call.camera)?.catch(() => {});
   } catch {}
 }
 
@@ -18308,7 +18520,7 @@ document.addEventListener('keydown', (event) => {
 // once the page really goes.
 window.addEventListener('beforeunload', (event) => {
   if (quickExiting) return;
-  if (!hasLiveTransfers() && !(sealSheet && sealSheet.busy) && !scanSheet?.pages.length && !lightSheet?.holds && !callIsLive() && !boardView?.onlyHere
+  if (!hasLiveTransfers() && !(sealSheet && sealSheet.busy) && !scanSheet?.pages.length && !lightSheet?.holds && !callIsLive() && !callWaits() && !boardView?.onlyHere
     && !links.some((l) => l.outboundResumables.size > 0 || l.inboundPartials.size > 0)) return;
   event.preventDefault();
   // Legacy browsers need a return value to show their own generic prompt.

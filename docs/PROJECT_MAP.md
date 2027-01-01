@@ -232,6 +232,7 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
     in a page behind others, and the audio worklet that takes the sound. Stage 53: the page's sound
     (`holdSound`) has no output where the browser can do without one, and in a call the output of the
     device is watched (`OutputWatch`); the clock is fetched ahead and rests until it is wanted (`warmBeat`).
+    Stage 55: in WebKit it plays a sound that nobody hears from its first moment on.
 - `client/group-call.js`
   - Stage 49: a call of several, on the device that brings the others together (until Stage 53 always
     the one that made the room): everybody's voice for each device without its own (`VoiceMix`), and
@@ -351,6 +352,10 @@ Atonashi is not “storage”. It is an **ephemeral P2P transport engine**:
       a watched room and its messages, `setSubtitles()`, `renderCallMore()`, `arrangeFaces()`; what a
       call says once it is over (`tellCallOver()`), and what stands over an open window
       (`placeOverAll()`)
+    - Stage 55: a call that goes on (`holdPlace()`, `ringAgain()`, `goOnWith()`, and the proof each of the
+      two gives, `proofOf()`), what a request that was taken back left on a connection, used by the
+      next one (`spareLine()`, `restSpareLines()`), and the page's sound kept on while it waits for a
+      room that it watched (`waitForRoom()`)
     - `showNotice()`: plain-language explanation whenever a session ends or a join fails
     - Session recovery (Stage 24): `failBeforeRoom()`, `handleRoomMessage()`,
       `handleSignalingSocketClosed()`, `resetPeerLink()`, `handleTransportEnded()`
@@ -548,7 +553,7 @@ All tests here run against the real engine stack using loopback transports (fast
   - Stage 49: two ends of `client/live-relay.js` joined by a line played in played time: a voice
     in time beside a camera on wide, narrow and changing lines, a file beside it, pictures given
     up half way, what silence and a still screen cost, and messages that are refused. Stage 52: the
-    page's sound made anew once the device's output is lost.
+    page's sound made anew once the device's output is lost. Stage 55: what Safari's gets at once.
 - `client/test/microphone.test.js`
   - Stage 52: who is asked for one loudness, a voice brought to it from every volume, silence, mute
     and a plug pulled out, a page that can have no sound, and the reasons told.
@@ -629,7 +634,8 @@ All tests here run against the real engine stack using loopback transports (fast
     - Waiting-room TTL (0–1 peer) only
     - Room destroyed when empty
     - Stage 33: room numbers for join codes (`assignNameplate`, `claimNameplate`), one per
-      waiting room, gone when used, when anyone enters the room, or when it ends
+      waiting room, gone when used, when anyone enters the room, or when it ends. Stage 55: a room
+      gets none of its last hundred again
     - Active rooms (2 peers, or the seats their owner added) are not killed by an absolute timer
     - Stage 34: `seats` and `hostKey` on a room; a room with a host key waits for its owner
 - `server/index.js`
@@ -661,6 +667,7 @@ All tests here run against the real engine stack using loopback transports (fast
   - Exercises signaling behaviors: relay, room/full/collision semantics, TTL, payload caps, per-IP controls, room-op throttle, and owner-op abuse throttle.
   - `testNoMessageStopsTheServer` (Stage 51): every message with every field wrong, from a host, a
     guest and a stranger, over connections without a network.
+  - `testNameplateIsNeverGivenAgain` (Stage 55): of many numbers for one room, none is one of the hundred before it.
 - `server/test/relay.test.js`
   - Stage 43: the desk's tickets, expiry, waiting cap and daily allowance at UTC midnight; relay
     requests and refusals through the rooms; the pipe's messages both ways and every refusal.
@@ -769,6 +776,10 @@ All tests here run against the real engine stack using loopback transports (fast
       `watch-room` and `watch-room-relay`, `call-extras` (the disguise, subtitles, the small window and
       the full screen), `call-ways` (calls that cross, and an older device) and `call-over` (what is said
       once a call is over, and a call over whatever is open).
+    - Stage 55 scenarios: `call-goes-on` (a connection that breaks in a call: with a camera, with a
+      microphone that is off, too late, hung up meanwhile, over the relay and back, with another page in
+      its place, with one that cannot prove who it is, and with an older Atonashi) and `taken-back` (each
+      kind of request crossed by its end, and the next one of each kind).
     - When a channel never opens, the error carries both pages' state and activity log.
 - `e2e/mobile-layout.e2e.cjs`
   - Layout gate at 320, 360, 390, 430 and 768 px: no horizontal overflow, no overlapping or clipped
@@ -805,6 +816,8 @@ All tests here run against the real engine stack using loopback transports (fast
     network, with the page as it is and with an ordinary form in it. `runEnter`: what Enter does in each
     field of one line, on a phone and on a computer. `runUnderAPointer`: that nothing moves under a
     pointer alone, and that a press on the edge of a button is heard.
+  - Stage 55: a call that waits for its connection, in the same sixteen windows, beside the shared page and
+    by itself, in both languages.
 - `e2e/cross-browser.e2e.cjs`
   - Cross-browser gate (`npm run e2e:cross-browser`): Chromium, Firefox and WebKit on opposite ends in
     every pairing. Drives the real UI (create, open the invite link, wait for "Verified", download
@@ -817,7 +830,9 @@ All tests here run against the real engine stack using loopback transports (fast
     Stage 52: both devices of every pairing draw and write on one page, and each engine is in one room
     with another, as the one that plays what comes round and as the one that sends it.
     Stage 53: a walkie-talkie and a watched room in every pairing, and two guests brought together by each
-    engine, who send to each other directly and through it. Before the pairings `windowStays`: a window
+    engine, who send to each other directly and through it. Stage 55: in every pairing a call breaks
+    and goes on, in a direct one over the relay and back too, after one that is ended as it is answered;
+    and a watched room breaks and is heard again. Before the pairings `windowStays`: a window
     keeps still as its buttons take the focus; and `startsAfresh`: every control is changed, and with
     Back none of it is there again.
   - Uses the full `playwright` package; engines that are not installed are reported as skipped.

@@ -2,6 +2,28 @@
 
 Entries before 27 December 2026 call the app by its first name, Ephera.
 
+## 2027-01-01
+
+### A call that goes on (Stage 55)
+
+- **A call goes on after a break.** When a phone left the Wi-Fi, or a connection stood still for more than three
+  seconds, files went on by themselves and a call was over. Now it waits for a minute, in which nobody hears or sees
+  you, and goes on by itself once the two devices are connected again, directly or through the relay: with the camera
+  that was on, and with the microphone off if it was off. Nobody is asked again. So each of the two pages proves that it
+  is the one that was in the call, with a secret of that call which no server was ever told. The same goes for a
+  walkie-talkie and for a call of several. With a page from before today, and without internet, a call ends with its
+  connection as it did.
+- **A call ended in the moment it was answered** could keep every later one from coming about, and every screen, until
+  the two devices were connected anew. It took the first call on a connection, and somebody who hung up in the very
+  moment the other one answered. It had been like that since Stage 46.
+- **A room that is watched is heard again by itself in Safari.** After a break its picture came back and its sound waited
+  for a press, which somebody who listens from a bed may not know. The sound of the page stays on now while it waits. And
+  where the browser is Safari's engine on Linux, as GNOME's is, whoever joined a running call through the relay heard
+  nothing at first, for about as long as the call had lasted. They hear it at once now.
+- **A new join code is never the old one in part.** Once in a thousand times it had the same room number, and whoever
+  still typed the old code then closed the room, in place of reading that no room has it. A room gets none of its last
+  hundred numbers again.
+
 ## 2026-12-30
 
 ### A note that ends, and a browser that tells nobody (Stage 54)

@@ -9161,7 +9161,7 @@ async function run() {
           await host.waitForFunction(() => window.__atonashiE2E.screenShowing === false, null, { timeout: 5_000 });
         }
 
-        console.log(`--- E2E (${label}): files still go, and a dropped connection ends a call ---`);
+        console.log(`--- E2E (${label}): files still go, and a call goes on after a dropped connection ---`);
         await guest.evaluate(() => document.getElementById('ready-download').click());
         await host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
         const body = crypto.randomBytes(200_000);
@@ -9172,10 +9172,13 @@ async function run() {
         await role(guest, 'ringing');
         await guest.click('#call-answer');
         await Promise.all(both.map((page) => role(page, 'live')));
+        const back = Promise.all(both.map((page) => role(page, 'lost').then(() => role(page, 'live'))));
         await guest.evaluate(() => window.__atonashiE2E.dropLink());
-        for (const page of both) await waitRow(page, (r) => /^The connection ended after \d+:\d\d of the call\. Nothing of it was kept\.$/.test(r.outcome), 'A call on a connection that dropped');
+        await back;
+        await talking('The voice once the connection is back');
+        await host.click('#call-end');
         await over();
-        // On the connection that replaced it, a call goes as before.
+        // On the connection that replaced it, a new call goes as before.
         await Promise.all(both.map(ready));
         await host.click('#talk-live');
         await role(guest, 'ringing');
@@ -9509,6 +9512,7 @@ async function run() {
     const BEFORE_STAGE_51 = `${BEFORE_STAGE_49},live-relay-v1,group-call-v1`;
     const BEFORE_STAGE_52 = `${BEFORE_STAGE_51},flow-v2`;
     const BEFORE_STAGE_53 = `${BEFORE_STAGE_52},board-v1,howl-v1`;
+    const BEFORE_STAGE_55 = `${BEFORE_STAGE_53},print-v1,print-pdf-v1,call-ways-v1,circle-v1`;
 
     // A tone and a camera's colour of each page's own.
     async function ownMedia(pages) {
@@ -9647,14 +9651,17 @@ async function run() {
         await waitRow(guest, (r) => /^The other device ended the call after \d+:\d\d\. Nothing of it was kept\.$/.test(r.outcome), 'The other side, once hung up');
         await over(both);
 
-        console.log(`--- E2E (${label}): the connection drops during a call, and the next goes as before ---`);
+        console.log(`--- E2E (${label}): the connection drops during a call, which goes on, and the next goes as before ---`);
         await answered(guest, host);
         await hearEachOther(both, 'the voice the other way');
         const code = await sameSecurityCode(label, both);
+        const back = Promise.all(both.map((page) => role(page, 'lost').then(() => role(page, 'live'))));
         await guest.evaluate(() => window.__atonashiE2E.dropLink());
-        for (const page of both) await waitRow(page, (r) => /^The connection ended after \d+:\d\d of the call\. Nothing of it was kept\.$/.test(r.outcome), 'A call on a connection that dropped');
-        await over(both);
+        await back;
         await waitOnAtonashiRelay(both, code);
+        await hearEachOther(both, 'the voice once the connection is back');
+        await host.click('#call-end');
+        await over(both);
         await answered(host, guest);
         await hearEachOther(both, 'the voice on the new connection');
 
@@ -9838,10 +9845,16 @@ async function run() {
         await role(first, 'ringing');
         await first.click('#call-answer');
         await says(second, MORE);
+        const alone = says(first, LIVE);
+        const back = role(second, 'lost').then(() => role(second, 'live'));
         await second.evaluate(() => window.__atonashiE2E.dropLink());
-        await waitRow(second, (r) => /^The connection ended after \d+:\d\d of the call\. Nothing of it was kept\.$/.test(r.outcome), 'The device that dropped');
+        await Promise.all([alone, back]);
+        // It is in the call again by itself, and everybody knows.
+        for (const page of [first, second]) await says(page, MORE);
+        await talking(all, 'after one dropped and came back');
+        await second.click('#call-end');
+        await over([second]);
         await says(first, LIVE);
-        await talking([host, first], 'after one dropped');
         await first.click('#call-end');
         await over(all);
         const word = await host.evaluate(() => Array.from(document.querySelectorAll('#call-over:not([hidden]) p')).map((el) => el.textContent).join(' | '));
@@ -9905,6 +9918,364 @@ async function run() {
         if (Date.now() - started > ms) throw new Error(`${what}: wanted ${wrong.map(([key, value]) => `${key} "${value}"`).join(', ')}, saw ${JSON.stringify(now)}`);
         await page.waitForTimeout(80);
       }
+    }
+
+    // From `__apart` on the two find no direct way to each other, as from two networks that let nobody in.
+    const CAN_BE_APART = () => {
+      const { addIceCandidate } = RTCPeerConnection.prototype;
+      RTCPeerConnection.prototype.addIceCandidate = function add(...args) {
+        return window.__apart ? Promise.resolve() : addIceCandidate.apply(this, args);
+      };
+    };
+
+    // Stage 55: a call goes on by itself when its connection breaks and comes back, with nobody asked
+    // again: as it was, a microphone that was off included. Until then nothing of anybody is taken down
+    // or sent, for a minute at most, and both can hang up. It goes on with the page it was held with and
+    // with no other, and never with one that does not know how to.
+    async function runCallGoesOnScenario() {
+      const label = 'call-goes-on';
+      const WAITS = 'It goes on by itself once the connection is back. Until then nobody hears you.';
+      const WAITS_UNSEEN = WAITS.replace('hears', 'hears or sees');
+      const BROKE = /^The connection ended after \d+:\d\d of the call\. Nothing of it was kept\.$/;
+      const { state, waitRow, ready, role, over } = callHelpers(label);
+      const pair = await connectPair({ label, initScript: FAKE_CALL });
+      const { host, guest, hostCtx, guestCtx, roomId, roomJoinKey } = pair;
+      const both = [host, guest];
+      const contexts = [hostCtx, guestCtx];
+      const live = (pages = both) => Promise.all(pages.map((page) => role(page, 'live')));
+      const talk = async (from, to) => {
+        await ready(from);
+        await from.click('#talk-live');
+        await role(to, 'ringing');
+        await to.click('#call-answer');
+        await live();
+      };
+      const hearEachOther = async (what) => {
+        await hears(`${label}: ${what}, the host`, host, [700], { without: [500] });
+        await hears(`${label}: ${what}, the guest`, guest, [500], { without: [700] });
+      };
+      // What the person sees, and whether anything of theirs is on, as often as it changes.
+      const watch = (page) => page.evaluate(() => {
+        window.__seen = [];
+        const note = () => {
+          window.__seen.push([
+            window.__atonashiE2E.call,
+            document.getElementById('call-title').textContent,
+            document.getElementById('call-state').textContent,
+            window.__e2eCallTracks.filter((t) => t.readyState === 'live' && t.enabled).map((t) => t.kind).join() || 'all off',
+            document.getElementById('call-end').hidden ? 'no way out' : document.getElementById('call-end').textContent,
+            document.getElementById('notice').hidden ? 'said once' : 'said twice',
+          ].join(' | '));
+        };
+        if (window.__watching) window.__watching.disconnect();
+        window.__watching = new MutationObserver(note);
+        window.__watching.observe(document.getElementById('call-view'), { subtree: true, childList: true, characterData: true, attributes: true });
+      });
+      const waited = async (page, says, what) => {
+        const seen = await page.evaluate(() => [...new Set(window.__seen.filter((one) => one.startsWith('lost')))]);
+        const [, title, ...rest] = (seen[0] || '').split(' | ');
+        if (seen.length !== 1 || !/^Reconnecting to .+…$/.test(title) || rest.join(' | ') !== `${says} | all off | Hang up | said once`) {
+          throw new Error(`${label}: ${what}: ${JSON.stringify(seen)}`);
+        }
+      };
+      // The network of the host goes away, and comes back.
+      const cut = () => host.evaluate(() => {
+        window.__socket ||= window.WebSocket;
+        window.WebSocket = class {
+          constructor() { throw new Error('offline'); }
+        };
+        Object.assign(window.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
+        window.__atonashiE2E.closeSignaling();
+        window.__atonashiE2E.dropLink();
+      });
+      const mend = async (pages = both) => {
+        await host.evaluate(() => { window.WebSocket = window.__socket; });
+        await Promise.all(pages.map((page) => page.waitForFunction(() => window.__atonashiE2E.transportOpen === true, null, { timeout: 40_000 })));
+      };
+      try {
+        await ownMedia(both);
+
+        console.log(`--- E2E (${label}): it goes on by itself, both ways, with a camera ---`);
+        await talk(host, guest);
+        await guest.click('#call-camera');
+        await sees(`${label}: the camera`, host, [1]);
+        const seconds = async () => {
+          const [m, sec] = (await state(host)).clock.split(':').map(Number);
+          return m * 60 + sec;
+        };
+        const clock = await seconds();
+        for (const page of both) await watch(page);
+        const back = Promise.all(both.map((page) => role(page, 'lost').then(() => role(page, 'live'))));
+        await guest.evaluate(() => window.__atonashiE2E.dropLink());
+        await back;
+        await waited(host, WAITS, 'the host, while it waited');
+        await waited(guest, WAITS_UNSEEN, 'the guest, while it waited');
+        await hearEachOther('once it is back');
+        await sees(`${label}: the camera once it is back`, host, [1]);
+        if (await seconds() < clock) throw new Error(`${label}: the clock began anew`);
+        if ((await state(guest)).rung !== 1 || (await state(host)).rung !== 0) throw new Error(`${label}: somebody was asked again`);
+        for (const page of both) {
+          const rows = await page.evaluate(() => [...document.querySelectorAll('#transfers .transfer-title')].filter((el) => el.textContent === 'Live call').length);
+          if (rows !== 1) throw new Error(`${label}: ${rows} lines in the list for one call`);
+          await waitRow(page, (r) => r.status === 'Talking' && r.outcome === 'Live, and never recorded.', 'The line in the list once it is back');
+        }
+
+        console.log(`--- E2E (${label}): a microphone that was off stays off, and one turned off meanwhile too ---`);
+        await guest.click('#call-camera');
+        await guest.click('#call-mute');
+        await cut();
+        for (const page of both) await role(page, 'lost');
+        await host.click('#call-mute');
+        await mend();
+        await live();
+        for (const page of both) {
+          await says(page, 'Live, and never recorded · your microphone is off · their microphone is off');
+          await hears(`${label}: both off`, page, [], { without: [500, 700] });
+        }
+        for (const page of both) await page.click('#call-mute');
+        await hearEachOther('both on again');
+
+        console.log(`--- E2E (${label}): one hangs up while it waits, and the other is told once it is back ---`);
+        await cut();
+        for (const page of both) await role(page, 'lost');
+        await guest.click('#call-end');
+        await over([guest]).catch(async () => {
+          // Talk live is greyed out until the connection is back.
+          const now = await state(guest);
+          if (now.call !== 'ended' || now.live.length || now.open) throw new Error(`${label}: hung up while it waited: ${JSON.stringify(now)}`);
+        });
+        await role(host, 'lost');
+        await mend();
+        await waitRow(host, (r) => /^The other device ended the call after \d+:\d\d\. Nothing of it was kept\.$/.test(r.outcome), 'The one that waited');
+        await over(both);
+        if ((await state(guest)).rung !== 1) throw new Error(`${label}: the one that hung up was rung again`);
+
+        console.log(`--- E2E (${label}): it does not come back in time, and everything is off ---`);
+        for (const page of both) await page.evaluate(() => { window.__e2eHeldMs = 1500; });
+        await talk(guest, host);
+        const given = Promise.all(both.map((page) => role(page, 'lost').then(() => role(page, 'ended'))));
+        await cut();
+        await given;
+        for (const page of both) {
+          await waitRow(page, (r) => r.status === 'Ended' && BROKE.test(r.outcome), 'Not back in time');
+          const now = await state(page);
+          if (now.live.length || now.playing.length || now.open) throw new Error(`${label}: something is still on: ${JSON.stringify(now)}`);
+        }
+        await mend();
+        await over(both);
+        await host.waitForTimeout(1500);
+        for (const page of both) if ((await state(page)).call !== 'ended' || (await state(page)).rung !== 1) throw new Error(`${label}: it came back to life: ${JSON.stringify(await state(page))}`);
+
+        // As a page would that whoever runs the server put there: all it says is right, but for the proof.
+        for (const [liar, who] of [[guest, 'the guest'], [host, 'the host']]) {
+          console.log(`--- E2E (${label}): ${who} cannot prove that it is the page of the call, and nothing of the other goes on ---`);
+          const honest = both.find((page) => page !== liar);
+          await liar.evaluate(() => {
+            window.__send ||= RTCDataChannel.prototype.send;
+            window.__lies = 0;
+            RTCDataChannel.prototype.send = function send(data) {
+              const said = data instanceof Uint8Array ? new TextDecoder('latin1').decode(data) : '';
+              const at = said.indexOf('"proof":"');
+              if (at < 0) return window.__send.call(this, data);
+              const lie = data.slice();
+              lie[at + 9] = said[at + 9] === 'A' ? 66 : 65;
+              window.__lies += 1;
+              return window.__send.call(this, lie);
+            };
+          });
+          for (const page of both) await page.evaluate(() => { window.__e2eHeldMs = 4000; });
+          await talk(host, guest);
+          await watch(honest);
+          const ended = Promise.all(both.map((page) => role(page, 'lost').then(() => role(page, 'ended'))));
+          await liar.evaluate(() => window.__atonashiE2E.dropLink());
+          await ended;
+          const seen = await honest.evaluate(() => window.__seen);
+          const since = seen.slice(seen.findIndex((one) => one.startsWith('lost')));
+          const lies = await liar.evaluate(() => {
+            RTCDataChannel.prototype.send = window.__send;
+            return window.__lies;
+          });
+          if (!lies || since.some((one) => one.startsWith('live') || !/ \| all off \| /.test(one))) {
+            throw new Error(`${label}: ${who} proved nothing (${lies}), and the other went on: ${JSON.stringify([...new Set(since)])}`);
+          }
+          await over(both);
+          await waitLinkVerified(host, guest);
+        }
+
+        console.log(`--- E2E (${label}): a walkie-talkie goes on with the button let go ---`);
+        for (const page of both) await page.evaluate(() => { window.__e2eHeldMs = 0; });
+        await host.click('#hold-talk');
+        await role(guest, 'ringing');
+        await guest.click('#call-answer');
+        await live();
+        await host.hover('#call-hold');
+        await host.mouse.down();
+        await hears(`${label}: held down`, guest, [500], { without: [700] });
+        const again = Promise.all(both.map((page) => role(page, 'lost').then(() => role(page, 'live'))));
+        await host.evaluate(() => window.__atonashiE2E.dropLink());
+        await again;
+        await hears(`${label}: held down when it broke`, guest, [], { without: [500, 700] });
+        await host.mouse.up();
+        await host.hover('#call-hold');
+        await host.mouse.down();
+        await hears(`${label}: held down anew`, guest, [500], { without: [700] });
+        await host.mouse.up();
+        await host.click('#call-end');
+        await over(both);
+
+        console.log(`--- E2E (${label}): with another page in its place it does not go on ---`);
+        await talk(host, guest);
+        await vanish(guest, guestCtx);
+        await role(host, 'lost');
+        const otherCtx = await newContext();
+        contexts.push(otherCtx);
+        const other = await otherCtx.newPage();
+        await other.addInitScript(FAKE_CALL);
+        await other.goto(`${appBaseUrl}/index.html?e2e=1&role=join&roomId=${encodeURIComponent(roomId)}#roomJoinKey=${encodeURIComponent(roomJoinKey)}&passphrase=e2e-passphrase`, { waitUntil: 'domcontentloaded' });
+        await waitLinkVerified(host, other);
+        await role(host, 'ended');
+        await waitRow(host, (r) => BROKE.test(r.outcome), 'Once another page is there');
+        await other.waitForTimeout(1500);
+        const theirs = await state(other);
+        if (theirs.rung || theirs.open || theirs.live.length) throw new Error(`${label}: another page got the call: ${JSON.stringify(theirs)}`);
+        await ready(host);
+      } finally {
+        for (const ctx of contexts) await ctx.close().catch(() => {});
+      }
+
+      console.log(`--- E2E (${label}): on another network, where only the relay is left, it goes on, and back again ---`);
+      const moved = await connectPair({ label: `${label}-moved`, initScript: FAKE_CALL, hostInit: CAN_BE_APART, guestInit: CAN_BE_APART });
+      try {
+        const pages = [moved.host, moved.guest];
+        await ownMedia(pages);
+        await ready(moved.host);
+        await moved.host.click('#talk-live');
+        await role(moved.guest, 'ringing');
+        await moved.guest.click('#call-answer');
+        await live(pages);
+        await moved.guest.click('#call-camera');
+        for (const route of ['relay', 'direct']) {
+          for (const page of pages) await page.evaluate((apart) => { window.__apart = apart; }, route === 'relay');
+          const lost = Promise.all(pages.map((page) => role(page, 'lost')));
+          await moved.guest.evaluate(() => window.__atonashiE2E.dropLink());
+          await lost;
+          await Promise.all(pages.map((page) => page.waitForFunction((by) => window.__atonashiE2E.call === 'live' && window.__atonashiE2E.route === by, route, { timeout: 40_000 })));
+          await hears(`${label}: ${route}, the host`, moved.host, [700], { without: [500] });
+          await hears(`${label}: ${route}, the guest`, moved.guest, [500], { without: [700] });
+          await sees(`${label}: ${route}, the camera`, moved.host, [1]);
+        }
+        if ((await state(moved.guest)).rung !== 1 || (await state(moved.host)).rung !== 0) throw new Error(`${label}: asked again on another network`);
+        await moved.host.click('#call-end');
+        await over(pages);
+      } finally {
+        await closePair(moved);
+      }
+
+      console.log(`--- E2E (${label}): with an older Atonashi a call ends with its connection, as before ---`);
+      const old = await connectPair({ label: `${label}-old`, guestExtra: `&protoFeatures=${BEFORE_STAGE_55}`, initScript: FAKE_CALL });
+      try {
+        const pages = [old.host, old.guest];
+        await ready(old.host);
+        await old.host.click('#talk-live');
+        await role(old.guest, 'ringing');
+        await old.guest.click('#call-answer');
+        await live(pages);
+        await old.guest.evaluate(() => window.__atonashiE2E.dropLink());
+        await waitRow(old.host, (r) => BROKE.test(r.outcome), 'With an older Atonashi');
+        await waitLinkVerified(old.host, old.guest);
+      } finally {
+        await closePair(old);
+      }
+      console.log(`--- E2E (${label}) PASS: goes on by itself with the same page, silent until then, and for a minute at most ---`);
+    }
+
+    // Stage 55: the first request on a connection, an Answer or a Watch, crosses on its way with the other
+    // device ending what it was for, and is taken back. The next one goes all the same, whichever of the
+    // two it is, with the lines that the first left on the connection.
+    async function runTakenBackScenario() {
+      const label = 'taken-back';
+      const { ready, role, over } = callHelpers(label);
+      const pair = await connectPair({ label, initScript: FAKE_CALL, hostInit: FAKE_SCREEN });
+      const { host, guest } = pair;
+      const both = [host, guest];
+      const asks = {
+        call: {
+          async ask() {
+            await ready(host);
+            await host.click('#talk-live');
+            await role(guest, 'ringing');
+            await guest.click('#call-answer');
+          },
+          async goes(what) {
+            await Promise.all(both.map((page) => role(page, 'live')));
+            await hears(`${label}: ${what}, the host`, host, [700], { without: [500] });
+            await hears(`${label}: ${what}, the guest`, guest, [500], { without: [700] });
+          },
+          async end() {
+            await host.click('#call-end');
+            await over(both);
+          },
+        },
+        screen: {
+          async ask() {
+            await host.waitForFunction(() => { const b = document.getElementById('show-screen'); return !b.hidden && !b.disabled && b.textContent === 'Show my screen'; }, null, { timeout: 10_000 });
+            const before = await guest.evaluate(() => {
+              window.__atonashiE2E.screenPicture = null;
+              return window.__atonashiE2E.screenInvited || 0;
+            });
+            await host.click('#show-screen');
+            await guest.waitForFunction((n) => window.__atonashiE2E.screenInvited === n, before + 1, { timeout: 10_000 });
+            await guest.evaluate(() => Array.from(document.querySelectorAll('#transfers .transfer-action')).filter((b) => b.textContent === 'Watch').pop().click());
+          },
+          async goes(what) {
+            await guest.waitForFunction(() => window.__atonashiE2E.screenPicture?.width === 640, null, { timeout: 15_000 })
+              .catch(() => { throw new Error(`${label}: ${what}: no picture`); });
+          },
+          async end() {
+            await host.click('#show-screen');
+            await host.waitForFunction(() => window.__atonashiE2E.screenShowing === false, null, { timeout: 10_000 });
+            await guest.waitForFunction(() => document.getElementById('screen-view').hidden, null, { timeout: 10_000 });
+          },
+        },
+      };
+      try {
+        await ownMedia(both);
+        // The lines on the connection at the end, as the guest has them.
+        for (const [first, next, lines] of [['call', 'call', 2], ['call', 'screen', 2], ['screen', 'call', 2], ['screen', 'screen', 1]]) {
+          const what = `a ${first} taken back, then a ${next}`;
+          console.log(`--- E2E (${label}): ${what} ---`);
+          const gone = host.waitForFunction(() => window.__atonashiE2E.transportOpen === false, null, { timeout: 10_000 });
+          await guest.evaluate(() => {
+            window.__atonashiE2E.dropLink();
+            window.__send ||= RTCDataChannel.prototype.send;
+            window.__asked = 0;
+            RTCDataChannel.prototype.send = function send(data) {
+              if (!(data instanceof Uint8Array) || !/"t":"(?:pickup|watch)"/.test(new TextDecoder('latin1').decode(data))) return window.__send.call(this, data);
+              window.__asked += 1;
+              setTimeout(() => {
+                window.__send.call(this, data);
+                window.__asked += 1;
+              }, 600);
+              return undefined;
+            };
+          });
+          await gone;
+          await waitLinkVerified(host, guest);
+          await asks[first].ask();
+          await guest.waitForFunction(() => window.__asked === 1, null, { timeout: 10_000 });
+          await asks[first].end();
+          await guest.waitForFunction(() => window.__asked === 2, null, { timeout: 10_000 });
+          await guest.evaluate(() => { RTCDataChannel.prototype.send = window.__send; });
+          await asks[next].ask();
+          await asks[next].goes(what);
+          const kept = await guest.evaluate(() => window.__atonashiE2E.transceivers()[0]);
+          if (kept !== lines) throw new Error(`${label}: ${what}: ${kept} lines on the connection, not ${lines}`);
+          await asks[next].end();
+        }
+      } finally {
+        await closePair(pair);
+      }
+      console.log(`--- E2E (${label}) PASS: what was taken back stands in the way of nothing ---`);
     }
 
     const turnedOn = (page) => page.evaluate(() => (window.__e2eCallTracks || []).filter((t) => t.readyState === 'live').map((t) => t.kind).sort().join());
@@ -10707,13 +11078,17 @@ async function run() {
         await hears(`${label}: the first guest`, first, [1100], { without: [500, 700] });
         await hears(`${label}: the second guest`, second, [700], { without: [500, 1100] });
         if ((await callSight(host)).title) throw new Error(`${label}: the host is in their call`);
+
+        console.log(`--- E2E (${label}): the connection of the two breaks, and comes back, and their call goes on ---`);
+        const lost = Promise.all([first, second].map((page) => role(page, 'lost')));
+        await first.evaluate(() => window.__atonashiE2E.dropLink(1));
+        await lost;
+        for (const page of [first, second]) await waitDevices(page, 2, `${label}: after a break`, 40_000);
+        for (const page of [first, second]) await role(page, 'live');
+        await hears(`${label}: the first guest after a break`, first, [1100], { without: [500, 700] });
+        await hears(`${label}: the second guest after a break`, second, [700], { without: [500, 1100] });
         await first.click('#call-end');
         await over([first, second]);
-
-        console.log(`--- E2E (${label}): the connection of the two breaks, and comes back ---`);
-        await first.evaluate(() => window.__atonashiE2E.dropLink(1));
-        await second.waitForFunction(() => !window.__atonashiE2E.devices[1].verified, null, { timeout: 10_000 });
-        for (const page of [first, second]) await waitDevices(page, 2, `${label}: after a break`, 40_000);
         await write(first, 'Back again');
         await reads(second, 'Back again');
         if ((await counts([host])).join() !== '0/1') throw new Error(`${label}: the host has ${await counts([host])}`);
@@ -12208,7 +12583,33 @@ async function run() {
         for (const page of [host, first]) await titled(page, 'Talking live with 3 devices', 'how many are in the call');
         await waitPeople(host, 'In the call / Remove, In the call, with 1 more device / Remove', 'the host with one brought in by a guest');
         await waitPeople(first, 'In the call / Remove, In the call, with 1 more device / Remove', 'the guest that brought one in');
-        for (const [i, page] of all.entries()) await hears(`${label}: number ${i}`, page, tones.filter((_, k) => k !== i), { without: [tones[i]] });
+        const allHear = async (when) => {
+          for (const [i, page] of all.entries()) await hears(`${label}: number ${i}${when}`, page, tones.filter((_, k) => k !== i), { without: [tones[i]] });
+        };
+        await allHear('');
+
+        console.log(`--- E2E (${label}): two that each talk with another lose each other, and once they are back all are told of it ---`);
+        const apart = Promise.all([second, third].map((page) => says(page, LIVE)));
+        await first.evaluate(() => window.__atonashiE2E.dropLink(0));
+        await apart;
+        for (const page of [second, third]) await says(page, `2 more devices are in this call and hear you too. ${LIVE}`);
+        for (const page of [host, first]) {
+          await titled(page, 'Talking live with 3 devices', 'how many are in the call once it is back');
+          await waitPeople(page, 'In the call / Remove, In the call, with 1 more device / Remove', 'who is in the call once it is back');
+        }
+        await allHear(' once it is back');
+
+        console.log(`--- E2E (${label}): two guests lose each other, and one of them talks with nobody else meanwhile ---`);
+        const [own, theirs] = await Promise.all([devicesOf(first), devicesOf(third)]);
+        const between = own.findIndex((one) => theirs.some((other) => other.securityCode === one.securityCode));
+        const alone = role(third, 'lost');
+        await first.evaluate((at) => window.__atonashiE2E.dropLink(at), between);
+        await alone;
+        if ((await state(first)).call !== 'live') throw new Error(`${label}: the call of the others stopped: ${JSON.stringify(await state(first))}`);
+        await role(third, 'live');
+        await says(third, `2 more devices are in this call and hear you too. ${LIVE}`);
+        await waitPeople(first, 'In the call / Remove, In the call, with 1 more device / Remove', 'who is in the call once the guest is back');
+        await allHear(' once the guest is back');
         await third.click('#call-end');
         await says(second, `1 more device is in this call and hears you too. ${LIVE}`);
         await titled(host, 'Talking live with 2 devices', 'after one hung up');
@@ -14521,6 +14922,8 @@ async function run() {
       await runWatchRoomScenario({ relayed: false });
       await runWatchRoomScenario({ relayed: true });
       await runCallOverScenario();
+      await runCallGoesOnScenario();
+      await runTakenBackScenario();
       await runCallExtrasScenario();
       await runCallWaysScenario();
       await runCircleScenario({ through: false });
@@ -14787,6 +15190,8 @@ async function run() {
     await runWatchRoomScenario({ relayed: false });
     await runWatchRoomScenario({ relayed: true });
     await runCallOverScenario();
+    await runCallGoesOnScenario();
+    await runTakenBackScenario();
     await runCallExtrasScenario();
     await runCallWaysScenario();
     await runCircleScenario({ through: false });

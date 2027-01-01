@@ -213,8 +213,6 @@ async function callsDisguised(label, caller, listener, clear) {
   await live(listener);
   if (clear) await humsWithin(`${label}: the disguised voice`, listener, 85, 180);
   else await hears(`${label}: the disguised voice`, listener, null);
-  await press(listener.locator('#call-end'));
-  await over(caller, listener);
 }
 
 // A browser that is offline says so, and offers connecting without the server.
@@ -358,8 +356,9 @@ async function runPair({ first: firstEngine, second: secondEngine }) {
     await watchesRoom(label, first, second);
     await callsDisguised(label, first, second, firstEngine.name !== 'webkit' && secondEngine.name !== 'webkit');
 
-    // 7. The connection is cut in the middle of a file. The codes are swapped again and the
-    //    file continues from where it stopped.
+    // 7. The connection is cut in the middle of a file and of that call. The codes are swapped again and
+    //    the file continues from where it stopped. The call is over at once: nothing brings the two
+    //    together by itself here, and to read a code each needs its camera.
     const cutName = 'cut-off.bin';
     const cutBody = crypto.randomBytes(16 * MIB);
     const downloads = [];
@@ -375,6 +374,8 @@ async function runPair({ first: firstEngine, second: secondEngine }) {
       return !!at && Number(at[1]) >= 20;
     }), cutName, { timeout: STEP_TIMEOUT_MS });
     await first.evaluate(() => window.__atonashiE2E.dropLink());
+    await over(first, second);
+    await Promise.all([[first, 'out'], [second, 'in']].map(([page, way]) => waitRowText(page, way, 'of the call. Nothing of it was kept.')));
     await Promise.all([waitRowText(first, 'out', 'Paused at'), waitRowText(second, 'in', 'Paused at')]);
     await Promise.all([waitStep(first, 'code'), waitStep(second, 'scan')]);
     assert.strictEqual(await text(first, '#guide-title'), 'Connection lost. Swap codes again', `${label}: the guide after the cut`);
