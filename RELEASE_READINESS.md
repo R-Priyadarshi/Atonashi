@@ -241,10 +241,10 @@ rooms give out their numbers differently, so the Worker is deployed as well as t
 (`docs/ARCHITECTURE_FREEZE_STAGE_55.0.md`). Its gates are under "Gates".
 
 Stage 56 (no address that the page asks for names a room or a connection any more, since Cloudflare, which delivers the
-site, records the addresses it is asked for; and the Privacy page says what it records) follows. It was found when the
-owner asked how many people visit the site. The relay takes its tickets in another place, so the Worker is deployed as
-well as the files, and it still takes those of pages that were opened before (`docs/ARCHITECTURE_FREEZE_STAGE_56.0.md`).
-Its gates are under "Gates".
+site, records the addresses it is asked for) follows. It was found when the owner asked how many people visit the site.
+The relay takes its tickets in another place, so the Worker is deployed as well as the files, and it still takes those
+of pages that were opened before (`docs/ARCHITECTURE_FREEZE_STAGE_56.0.md`). Its gates are under "Gates". The Privacy
+page said what Cloudflare records as well, until the owner had that taken out on the same day.
 
 What changed since the last checkpoint (details in `CHANGELOG.md`, 2026-11-27 and 2026-11-28):
 
@@ -1636,6 +1636,10 @@ of them with a window that kept changing its size. The gate was run again from i
 
 The computer was busy with other work that evening. Steps of the layout gate that ran out of time by that were run again
 once it was calmer, and passed.
+
+After the Privacy page had lost its chapter about Cloudflare's record, on the same evening, these were run again and
+passed: the scan, `npm test`'s client half, the part of the layout gate with the Privacy and Terms pages, in both fonts
+and both languages, and the Cloudflare copy's tests. Nothing but that page and its Hindi had changed.
 
 | Gate | Command | Result |
 |---|---|---|

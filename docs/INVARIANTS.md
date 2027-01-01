@@ -635,7 +635,8 @@
     tests
   - No socket has a query. A ticket for the relay goes among the protocols the page asks for, and the answer names the
     relay's own protocol and nothing else
-  - The Privacy page says what the company that delivers the site records, for how long it can be looked up, and what for
+  - The Privacy page says that Cloudflare hosts the site and handles IP addresses to deliver it, and links to its privacy
+    policy. That nothing is written down or kept it says of Atonashi's own servers, and of nobody else
   - An invite followed on a page that is open begins it anew, as in a tab of its own. Where something would be lost by
     that it is not opened, which is said, and in the room that the page is in already nothing happens
 - Always at Hand (Stage 53):

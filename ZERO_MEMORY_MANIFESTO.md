@@ -104,8 +104,7 @@ Atonashi will **NEVER**:
   and the zero-memory scan fails on any of them
 - **No address says who meets whom.** Whoever delivers the site can write down the addresses it is
   asked for, and Cloudflare does. So nothing that names a room or a connection goes into one
-  (Stage 56): what a link says stands behind the `#`, which browsers never send, and the
-  Privacy page says what is recorded all the same
+  (Stage 56): what a link says stands behind the `#`, which browsers never send
 - **What a file says about the person goes only if they choose.** A photo's or video's
   location is removed before sending unless they untick it (Stage 35)
 - **A sealed file is the person's own.** It is made and opened on the device (Stage 45): no

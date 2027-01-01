@@ -4,6 +4,12 @@ Entries before 27 December 2026 call the app by its first name, Ephera.
 
 ## 2027-01-01
 
+### A shorter Privacy page
+
+- **The chapter about Cloudflare's record of visits is gone,** and so are the two sentences that pointed to it. The page
+  still says that Cloudflare hosts the site and handles your IP address to deliver it, and links to Cloudflare's own
+  privacy policy. What the page says of logs, and of what is kept, it says of Atonashi's own servers.
+
 ### Nothing of a room in an address (Stage 56)
 
 Atonashi's servers write nothing down. Cloudflare, which delivers the site, does: for each request the IP address, the
