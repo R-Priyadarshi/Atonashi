@@ -2633,6 +2633,63 @@ async function run() {
       }
     }
 
+    // The two largest tools, and what looks for hidden details, are no part of what the page starts with
+    // and are fetched right after it. The page works without them. What could not be fetched is not
+    // passed over in silence, and the next press fetches it again, at another address: some browsers keep
+    // a file that failed as failed.
+    async function runFetchedLaterScenario() {
+      const label = 'fetched-later';
+      const context = await newContext();
+      try {
+        const page = await context.newPage();
+        const asked = [];
+        const lost = new Set(['/light-sheet.js', '/scan-sheet.js', '/pdf-details.js']);
+        await page.route(/\/(?:light-sheet|scan-sheet|pdf-details)\.js(?:\?|$)/, (route) => {
+          const { pathname, search } = new URL(route.request().url());
+          asked.push(pathname + search);
+          return lost.has(pathname) ? route.abort() : route.continue();
+        });
+        const tryTwice = async (tool, button) => {
+          console.log(`--- E2E (${label}): ${tool} cannot be fetched, then it can ---`);
+          const sheet = `${tool}-view`;
+          await page.click(`#${button}`);
+          await page.waitForFunction(() => !document.getElementById('notice').hidden
+            && document.getElementById('notice-title').textContent === 'Could not load this tool', null, { timeout: 10_000 });
+          if (await page.evaluate((id) => document.getElementById(id).open, sheet)) throw new Error(`${label}: #${sheet} opened though it was not fetched`);
+          lost.delete(`/${tool}-sheet.js`);
+          // The third time it is there and not fetched again.
+          for (let times = 2; times > 0; times -= 1) {
+            await page.click(`#${button}`);
+            await page.waitForFunction((id) => document.getElementById(id).open && document.getElementById('notice').hidden, sheet, { timeout: 10_000 });
+            await page.click(`#${tool}-close`);
+            await page.waitForFunction((id) => !document.getElementById(id).open, sheet, { timeout: 10_000 });
+          }
+        };
+        await page.goto(`${appBaseUrl}/index.html?e2e=1&dashboard=1`, { waitUntil: 'load' });
+        await tryTwice('light', 'light-send-start');
+        // A paper is scanned for the files to send, which are chosen once the other device is there.
+        await page.click('#launchpad-host');
+        await page.check('#include-passphrase-link');
+        await page.waitForFunction(() => document.getElementById('join-link').value.includes('passphrase='), null, { timeout: 20_000 });
+        await (await context.newPage()).goto(await page.inputValue('#join-link'), { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('#open-scan', { timeout: 20_000 });
+        await tryTwice('scan', 'open-scan');
+
+        console.log(`--- E2E (${label}): a file cannot be checked for hidden details, then it can ---`);
+        const choose = async (note) => {
+          await page.setInputFiles('#file-input', [{ name: 'report.pdf', mimeType: 'application/pdf', buffer: pdfWithAuthor() }]);
+          await page.waitForFunction((end) => document.getElementById('send-selection-summary').textContent.endsWith(end), note, { timeout: 10_000 });
+        };
+        await choose(' 1 file could not be fully checked and may still carry what you chose to remove.');
+        lost.delete('/pdf-details.js');
+        await choose(' will be removed from 1 PDF.');
+        if (new Set(asked).size !== asked.length) throw new Error(`${label}: an address was asked for twice: ${asked.join(' ')}`);
+        console.log(`--- E2E (${label}) PASS: what could not be fetched says so and is fetched the next time ---`);
+      } finally {
+        await context.close().catch(() => {});
+      }
+    }
+
     async function runInviteQrInvalidImageScenario({
       label = 'invite-qr-invalid-image',
       receiverExtraQuery = '',
@@ -6627,9 +6684,8 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: a photo's position is removed before sending unless kept ---`);
     }
 
-    // A PDF goes without who made it and when, unless that is kept.
-    async function runCleanEveryFileScenario() {
-      const label = 'clean-every-file';
+    // A PDF that says who made it and when.
+    function pdfWithAuthor() {
       const objects = [
         '<< /Type /Catalog /Pages 2 0 R >>',
         '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -6645,8 +6701,13 @@ async function run() {
       const xref = text.length;
       text += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((at) => `${String(at).padStart(10, '0')} 00000 n \n`).join('')}`;
       text += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info 4 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-      const pdf = Buffer.from(text, 'latin1');
+      return Buffer.from(text, 'latin1');
+    }
 
+    // A PDF goes without who made it and when, unless that is kept.
+    async function runCleanEveryFileScenario() {
+      const label = 'clean-every-file';
+      const pdf = pdfWithAuthor();
       const { host: sender, guest: receiver, hostCtx, guestCtx } = await connectPair({ label, guestCtxOptions: { acceptDownloads: true } });
       const send = async (summaryEnd) => {
         await sender.setInputFiles('#file-input', [{ name: 'report.pdf', mimeType: 'application/pdf', buffer: pdf }]);
@@ -14736,6 +14797,7 @@ async function run() {
         receiverExtraQuery: 'qrScanMode=jsqr',
       });
       await runQrOnDemandScenario();
+      await runFetchedLaterScenario();
       await runInvitePackageInvalidScenario();
       await runFailedJoinRecoversScenario();
       await runHostKeepsRoomAfterEarlyLeaveScenario();
@@ -15181,6 +15243,7 @@ async function run() {
       receiverExtraQuery: 'qrScanMode=jsqr',
     });
     await runQrOnDemandScenario();
+    await runFetchedLaterScenario();
     await runInvitePackageInvalidScenario();
     await runOwnerAuthorityScenario();
     await runOwnerDisconnectTransferScenario();

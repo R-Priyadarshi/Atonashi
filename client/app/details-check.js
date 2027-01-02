@@ -3,7 +3,7 @@
  * was found.
  */
 
-import { cleanFiles } from '../hidden-details.js';
+import { cleanFiles, fetchCleaners } from '../hidden-details.js';
 import { page } from './state.js';
 import { E2E_STATE } from './test-state.js';
 import { addActivity } from './activity.js';
@@ -145,6 +145,7 @@ export function entriesToSend(entries, check = detailsCheck, source = page.pendi
 }
 
 export function startHiddenDetails() {
+  fetchCleaners().catch(() => {});
   for (const [input, what] of [[stripLocationInput, 'location'], [stripDetailsInput, 'other hidden details']]) {
     if (!input) continue;
     input.onchange = () => {

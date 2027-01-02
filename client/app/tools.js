@@ -1,12 +1,14 @@
 /**
- * Camera and voice, black out and crop
+ * The tools that open over the page: camera and voice, black out and crop, scan a paper, sealed
+ * files and notes, and sending by light.
  *
  * What is made in the page joins what is already chosen, as a pasted file does; a chosen
  * folder goes as a folder, so a photo starts a new list. An edited photo takes its
  * original's place in the list, under the same name.
  */
 
-import { cleanFiles } from '../hidden-details.js';
+import { fetchedOnce } from '../fetched-later.js';
+import { cleanFiles, fetchCleaners } from '../hidden-details.js';
 import { parseInvitePackageText } from '../invite-package.js';
 import { checkReceivedFile } from '../file-check.js';
 import { Capture, captureSupported } from '../capture.js';
@@ -14,8 +16,6 @@ import { SealSheet } from '../seal-sheet.js';
 import { NoteSheet } from '../note-sheet.js';
 import { readNoteLink } from '../sealed-note.js';
 import { PhotoEditor, editable, canvasReadsBack } from '../photo-edit.js';
-import { ScanSheet } from '../scan-sheet.js';
-import { LightSheet } from '../light-sheet.js';
 import { HAS_WEBRTC, stripNoteFromUrl } from './address.js';
 import { downloadBudget, page } from './state.js';
 import { E2E_STATE } from './test-state.js';
@@ -24,7 +24,7 @@ import { formatBytes, sanitizeFileName } from './format.js';
 import { addActivity } from './activity.js';
 import { syncTransferWakeLock } from './progress.js';
 import { requestDashboardView } from './views.js';
-import { showNotice } from './guide.js';
+import { clearNotice, showNotice } from './guide.js';
 import { updateSendButton } from './dashboard.js';
 import { triggerBrowserDownload } from './receiving.js';
 import { buildOutboundEntriesFromInput, setPendingOutboundEntries } from './chosen-files.js';
@@ -99,11 +99,16 @@ export function openNoteFromLink(token) {
 }
 
 // A text or a small file from one screen to the other device's camera
-// (client/light-sheet.js), with no network at all.
-const lightViewEl = document.getElementById('light-view');
-export const lightSheet = lightViewEl
-  ? new LightSheet(lightViewEl, {
-    clean: async (files) => (await cleanFiles(files, { location: true, details: true })).map((result) => result.file),
+// (client/light-sheet.js), with no network at all. This tool and the one that scans a paper are the two
+// largest: the page starts without them (client/fetched-later.js).
+export let lightSheet = null; // once it is there
+export const fetchLightSheet = fetchedOnce(async (attempt) => {
+  const { LightSheet } = await import(`../light-sheet.js${attempt}`);
+  lightSheet = new LightSheet(document.getElementById('light-view'), {
+    clean: async (files) => {
+      await fetchCleaners(); // nothing goes that they have not seen
+      return (await cleanFiles(files, { location: true, details: true })).map((result) => result.file);
+    },
     formatBytes,
     safeName: sanitizeFileName,
     warnFor: warnOfFile,
@@ -123,8 +128,9 @@ export const lightSheet = lightViewEl
       E2E_STATE.light = state;
       E2E_STATE.lightCounts = { ...E2E_STATE.lightCounts, [state]: (E2E_STATE.lightCounts?.[state] || 0) + 1 };
     },
-  })
-  : null;
+  });
+  return lightSheet;
+});
 
 // Connecting without internet swaps WebRTC descriptions by QR code: a browser
 // without WebRTC is not offered it.
@@ -141,10 +147,11 @@ const photoEditor = editorViewEl
   : null;
 
 // A paper scanned with the camera, or from photos, goes into the list as one PDF.
-const scanViewEl = document.getElementById('scan-view');
 export const ownScans = new WeakSet(); // PDFs of pictures, which any device can print and not keep
-export const scanSheet = scanViewEl && photoEditor
-  ? new ScanSheet(scanViewEl, {
+export let scanSheet = null; // once it is there
+export const fetchScanSheet = fetchedOnce(async (attempt) => {
+  const { ScanSheet } = await import(`../scan-sheet.js${attempt}`);
+  scanSheet = new ScanSheet(document.getElementById('scan-view'), {
     editor: photoEditor,
     onFile: (file) => {
       ownScans.add(file);
@@ -155,9 +162,29 @@ export const scanSheet = scanViewEl && photoEditor
       E2E_STATE.scan = state;
       E2E_STATE.scanCounts = { ...E2E_STATE.scanCounts, [state]: (E2E_STATE.scanCounts?.[state] || 0) + 1 };
     },
-  })
-  : null;
+  });
+  return scanSheet;
+});
 const openScanBtn = document.getElementById('open-scan');
+
+// At once, or as soon as the tool has come: of several pressed until then, the last one.
+let saidNotFetched = false;
+let lastPressed = null;
+function openTool(fetchSheet, open) {
+  lastPressed = open;
+  fetchSheet().then((sheet) => {
+    if (saidNotFetched) clearNotice();
+    saidNotFetched = false;
+    if (lastPressed === open) open(sheet);
+  }, () => {
+    saidNotFetched = true;
+    showNotice({
+      tone: 'warn',
+      title: 'Could not load this tool',
+      text: 'It is fetched while the page is online: reload the page once there is internet.',
+    });
+  });
+}
 
 export function startTools() {
   if (openCaptureBtn && capture) {
@@ -199,7 +226,7 @@ export function startTools() {
   });
   for (const [id, mode] of [['light-send-start', 'text'], ['light-receive-start', 'receive']]) {
     const btn = document.getElementById(id);
-    if (btn && lightSheet) btn.onclick = () => lightSheet.show(btn, mode);
+    if (btn) btn.onclick = () => openTool(fetchLightSheet, (sheet) => sheet.show(btn, mode));
   }
   if (offlineCardEl && !HAS_WEBRTC) offlineCardEl.hidden = true;
   if (editPhotosBtn && photoEditor) {
@@ -228,5 +255,6 @@ export function startTools() {
       updateSendButton();
     };
   }
-  if (openScanBtn && scanSheet) openScanBtn.onclick = () => scanSheet.open(openScanBtn);
+  if (openScanBtn) openScanBtn.onclick = () => openTool(fetchScanSheet, (sheet) => sheet.open(openScanBtn));
+  for (const fetchSheet of [fetchLightSheet, fetchScanSheet]) fetchSheet().catch(() => {});
 }

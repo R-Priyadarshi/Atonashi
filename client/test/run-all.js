@@ -70,6 +70,8 @@ import { runSmallWindowTest } from './small-window.test.js';
 import { runSubtitlesTest } from './subtitles.test.js';
 import { runMarksTest } from './marks.test.js';
 import { runThreadTest } from './thread.test.js';
+import { runStartFilesTest } from './start-files.test.js';
+import { runFetchedLaterTest } from './fetched-later.test.js';
 
 async function main() {
   await runConcurrencyTest();
@@ -140,6 +142,8 @@ async function main() {
   await runSubtitlesTest();
   await runMarksTest();
   await runThreadTest();
+  await runStartFilesTest();
+  await runFetchedLaterTest();
 }
 
 // Only a run that came to its end has passed: one that waits for something that never comes ends

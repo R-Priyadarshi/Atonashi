@@ -4,6 +4,7 @@ Newest first. Until 27 December 2026 the app was called Ephera.
 
 ## 3 January 2027
 
+- The page can be used sooner: its files are fetched side by side, and three large parts that nobody needs at once follow when it has started.
 - The app's code, one file of 19,000 lines until now, is a file for each part.
 
 ## 2 January 2027

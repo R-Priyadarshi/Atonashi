@@ -11,13 +11,21 @@
  * the same object when nothing was taken out.
  */
 
-import { cleanMedia } from './media-details.js';
-import { cleanPdf } from './pdf-details.js';
-import { cleanOffice } from './office-details.js';
+import { fetchedOnce } from './fetched-later.js';
 
 const CONCURRENCY = 4;
+const CLEANERS = [
+  fetchedOnce(async (attempt) => (await import(`./media-details.js${attempt}`)).cleanMedia),
+  fetchedOnce(async (attempt) => (await import(`./pdf-details.js${attempt}`)).cleanPdf),
+  fetchedOnce(async (attempt) => (await import(`./office-details.js${attempt}`)).cleanOffice),
+];
 
-async function cleanFile(file, want) {
+/** The three cleaners, in the order a file is shown to them. The page starts without them. */
+export function fetchCleaners() {
+  return Promise.all(CLEANERS.map((fetchCleaner) => fetchCleaner()));
+}
+
+async function cleanFile([cleanMedia, cleanPdf, cleanOffice], file, want) {
   const media = await cleanMedia(file, want);
   if (media.kind) return { note: '', ...media };
   // Pictures inside a PDF or an Office file are cleaned as photos.
@@ -27,8 +35,16 @@ async function cleanFile(file, want) {
   return cleanOffice(file, want, inside);
 }
 
+const notChecked = (file) => ({ file, kind: '', removed: [], failed: true, note: '' });
+
 /** cleanFile() for many files, a few at a time; the results in their order. */
 export async function cleanFiles(files, want) {
+  let cleaners;
+  try {
+    cleaners = await fetchCleaners();
+  } catch {
+    return files.map(notChecked);
+  }
   const results = new Array(files.length);
   let next = 0;
   const worker = async () => {
@@ -36,9 +52,9 @@ export async function cleanFiles(files, want) {
       const i = next;
       next += 1;
       try {
-        results[i] = await cleanFile(files[i], want);
+        results[i] = await cleanFile(cleaners, files[i], want);
       } catch {
-        results[i] = { file: files[i], kind: '', removed: [], failed: true, note: '' };
+        results[i] = notChecked(files[i]);
       }
     }
   };

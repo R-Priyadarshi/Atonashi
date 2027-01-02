@@ -43,7 +43,7 @@ Everything below is in `client/` unless it says otherwise.
 
 | Part | Files |
 |---|---|
-| **The page** | `index.html`, `app.css` · `app.js` starts it · `app/` what it shows and what its buttons do, a file for each part · `helper.js` heavy work beside the page |
+| **The page** | `index.html`, `app.css` · `app.js` starts it · `app/` what it shows and what its buttons do, a file for each part · `fetched-later.js` what follows once the page has started · `helper.js` heavy work beside the page |
 | **One connection** | `link/` from its first step to its last receipt: `connecting.js`, `recovery.js` · `keys.js`, `code-check.js`, `passphrase-proof.js` · `offering.js`, `outbound*.js`, `inbound*.js`, `receipts.js`, `resuming.js` |
 | **What carries it** | `transport.js` WebRTC or the relay, one channel either way · `relay.js` the relay's channel · `capabilities.js` what each side can do · `route.js` direct or not · `nearby.js` · `circle.js` guests among each other · `offline-code.js` by QR code, without a server |
 | **Keys** | `crypto.js` · `pq-link.js`, `mlkem.js`, `sha3.js` quantum-safe · `cpace.js`, `join-code.js` codes and links · `spoken-code.js` four words · `invite-package.js`, `invite-qr.js` |
@@ -76,6 +76,7 @@ English sentences are the keys. `i18n.js` translates each text where it meets th
 ## Why it is built like this
 
 - **No bundler and no framework in the app.** The live site can be compared with this repository byte for byte, and there is nothing between the code one reads and the code that runs.
+- **Many small files, named in one place.** A browser learns what a file imports only once it has the file. `app.js` names them all, so they are fetched side by side, and a unit test says when one is missing. Three large parts follow once the page has started: scanning a paper, sending by light, and looking for hidden details.
 - **Own ML-KEM-768, SHA-3, CPace and streaming SHA-256.** Browsers do not offer them yet. They follow the published standards and are tested with their vectors.
 - **Two kinds of window.** Each transfer has one of 48 chunks, so that a slow reader never overflows. All of a connection share another that follows what the line carries, so that a fast one is filled.
 - **The relay counts messages.** The public site runs on a free plan. 50,000 relayed messages a day, about 2.7 GB, always leave the rooms their share.

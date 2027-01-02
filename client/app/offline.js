@@ -7,6 +7,7 @@
  * the session as it is with a room: the same checks, transfers and recovery.
  */
 
+import { fetchCleaners } from '../hidden-details.js';
 import { warmBeat } from '../live-relay.js';
 import { encodeOfferCode, encodeAnswerCode, readOfflineCode } from '../offline-code.js';
 import { HAS_WEBRTC, QR_SCAN_MODE } from './address.js';
@@ -27,7 +28,7 @@ import {
 import { showNotice, clearNotice } from './guide.js';
 import { renderExperience } from './dashboard.js';
 import { setAwaited, showBeginning } from './into-view.js';
-import { lightSheet, scanSheet } from './tools.js';
+import { fetchLightSheet, fetchScanSheet } from './tools.js';
 import { warmFingerprints } from './fingerprints.js';
 import { retrySignalingNow } from './server-line.js';
 import { loadEvenSound } from './call.js';
@@ -70,14 +71,19 @@ const OFFLINE_SCAN = {
 };
 
 // What works beside the page, made ready while the server is there: once it cannot be reached there
-// is nothing to make it of.
+// is nothing to make it of. And what was lost when the page fetched it is asked for again.
 export function warmHelpers() {
   warmBeat();
-  if (scanSheet) scanSheet.warm();
-  if (lightSheet) lightSheet.warm();
   loadEvenSound();
-  if (!E2E_STATE || !scanSheet || !lightSheet) return;
-  Promise.all([scanSheet.helper.ready, lightSheet.helper.ready]).then((run) => { E2E_STATE.helpers = run.every(Boolean) ? 'ready' : 'page'; });
+  fetchCleaners().catch(() => {});
+  const ready = [fetchScanSheet, fetchLightSheet].map(async (fetchSheet) => {
+    const sheet = await fetchSheet();
+    sheet.warm();
+    return sheet.helper.ready;
+  });
+  Promise.all(ready).then((run) => {
+    if (E2E_STATE) E2E_STATE.helpers = run.every(Boolean) ? 'ready' : 'page';
+  }, () => {});
 }
 
 let offlinePrefetchTimer = null;
