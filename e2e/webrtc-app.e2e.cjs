@@ -2690,6 +2690,52 @@ async function run() {
       }
     }
 
+    // A person can be quicker than the page. Two buttons of a tool are pressed while it is still on its way,
+    // and connecting without internet is left again before the browser has said which keys it can make.
+    async function runQuickPressesScenario() {
+      const label = 'quick-presses';
+      const context = await newContext();
+      await context.addInitScript(() => {
+        const make = SubtleCrypto.prototype.generateKey;
+        SubtleCrypto.prototype.generateKey = async function makeLate(...how) {
+          SubtleCrypto.prototype.generateKey = make;
+          await new Promise((answer) => { window.__e2eAnswer = answer; });
+          return make.apply(this, how);
+        };
+      });
+      try {
+        const page = await context.newPage();
+        let letCome;
+        const held = new Promise((come) => { letCome = come; });
+        await page.route(/\/light-sheet\.js$/, async (route) => { await held; await route.continue(); });
+        await page.goto(`${appBaseUrl}/index.html?e2e=1&dashboard=1`, { waitUntil: 'domcontentloaded' });
+
+        console.log(`--- E2E (${label}): of two buttons pressed before their tool has come, the last one counts ---`);
+        await page.click('#light-send-start');
+        await page.click('#light-receive-start');
+        letCome();
+        await page.waitForFunction(() => document.getElementById('light-view').open, null, { timeout: 10_000 });
+        const step = await page.evaluate(() => document.getElementById('light-view').dataset.step);
+        if (step !== 'receive') throw new Error(`${label}: "${step}" opened, and not what was pressed last`);
+        await page.click('#light-close');
+
+        console.log(`--- E2E (${label}): without internet, left before the browser has answered ---`);
+        const at = (wanted) => page.waitForFunction((s) => (window.__atonashiE2E.offline?.step || '') === s, wanted, { timeout: 10_000 });
+        await page.click('#offline-show');
+        await at('preparing');
+        await page.click('#offline-pair-cancel');
+        await at('');
+        await page.evaluate(() => window.__e2eAnswer());
+        await page.click('#offline-show');
+        await at('code');
+        const made = await page.evaluate(() => window.__atonashiE2E.transportsMade);
+        if (made !== 1) throw new Error(`${label}: ${made} connections were prepared, and only one was wanted`);
+        console.log(`--- E2E (${label}) PASS: the last press counts, and what was left again leaves nothing behind ---`);
+      } finally {
+        await context.close().catch(() => {});
+      }
+    }
+
     async function runInviteQrInvalidImageScenario({
       label = 'invite-qr-invalid-image',
       receiverExtraQuery = '',
@@ -5770,11 +5816,21 @@ async function run() {
     // fingerprint for a file. With an older Atonashi there is neither, and files still go.
     async function runQuantumSafeScenario() {
       const label = 'quantum-safe';
-      // The guest's browser loses what is sent on its channel before anything has come in, as Chrome now and
-      // then does when it is busy.
+      // Both browsers are slow to say which keys they can make. No device enters a room before it knows:
+      // it would tell the other one that it cannot do any of this.
       const pair = await connectPair({
         label,
         guestCtxOptions: { acceptDownloads: true },
+        initScript: () => {
+          const make = SubtleCrypto.prototype.generateKey;
+          SubtleCrypto.prototype.generateKey = async function makeLate(...how) {
+            SubtleCrypto.prototype.generateKey = make;
+            await new Promise((resolve) => { setTimeout(resolve, 1_500); });
+            return make.apply(this, how);
+          };
+        },
+        // The guest's loses what is sent on its channel before anything has come in, as Chrome now and
+        // then does when it is busy.
         guestInit: () => {
           const heard = new WeakSet();
           const { get, set } = Object.getOwnPropertyDescriptor(RTCDataChannel.prototype, 'onmessage');
@@ -14897,6 +14953,7 @@ async function run() {
       });
       await runQrOnDemandScenario();
       await runFetchedLaterScenario();
+      await runQuickPressesScenario();
       await runInvitePackageInvalidScenario();
       await runFailedJoinRecoversScenario();
       await runHostKeepsRoomAfterEarlyLeaveScenario();
@@ -15344,6 +15401,7 @@ async function run() {
     });
     await runQrOnDemandScenario();
     await runFetchedLaterScenario();
+    await runQuickPressesScenario();
     await runInvitePackageInvalidScenario();
     await runOwnerAuthorityScenario();
     await runOwnerDisconnectTransferScenario();

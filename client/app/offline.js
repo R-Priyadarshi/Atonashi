@@ -30,6 +30,7 @@ import { renderExperience } from './dashboard.js';
 import { setAwaited, showBeginning } from './into-view.js';
 import { fetchLightSheet, fetchScanSheet } from './tools.js';
 import { warmFingerprints } from './fingerprints.js';
+import { askForJoinCodes } from './join-codes.js';
 import { retrySignalingNow } from './server-line.js';
 import { loadEvenSound } from './call.js';
 import { cleanup, announceLeaving } from './leaving.js';
@@ -184,6 +185,8 @@ async function showOfflineCode() {
   renderExperience();
   let code = null;
   try {
+    await askForJoinCodes();
+    if (epoch !== page.sessionEpoch) return; // left meanwhile
     const description = await describeOffer(page.link);
     code = description && encodeOfferCode(description, getLocalPassphrase());
   } catch {}
@@ -207,6 +210,8 @@ async function makeOfflineAnswer() {
   renderExperience();
   let code = null;
   try {
+    await askForJoinCodes();
+    if (epoch !== page.sessionEpoch) return; // left meanwhile
     const description = await describeAnswer(page.link, page.offline.offer);
     code = description && encodeAnswerCode(description);
   } catch {}

@@ -16,7 +16,6 @@ import { page } from './state.js';
 import { E2E_STATE } from './test-state.js';
 import { joinCodeInput, joinWithCodeBtn } from './elements.js';
 import { RUNTIME_CONFIG_READY, hidingNeedsRelay } from './servers.js';
-import { updateJoinLink } from './invite.js';
 import { isLocalRoomOwner } from './room-owner.js';
 import { clearNotice } from './guide.js';
 import { renderPeerState } from './dashboard.js';
@@ -95,6 +94,7 @@ export async function joinWithCode(text, hint = setJoinCodeState) {
     hint(JOIN_CODE_HINTS[read.reason], false);
     return;
   }
+  await askForJoinCodes();
   if (page.joinCodesUsable !== true) {
     hint('This browser cannot check join codes. Update it, or use the invite link or QR code.', false);
     return;
@@ -118,17 +118,18 @@ export async function joinWithCode(text, hint = setJoinCodeState) {
   }
 }
 
-// Whether this browser can check codes at all is known a moment after the page has started.
+let asked = null;
+
+// Whether this browser can check codes at all is known a moment after the page has started. Every
+// connection waits for it: what the other device is told that this one can do depends on it, and is
+// settled once (abilities.js).
 export function askForJoinCodes() {
-  joinCodesSupported().then((ok) => {
+  asked ||= joinCodesSupported().then((ok) => {
     page.joinCodesUsable = ok;
     renderJoinCode();
-    // Links made before the answer came gain their secret.
-    updateJoinLink();
     renderPeerState();
-    // A room opened before the answer came still gets its code.
-    if (ok && !page.hostJoinCode) requestJoinCode();
   });
+  return asked;
 }
 
 export function startJoinCodes() {

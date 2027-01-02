@@ -25,7 +25,7 @@ These rules hold in every version. Most have a test that fails when one is broke
 - Nothing is sent before the other device has passed its check: passphrase, link secret or join code. Two devices that disagree send nothing.
 - Every key comes from both devices' fresh nonces. It belongs to one connection, one direction and one transfer.
 - No nonce is used twice under a key, in either direction. Chunks, the receipt and the description each have numbers of their own.
-- Between two devices that can, no key is made without the ML-KEM-768 and X25519 secret. With an older device nothing claims to be quantum-safe.
+- Between two devices that can, no key is made without the ML-KEM-768 and X25519 secret, and no connection is made before the browser has said whether it can. With an older device nothing claims to be quantum-safe.
 - The device that was called says nothing until it has heard the other one. Chrome can lose what is sent on such a connection in its first moment. A connection that ends before that first word was open all the same: the device stays in the room and waits for the next offer.
 - Codes and link secrets are checked with CPace, bound to both certificates and both greetings. A mismatch ends the session on both screens.
 - "Directly" and "through a relay" are said only when the connection's own statistics show it.

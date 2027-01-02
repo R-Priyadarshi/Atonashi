@@ -42,13 +42,12 @@ if (PARAMS.has('protoRequired')) localCapabilityOverrides.requiredFeatures = par
 export const BASE_CAPABILITIES = buildLocalCapabilities(localCapabilityOverrides);
 let localCapabilitiesUsed = null;
 
-// Quantum-safe keys need X25519 in WebCrypto, as join codes do, and so do the
-// checks of an invite link and the shared page, which is always sealed with such
-// keys. Decided once, when there is first another device to tell, long after the browser has
-// answered: a browser without it does not offer them, so the two devices never disagree about
-// using them. A browser that cannot carry sound and pictures through the relay does not offer
-// that either, nor one that cannot turn down what it plays (howl.js), nor one what it
-// cannot print (print-only.js).
+// Quantum-safe keys need X25519 in WebCrypto, as join codes do, and so do the checks of an invite link
+// and the shared page, which is always sealed with such keys. Decided once, when there is first another
+// device to tell, and no connection is made before the browser has answered (askForJoinCodes): a browser
+// without it does not offer them, so the two devices never disagree about using them. A browser that
+// cannot carry sound and pictures through the relay does not offer that either, nor one that cannot
+// turn down what it plays (howl.js), nor one what it cannot print (print-only.js).
 export function localCapabilities() {
   if (!localCapabilitiesUsed) {
     const missing = [

@@ -21,7 +21,7 @@ import { ensureQrGenerator } from './qr-drawing.js';
 import { showNotice, clearNotice, describeRoomFailure } from './guide.js';
 import { updateSendButton, renderPeerState } from './dashboard.js';
 import { syncReceiveDestinationUI } from './receiving.js';
-import { requestJoinCode } from './join-codes.js';
+import { askForJoinCodes, requestJoinCode } from './join-codes.js';
 import { connectSignaling } from './server-line.js';
 import { sendReadySignal } from '../link/ready.js';
 
@@ -53,7 +53,7 @@ export function beginRoomEntry() {
 export async function createRoom({ generatePassphrase = true, joinCode = true, linkKey = true } = {}) {
   if (!beginRoomEntry()) return null;
   clearNotice();
-  try { await RUNTIME_CONFIG_READY; } catch {}
+  try { await Promise.all([RUNTIME_CONFIG_READY, askForJoinCodes()]); } catch {}
   if (hidingNeedsRelay()) {
     page.roomEntryInFlight = false;
     return null;
@@ -108,7 +108,7 @@ export async function joinRoom() {
   if (!beginRoomEntry()) return;
   try {
     clearNotice();
-    try { await RUNTIME_CONFIG_READY; } catch {}
+    try { await Promise.all([RUNTIME_CONFIG_READY, askForJoinCodes()]); } catch {}
     if (hidingNeedsRelay()) return;
 
     const roomId = roomIdInput.value.trim();
