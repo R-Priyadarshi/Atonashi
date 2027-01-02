@@ -2,8 +2,7 @@ name: CI
 
 on:
   push:
-    branches:
-      - '**'
+    branches: ['**']
   pull_request:
   workflow_dispatch:
   schedule:
@@ -17,403 +16,107 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Quick enough for every push.
   fast-checks:
-    name: fast-checks
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Setup Chrome
-        id: chrome
-        uses: browser-actions/setup-chrome@v2
-
-      - name: Export Chrome path
-        run: echo "CHROME_PATH=${{ steps.chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run zero-memory compliance scan
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - name: Nothing in the code keeps anything
         run: npm run scan
-
-      - name: Run unit/integration tests
+      - name: Unit and server tests
         run: npm test
-
-      - name: Run fast E2E smoke suite
+      - name: Two browsers, the short list
         run: npm run e2e:fast
         env:
           E2E_TEXT_PROBE: ${{ runner.temp }}/texts.json
-
-      - name: Check every text the suite showed reads in Hindi
+      - name: All they showed reads in Hindi
         run: node scripts/lang-check.cjs "$RUNNER_TEMP/texts.json" hi
-
-      - name: Run connecting-without-internet E2E gate
+      - name: Without internet
         run: npm run e2e:offline
         env:
           OFFLINE_ENGINES: chromium
           OFFLINE_REQUIRE: chromium
 
-  # Every window size, by itself: it takes as long as the other quick checks together.
+  # Every size of window. By itself, since it takes as long as the rest of the quick checks.
   layout:
-    name: layout
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Setup Chrome
-        id: chrome
-        uses: browser-actions/setup-chrome@v2
-
-      - name: Export Chrome path
-        run: echo "CHROME_PATH=${{ steps.chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
-
-      - name: Install dependencies
-        run: npm ci
-
-      # The runner has no font for Hindi and draws "हिन्दी" as a box per letter, wider than any
-      # phone or computer shows it. Every device has one; this is Android's.
-      - name: Install a Devanagari font
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      # The runner has no font for Hindi and draws a box for each letter, wider than any phone or
+      # computer shows it. This is the one Android has.
+      - name: A font for Hindi
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends fonts-noto-core
           fc-match 'sans-serif:lang=hi'
+      - run: npm run e2e:mobile
 
-      - name: Run mobile layout E2E gate
-        run: npm run e2e:mobile
-
+  # The public site's servers beside the Node one. Wrangler needs a newer Node than the rest.
   cloudflare:
-    name: cloudflare
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      # Wrangler needs a newer Node than the rest.
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            cloudflare/package-lock.json
-
-      - name: Install dependencies
-        run: |
-          npm ci
-          npm ci --prefix cloudflare
-
-      - name: Run the Cloudflare copy against the Node server
-        run: npm --prefix cloudflare test
+          node: '22'
+          chrome: 'false'
+      - run: npm ci --prefix cloudflare
+      - run: npm --prefix cloudflare test
 
   full-e2e:
-    name: full-e2e
-    if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' }}
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 70
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Setup Chrome
-        id: chrome
-        uses: browser-actions/setup-chrome@v2
-
-      - name: Export Chrome path
-        run: echo "CHROME_PATH=${{ steps.chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run full E2E matrix
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - name: Two browsers, everything
         run: npm run e2e
         env:
           E2E_TEXT_PROBE: ${{ runner.temp }}/texts.json
-
-      - name: Check every text the suite showed reads in Hindi
+      - name: All they showed reads in Hindi
         run: node scripts/lang-check.cjs "$RUNNER_TEMP/texts.json" hi
 
+  # Two browsers that only reach each other through a TURN server, started here for the occasion.
   relay-required:
-    name: relay-required
-    if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' }}
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Setup Chrome
-        id: chrome
-        uses: browser-actions/setup-chrome@v2
-
-      - name: Export Chrome path
-        run: echo "CHROME_PATH=${{ steps.chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Prepare relay env
-        env:
-          CI_TURN_AUTH_SECRET: ${{ secrets.CI_TURN_AUTH_SECRET }}
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - name: A secret for this run alone
         run: |
-          cp deploy/turn.env.example deploy/.env
-          if [ -n "$CI_TURN_AUTH_SECRET" ]; then
-            TURN_SECRET="$CI_TURN_AUTH_SECRET"
-          else
-            TURN_SECRET="$(openssl rand -hex 32)"
-          fi
-          echo "::add-mask::$TURN_SECRET"
-          sed -i "s/^TURN_AUTH_SECRET=.*/TURN_AUTH_SECRET=$TURN_SECRET/" deploy/.env
+          secret=$(openssl rand -hex 32)
+          echo "::add-mask::$secret"
+          sed "s/^TURN_AUTH_SECRET=.*/TURN_AUTH_SECRET=$secret/" deploy/turn.env.example > deploy/.env
+      - run: npm run gates:relay-local
 
-      - name: Run relay required gate
-        run: npm run gates:relay-local
-
+  # The server's tests with more sockets, more attempts and more nonsense, from another seed each night.
   nightly-signaling-stress:
-    name: nightly-signaling-stress
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      SIGNALING_FUZZ_SEED: ${{ github.run_id }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
         with:
-          node-version: 20
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Resolve nightly summary paths
-        run: |
-          echo "SIGNALING_STRESS_SUMMARY_PATH=$RUNNER_TEMP/signaling-stress-summary.json" >> "$GITHUB_ENV"
-          echo "SIGNALING_FUZZ_SUMMARY_PATH=$RUNNER_TEMP/signaling-fuzz-summary.json" >> "$GITHUB_ENV"
-
-      - name: Run heavy signaling stress profile
-        run: npm run test:server:stress-heavy
-
-      - name: Append stress metrics to job summary
-        if: ${{ always() }}
-        run: |
-          node - <<'NODE'
-          const fs = require('fs');
-
-          const out = process.env.GITHUB_STEP_SUMMARY;
-          const p = process.env.SIGNALING_STRESS_SUMMARY_PATH || '';
-
-          function append(lines) {
-            if (!out) return;
-            fs.appendFileSync(out, `${lines.join('\n')}\n`);
-          }
-
-          if (!p || !fs.existsSync(p)) {
-            append([
-              '## Nightly Signaling Stress',
-              '- summary: not found',
-            ]);
-            process.exit(0);
-          }
-
-          let data = null;
-          try {
-            data = JSON.parse(fs.readFileSync(p, 'utf8'));
-          } catch (err) {
-            append([
-              '## Nightly Signaling Stress',
-              `- summary: parse error (${String(err && err.message ? err.message : err)})`,
-            ]);
-            process.exit(0);
-          }
-
-          const checks = Array.isArray(data && data.checks) ? data.checks : [];
-          const header = [
-            '## Nightly Signaling Stress',
-            `- profile: \`${String((data && data.profile) || 'unknown')}\``,
-            `- totalDurationMs: \`${Number.isFinite(data && data.totalDurationMs) ? data.totalDurationMs : 'n/a'}\``,
-            `- expected total sockets (signal burst): \`${data && data.expectedLoads && Number.isFinite(data.expectedLoads.totalSocketsSignalBurst) ? data.expectedLoads.totalSocketsSignalBurst : 'n/a'}\``,
-            `- expected room op attempts: \`${data && data.expectedLoads && Number.isFinite(data.expectedLoads.roomOpsAttempts) ? data.expectedLoads.roomOpsAttempts : 'n/a'}\``,
-          ];
-          append(header);
-
-          if (checks.length > 0) {
-            append(['- checks:']);
-            for (const c of checks) {
-              const name = String((c && c.name) || 'unknown');
-              const dur = Number.isFinite(c && c.durationMs) ? c.durationMs : 'n/a';
-              append([`  - \`${name}\`: \`${dur} ms\``]);
-            }
-          }
-          NODE
-
-      - name: Append fuzz metrics to job summary
-        if: ${{ always() }}
-        run: |
-          node - <<'NODE'
-          const fs = require('fs');
-
-          const out = process.env.GITHUB_STEP_SUMMARY;
-          const p = process.env.SIGNALING_FUZZ_SUMMARY_PATH || '';
-
-          function append(lines) {
-            if (!out) return;
-            fs.appendFileSync(out, `${lines.join('\n')}\n`);
-          }
-
-          if (!p || !fs.existsSync(p)) {
-            append([
-              '## Nightly Signaling Fuzz',
-              '- summary: not found',
-            ]);
-            process.exit(0);
-          }
-
-          let data = null;
-          try {
-            data = JSON.parse(fs.readFileSync(p, 'utf8'));
-          } catch (err) {
-            append([
-              '## Nightly Signaling Fuzz',
-              `- summary: parse error (${String(err && err.message ? err.message : err)})`,
-            ]);
-            process.exit(0);
-          }
-
-          const stats = data && data.stats ? data.stats : {};
-          append([
-            '## Nightly Signaling Fuzz',
-            `- profile: \`${String((data && data.profile) || 'unknown')}\``,
-            `- seed: \`${String((data && data.seed) || 'unknown')}\``,
-            `- ok: \`${String(!!(data && data.ok))}\``,
-            `- totalDurationMs: \`${Number.isFinite(data && data.totalDurationMs) ? data.totalDurationMs : 'n/a'}\``,
-            `- sentFrames: \`${Number.isFinite(stats.sentFrames) ? stats.sentFrames : 'n/a'}\``,
-            `- socketCloses: \`${Number.isFinite(stats.socketCloses) ? stats.socketCloses : 'n/a'}\``,
-            `- errorMessages: \`${Number.isFinite(stats.errorMessages) ? stats.errorMessages : 'n/a'}\``,
-          ]);
-          NODE
-
-      - name: Upload signaling stress summary artifact
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: signaling-stress-summary-${{ github.run_id }}
-          path: ${{ env.SIGNALING_STRESS_SUMMARY_PATH }}
-          if-no-files-found: warn
-
-      - name: Upload signaling fuzz summary artifact
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: signaling-fuzz-summary-${{ github.run_id }}
-          path: ${{ env.SIGNALING_FUZZ_SUMMARY_PATH }}
-          if-no-files-found: warn
-
-  required-checks:
-    name: required-checks
-    runs-on: ubuntu-latest
-    if: ${{ always() }}
-    needs:
-      - fast-checks
-      - layout
-      - cloudflare
-      - full-e2e
-      - relay-required
-      - nightly-signaling-stress
-    steps:
-      - name: Assert upstream jobs succeeded
+          chrome: 'false'
+      - run: npm run test:server:stress-heavy
         env:
-          FAST_CHECKS_RESULT: ${{ needs.fast-checks.result }}
-          LAYOUT_RESULT: ${{ needs.layout.result }}
-          CLOUDFLARE_RESULT: ${{ needs.cloudflare.result }}
-          FULL_E2E_RESULT: ${{ needs.full-e2e.result }}
-          RELAY_REQUIRED_RESULT: ${{ needs.relay-required.result }}
-          NIGHTLY_STRESS_RESULT: ${{ needs.nightly-signaling-stress.result }}
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
-          GITHUB_REF: ${{ github.ref }}
-        run: |
-          REQUIRES_FULL=0
-          REQUIRES_NIGHTLY=0
-          if [ "$GITHUB_REF" = "refs/heads/main" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            REQUIRES_FULL=1
-          fi
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            REQUIRES_NIGHTLY=1
-          fi
+          SIGNALING_FUZZ_SEED: ${{ github.run_id }}
 
-          echo "requires_full=$REQUIRES_FULL"
-          echo "requires_nightly=$REQUIRES_NIGHTLY"
-          echo "fast-checks=$FAST_CHECKS_RESULT"
-          echo "layout=$LAYOUT_RESULT"
-          echo "cloudflare=$CLOUDFLARE_RESULT"
-          echo "full-e2e=$FULL_E2E_RESULT"
-          echo "relay-required=$RELAY_REQUIRED_RESULT"
-          echo "nightly-signaling-stress=$NIGHTLY_STRESS_RESULT"
-          {
-            echo "## Required CI checks"
-            echo "- requires_full: \`$REQUIRES_FULL\`"
-            echo "- requires_nightly: \`$REQUIRES_NIGHTLY\`"
-            echo "- fast-checks: \`$FAST_CHECKS_RESULT\`"
-            echo "- layout: \`$LAYOUT_RESULT\`"
-            echo "- cloudflare: \`$CLOUDFLARE_RESULT\`"
-            echo "- full-e2e: \`$FULL_E2E_RESULT\`"
-            echo "- relay-required: \`$RELAY_REQUIRED_RESULT\`"
-            echo "- nightly-signaling-stress: \`$NIGHTLY_STRESS_RESULT\`"
-          } >> "$GITHUB_STEP_SUMMARY"
-          [ "$FAST_CHECKS_RESULT" = "success" ] || exit 1
-          [ "$LAYOUT_RESULT" = "success" ] || exit 1
-          [ "$CLOUDFLARE_RESULT" = "success" ] || exit 1
-
-          if [ "$REQUIRES_FULL" = "1" ]; then
-            [ "$FULL_E2E_RESULT" = "success" ] || exit 1
-            [ "$RELAY_REQUIRED_RESULT" = "success" ] || exit 1
-          else
-            case "$FULL_E2E_RESULT" in
-              success|skipped) ;;
-              *) exit 1 ;;
-            esac
-            case "$RELAY_REQUIRED_RESULT" in
-              success|skipped) ;;
-              *) exit 1 ;;
-            esac
-          fi
-
-          if [ "$REQUIRES_NIGHTLY" = "1" ]; then
-            [ "$NIGHTLY_STRESS_RESULT" = "success" ] || exit 1
-          else
-            case "$NIGHTLY_STRESS_RESULT" in
-              success|skipped) ;;
-              *) exit 1 ;;
-            esac
-          fi
+  # The one check a merge waits for: whatever had to run has passed.
+  required-checks:
+    if: always()
+    needs: [fast-checks, layout, cloudflare, full-e2e, relay-required, nightly-signaling-stress]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ join(needs.*.result, ', ') }}"
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

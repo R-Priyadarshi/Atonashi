@@ -1,11 +1,10 @@
 name: live-check
 
-# Proof, for anyone, that the live site runs the code in this repository. Several times a day
-# (it is due every hour, and GitHub skips most of them) this
-# downloads each file of the app from the site, as a visitor's browser would, and compares it
-# byte for byte with the same file in the newest commits (scripts/verify-live.cjs). The log
-# names the commit the site serves and lists each file's SHA-256; a failed run means the site
-# served something that is in no commit, or did not answer.
+# Proof, for anyone, that the live site runs the code in this repository. Several times a day (it is
+# due every hour, and GitHub skips most of them) this downloads each file of the app from the site,
+# as a visitor's browser would, and compares it byte for byte with the same file in the newest
+# commits (scripts/verify-live.cjs). The log names the commit the site serves and lists each file's
+# SHA-256. A failed run means the site served something that is in no commit, or did not answer.
 #
 # GitHub turns scheduled workflows off after 60 days without a commit; turn this one back on
 # with `gh workflow enable live-check.yml`.

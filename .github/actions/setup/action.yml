@@ -1,0 +1,30 @@
+name: setup
+description: Node, Chrome and the packages, for every job that needs them
+
+inputs:
+  node:
+    description: Version of Node
+    default: '20'
+  chrome:
+    description: Whether the job opens a browser
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with:
+        node-version: ${{ inputs.node }}
+        cache: npm
+        cache-dependency-path: '**/package-lock.json'
+
+    - if: inputs.chrome == 'true'
+      id: chrome
+      uses: browser-actions/setup-chrome@v2
+
+    - if: inputs.chrome == 'true'
+      shell: bash
+      run: echo "CHROME_PATH=${{ steps.chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
+
+    - shell: bash
+      run: npm ci

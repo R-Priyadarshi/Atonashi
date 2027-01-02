@@ -1,14 +1,16 @@
 name: staging-smoke
 
+# Two browsers on a site that is already running: they join, connect, send a file and stop one.
+
 on:
   workflow_dispatch:
     inputs:
       staging_base_url:
-        description: 'HTTPS base URL for deployed Atonashi (example: https://staging.example.com)'
+        description: 'The site, for example https://staging.example.com'
         required: true
         type: string
       staging_signal_url:
-        description: 'Optional signaling URL override (example: wss://signal.example.com)'
+        description: 'The address of its rooms, if it is another one'
         required: false
         type: string
 
@@ -17,97 +19,12 @@ permissions:
 
 jobs:
   smoke:
-    name: smoke
     runs-on: ubuntu-latest
     timeout-minutes: 35
-    env:
-      STAGING_BASE_URL: ${{ inputs.staging_base_url }}
-      STAGING_SIGNAL_URL: ${{ inputs.staging_signal_url }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Setup Chrome
-        id: chrome
-        uses: browser-actions/setup-chrome@v2
-
-      - name: Export Chrome path
-        run: echo "CHROME_PATH=${{ steps.chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Resolve staging summary path
-        run: echo "STAGING_SMOKE_SUMMARY_PATH=$RUNNER_TEMP/staging-smoke-summary.json" >> "$GITHUB_ENV"
-
-      - name: Run staging smoke gate
-        run: npm run e2e:staging-smoke
-
-      - name: Append staging smoke summary
-        if: ${{ always() }}
-        run: |
-          node - <<'NODE'
-          const fs = require('fs');
-          const out = process.env.GITHUB_STEP_SUMMARY;
-          const p = process.env.STAGING_SMOKE_SUMMARY_PATH || '';
-
-          function append(lines) {
-            if (!out) return;
-            fs.appendFileSync(out, `${lines.join('\n')}\n`);
-          }
-
-          append(['## Staging Smoke']);
-
-          if (!p || !fs.existsSync(p)) {
-            append(['- summary: not found']);
-            process.exit(0);
-          }
-
-          let data = null;
-          try {
-            data = JSON.parse(fs.readFileSync(p, 'utf8'));
-          } catch (err) {
-            append([`- summary: parse error (${String(err && err.message ? err.message : err)})`]);
-            process.exit(0);
-          }
-
-          append([
-            `- ok: \`${String(!!(data && data.ok))}\``,
-            `- baseUrl: \`${String((data && data.baseUrl) || 'n/a')}\``,
-            `- totalDurationMs: \`${Number.isFinite(data && data.totalDurationMs) ? data.totalDurationMs : 'n/a'}\``,
-          ]);
-
-          const checks = Array.isArray(data && data.checks) ? data.checks : [];
-          if (checks.length < 1) {
-            append(['- checks: none']);
-            process.exit(0);
-          }
-
-          append(['- checks:']);
-          for (const c of checks) {
-            const name = String((c && c.name) || 'unknown');
-            const ok = !!(c && c.ok);
-            const dur = Number.isFinite(c && c.durationMs) ? c.durationMs : 'n/a';
-            const prefix = ok ? 'pass' : 'fail';
-            append([`  - \`${name}\`: \`${prefix}\` (\`${dur} ms\`)`]);
-          }
-
-          if (data && data.error) {
-            append(['- error:']);
-            append(['```text', String(data.error), '```']);
-          }
-          NODE
-
-      - name: Upload staging smoke summary artifact
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v5
-        with:
-          name: staging-smoke-summary-${{ github.run_id }}
-          path: ${{ env.STAGING_SMOKE_SUMMARY_PATH }}
-          if-no-files-found: warn
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - run: npm run e2e:staging-smoke
+        env:
+          STAGING_BASE_URL: ${{ inputs.staging_base_url }}
+          STAGING_SIGNAL_URL: ${{ inputs.staging_signal_url }}
