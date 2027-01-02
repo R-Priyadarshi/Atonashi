@@ -2,12 +2,9 @@ node_modules
 dist
 .env
 .DS_Store
-.atonashi-dev-tls
-artifacts
 .wrangler
-atonashi-*.png
+.atonashi-dev-tls
 
-# Screenshots from test runs and design reviews: kept on the machine that took them, not in
-# the repository, where they would show the app as it looked once.
+# Pictures the layout test takes when asked to, and those of a design being looked at.
 /output/
 /*.png

@@ -1,8 +1,10 @@
-node_modules
-**/node_modules
 .git
-.atonashi-dev-tls
-dist
+.env
 .DS_Store
-npm-debug.log
+.atonashi-dev-tls
+**/node_modules
+dist
 
+# What the server never gives out (server/static.js).
+client/landing
+**/test

@@ -1,198 +1,97 @@
-# ZERO MEMORY MANIFESTO
+# Manifesto
 
-**Constitutional Law of the Atonashi Project**
+Atonashi carries things from one device to another. It does not store them, it does not own them, and when the carrying is done it remembers nothing.
 
----
+Everything here follows from that, and comes before every feature, every deadline and every good idea.
 
-## What Atonashi Is
+## I. It keeps nothing
 
-Atonashi is a zero-memory, trustless, meaning-first knowledge transport system.
+Atonashi will never
 
-It moves information. It never stores it. It never owns it.
+- write what people send, or anything about it, to a disk, a database, a cache or any other place that lasts
+- keep a log with anything of theirs in it, or count and measure what they transfer
+- offer a backup, a recovery, an undo or a history
+- let anything live longer than the session it belongs to
 
----
+When a transfer ends or runs out of time, it is gone for good. That is not a fault. It is what Atonashi is for.
 
-## Non-Negotiable Laws
+## II. Nobody has to be trusted
 
-### I. ZERO MEMORY
+Atonashi will never
 
-Atonashi will **NEVER**:
+- ask for an account or a registration
+- ask for, guess or store who somebody is
+- give whoever runs it a way to what people send, or have a master key or a back door
+- be built so that what goes through it could be read on the way
 
-- Write data to disk, database, cache, or any persistent storage
-- Create logs that contain user data or file contents
-- Maintain analytics, metrics, or telemetry about transfers
-- Implement backup, recovery, undo, or history features
-- Allow data to survive beyond the active transfer session
-- Retain any trace of what was transferred after session end
+Whoever runs it must not be *able* to look. A promise is not enough; it has to be made that way. This goes for Atonashi as for everyone else.
 
-**If a transfer ends or expires, data is permanently gone. This is not a bug. This is the design.**
+## III. It carries, it does not store
 
----
+Atonashi will never
 
-### II. TRUSTLESS BY DESIGN
+- treat files as something to be managed, sorted or collected
+- process files on a server
+- send a file through a server where the two devices can reach each other, unless the person asks to hide their address
+- put convenience above any of this
 
-Atonashi will **NEVER**:
+It is there only while something is moving.
 
-- Require user accounts or registration
-- Request, infer, or store user identity
-- Grant administrators access to user data
-- Implement "master keys" or recovery backdoors
-- Create systems where the operator can read transfer contents
-- Trust any party—including itself—with user data
+## IV. What it understands, it forgets
 
-**The operator must be technically incapable of accessing user data. Policy is not enough. Architecture must enforce this.**
+Atonashi may look at a file on the device: to show it, to clean it, to warn about it. It will never
 
----
+- keep a summary, a description, an index or anything else a machine worked out from what people send
+- keep a preview or a thumbnail after the session
+- let anything learned from a file outlive the file
 
-### III. TRANSPORT OVER STORAGE
+## V. Everything ends
 
-Atonashi will **NEVER**:
+Atonashi will never have
 
-- Treat files as products to be managed
-- Build features around file organization or libraries
-- Create server-side file processing pipelines
-- Route file bytes through servers when peer-to-peer is possible, unless the person asks to hide
-  their address
-- Prioritize convenience over the transport-only principle
+- a room or a channel that stays
+- a link that does not expire, or a way to switch that off
+- a session that survives a restart
+- a "Remember me"
 
-**Atonashi exists only while information is in motion. When motion stops, Atonashi disappears.**
+Forgetting is not a setting.
 
----
+## How that is built
 
-### IV. MEANING BEFORE BYTES
+- **Directly, where it can be.** What people send goes from device to device over WebRTC. Servers introduce the devices to each other. Atonashi's relay passes their connection on where they cannot reach each other, where one of them hides its address, or where a browser has no WebRTC. No server reads, keeps or inspects what is in a file.
+- **Always sealed from end to end.** It is not a choice. What goes through the relay is sealed on the device before it leaves, is held only while it is passed on, and cannot be read, changed, dropped or replayed without the connection ending.
+- **A server keeps nothing, wherever it runs.** On Cloudflare all rooms are in the memory of one Durable Object. Its storage, the cache and every other kind of storage there stay unused, and the scan fails on any of them.
+- **No address says who meets whom.** Whoever delivers a site can write down the addresses it is asked for. So nothing that names a room or a connection goes into one: what a link says stands behind the `#`, which browsers never send.
+- **What a file says about somebody goes only if they want it to.** The place, the camera, names and times are taken out before a file is sent, unless the person unticks it.
+- **A sealed file belongs to whoever made it.** It is made and opened on the device. No server sees the file or its words, and Atonashi keeps neither.
+- **A sealed note never reaches a server.** It travels behind the `#` of its link. The page takes it out of the address bar once it is read, and holds it only while it is on the screen. It ends after a day, a week or a month, as its maker chose, and no choice is without an end.
+- **A call is never recorded.** It goes between the devices in it, or sealed through the relay. Nothing of it is kept on any of them or anywhere else, and the size of what passes says nothing of what is said.
+- **Memory is cleaned up at once.** Buffers are overwritten after use, addresses of files in memory are taken back, and connections are closed when the session ends. Nothing is left to be cleaned up later, and nothing is called temporary that could stay.
+- **Files are streamed and not gathered.** The one exception is a receiver who chooses downloads in place of a folder: then a file is held until it is whole, and within a limit ([What must stay true](docs/INVARIANTS.md)).
+- **Nothing personal where the system keeps it.** A pop-up and the title of the tab say only what kind of thing has arrived, never a name or a message, and pop-ups close when the person is back.
+- **No reason for a browser to tell anybody.** The page asks for no spelling check, no suggested words and nothing to be filled in. It tells a browser's translator to leave out what people send, and takes back what whoever delivers the page would have a browser report.
+- **Code by others is looked at first** for anything it would store.
 
-Atonashi will **NEVER**:
+## What it will never become
 
-- Persist embeddings, summaries, or AI-generated metadata
-- Store semantic analysis beyond the active session
-- Build permanent knowledge graphs from user content
-- Cache previews or thumbnails after session end
-- Allow any intelligence layer to outlive its source data
+- Something that has to remember in order to work.
+- Something that grows by giving up one of these rules.
+- Something that follows, profiles or recognises the people who use it.
+- A place where one needs an identity or an account to meet somebody or to share something.
 
-**Understanding may precede transfer. But understanding must die with the transfer.**
+## Six questions for every idea
 
----
+1. Does it have to store anything of a person's?
+2. Does it need to know who somebody is?
+3. Does it send their data through a server? Only introducing two devices and the relay above are allowed.
+4. Does anything of it stay after the session?
+5. Could whoever runs Atonashi get at what people send through it?
+6. Does it leave a trace of what was sent?
 
-### V. EPHEMERAL BY DEFAULT
+One yes, and it is not built.
 
-Atonashi will **NEVER**:
+## Changing this page
 
-- Create permanent rooms or channels
-- Issue links that do not expire
-- Allow users to disable expiration
-- Preserve session state across restarts
-- Implement "remember me" or session persistence
+It may be changed to protect people better: less data, shorter lives, fewer gaps. No change may take a promise back.
 
-**Forgetting is enforced, not optional. Expiration is mandatory, not configurable.**
-
----
-
-## Engineering Constraints
-
-### Architecture
-
-- **Prefer WebRTC peer-to-peer** for all data transfer
-- **Servers exist only for signaling, connection coordination, and the relay**
-- **No server may read, keep, or inspect file bytes.** Where two devices cannot reach each other
-  directly, one hides its address, or a browser has no WebRTC (Stage 46), Atonashi's relay
-  (Stage 43) passes their connection on: each
-  message is sealed end to end before it leaves a device, held only while it is passed on, and
-  cannot be read, changed, dropped or replayed without the connection ending
-- **End-to-end encryption is mandatory**, not optional
-- **Wherever the server runs, it keeps nothing.** On Cloudflare (Stage 35) every room lives in
-  one Durable Object's memory; its storage, the cache and every storage binding stay unused,
-  and the zero-memory scan fails on any of them
-- **No address says who meets whom.** Whoever delivers the site can write down the addresses it is
-  asked for, and Cloudflare does. So nothing that names a room or a connection goes into one
-  (Stage 56): what a link says stands behind the `#`, which browsers never send
-- **What a file says about the person goes only if they choose.** A photo's or video's
-  location is removed before sending unless they untick it (Stage 35)
-- **A sealed file is the person's own.** It is made and opened on the device (Stage 45): no
-  server sees the file or its words, and Atonashi keeps neither, as with any file the person saves
-- **A sealed note never reaches a server.** It is made and opened on the device and travels in
-  the link's fragment (Stage 46), which browsers never send; the page takes it out of the
-  address bar once read, and holds it only while it is on the screen. It ends a day, a week or a
-  month after it was made, as its maker chose, and no choice is without an end (Stage 54)
-- **A call is never recorded.** Talk live (Stage 46) goes between the devices in it as WebRTC
-  media, or, where they cannot reach each other directly, through Atonashi's relay, sealed on the
-  device like all that passes there (Stage 49). Nothing of it is kept on any of the devices or
-  anywhere else, and the size of what passes says nothing of what is said
-
-### Memory Discipline
-
-- **Explicitly zero buffers** after use
-- **Revoke object URLs** immediately after consumption
-- **Tear down connections deterministically** on session end
-- **Enforce backpressure** to prevent memory accumulation
-- **Never buffer entire files in memory**—stream only
-
-### Code Hygiene
-
-- **No global state** that persists user data
-- **No lazy cleanup**—destruction must be immediate and verified
-- **No "temporary" storage** that could become permanent
-- **Audit all dependencies** for storage side effects
-- **Nothing personal where the system keeps it.** Pop-ups and the tab's title say only what
-  kind of thing arrived, never a name or a message, and pop-ups close when the person is back
-  (Stage 35)
-- **No reason for a browser to tell anybody.** The page asks for no spelling check, no suggested
-  words and nothing to be filled in, tells a browser's translator to leave out what people send, and
-  takes back what whoever carries the page would have a browser report (Stage 54)
-
----
-
-## Product Constraints
-
-Atonashi will **NEVER**:
-
-- Add features that require persistence to function
-- Implement convenience features that dilute zero-memory guarantees
-- Optimize for growth metrics at the cost of principles
-- Add analytics that track, profile, or fingerprint users
-- Build social features that require identity
-- Create sharing features that require accounts
-
----
-
-## The Litmus Test
-
-Before any feature is approved, it must answer:
-
-1. **Does this require storing user data?** → Reject
-2. **Does this require user identity?** → Reject
-3. **Does this route data through servers?** → Reject unless unavoidable for signaling
-4. **Does this persist beyond the session?** → Reject
-5. **Can the operator access user data through this?** → Reject
-6. **Does this create a trace of what was transferred?** → Reject
-
-If the answer to any question is "yes," the feature is unconstitutional.
-
----
-
-
-## Amendments
-
-This manifesto may only be amended to:
-
-- Strengthen privacy guarantees
-- Reduce data exposure
-- Improve ephemeral enforcement
-- Close architectural loopholes
-
-No amendment may weaken any guarantee in this document.
-
----
-
-## Closing Declaration
-
-Atonashi is not a file sharing service with privacy features.
-
-Atonashi is an ephemeral transport layer that refuses to remember.
-
-The absence of memory is not a limitation. It is the product.
-
-**When Atonashi forgets, it is working as designed.**
-
----
-
-*This document is constitutional law. All code, features, and architectural decisions must comply.*
+Atonashi is not a file sharing service with some privacy added. It is a way from one device to another that refuses to remember. When it forgets, it works.
