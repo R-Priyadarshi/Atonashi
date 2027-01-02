@@ -15,7 +15,7 @@ import { entriesToSend } from './details-check.js';
 import { sendTargets, getPageSendGate } from './devices.js';
 import { heldWanted, heldGateOptions, printKinds, showKinds, sendSeenOnce } from './seen-once.js';
 import { OFFER_SETTLED_TEXT } from './offers.js';
-import { launchOutboundBatch } from '../link/outbound.js';
+import { launchOutboundBatch } from '../link/outbound-batch.js';
 import { peerSupportsOffers, offerBatch } from '../link/offering.js';
 
 // What the sending device says once the receipt is in, by what the receiver did with the

@@ -9,7 +9,7 @@ import { resetPassphraseVerification } from './passphrase-proof.js';
 import { clearOutboundTransfers } from './receipts.js';
 import { clearConnectGuidance } from './connecting.js';
 import { linkGone } from './recovery.js';
-import { resetOutboundQueue } from './outbound.js';
+import { resetOutboundQueue } from './outbound-batch.js';
 import { clearResumeState } from './resuming.js';
 import { clearOffers } from './offering.js';
 

@@ -29,7 +29,7 @@ import {
 import { getSendGateState } from './ready.js';
 import { linkKeying, deriveOutboundKey } from './keys.js';
 import { STOPPED_THERE, outboundWindow, dropOutbound, sendPeerAbort } from './receipts.js';
-import { launchOutboundBatch } from './outbound.js';
+import { launchOutboundBatch } from './outbound-batch.js';
 import { resumeInterruptedNow } from './resuming.js';
 
 export function peerSupportsOffers(link) {
@@ -150,7 +150,7 @@ async function deliverOffer(link, offer) {
   offer.resend = false;
   // Test-only: known before its first frame goes out, so the harness can tell an offer's
   // frames from those of the files it tampers with.
-  if (IS_E2E && E2E_STATE) E2E_STATE.offerTransferIds = [...(E2E_STATE.offerTransferIds || []), key];
+  if (E2E_STATE) E2E_STATE.offerTransferIds = [...(E2E_STATE.offerTransferIds || []), key];
   offer.row.setStatus('Waiting for the other device to accept');
   // Tracked like a transfer, so that flow control, the answer and a refusal find it.
   link.outboundTransfers.set(key, {

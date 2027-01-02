@@ -1,34 +1,26 @@
 /**
- * Sends a file, and keeps the others waiting for their turn.
+ * Sends a file to one other device, or a message, or something to be seen once: from its first byte read
+ * here until the other device has all of it.
  */
 
 import { AtonashiSender } from '../sender.js';
 import { createFileId } from '../resume.js';
 import { RateMeter } from '../tally.js';
-import { IS_E2E } from '../app/address.js';
 import { page } from '../app/state.js';
 import { E2E_STATE } from '../app/test-state.js';
 import {
-  formatBytes, sanitizeRelativeTransferPath, getOutboundEntryDisplayName, getOutboundBatchRoot,
-  buildOutboundBatchTitle, hexId,
+  formatBytes, sanitizeRelativeTransferPath, getOutboundEntryDisplayName, hexId,
 } from '../app/format.js';
-import { addActivity, setStatus } from '../app/activity.js';
-import {
-  createTransferLedgerEntry, createTransferLedgerTransfer, updateTransferLedgerTransfer,
-} from '../app/transfer-log.js';
-import {
-  sendPace, outboundTally, syncTransferWakeLock, scheduleOverallRender,
-} from '../app/progress.js';
+import { addActivity } from '../app/activity.js';
+import { updateTransferLedgerTransfer } from '../app/transfer-log.js';
+import { sendPace, outboundTally, syncTransferWakeLock } from '../app/progress.js';
 import { renderStateStrip } from '../app/dashboard.js';
 import { addTransferRow } from '../app/transfer-row.js';
-import { inferOutboundSource } from '../app/chosen-files.js';
-import {
-  describeReceiverRefusal, LINK_LOST_TEXT, MAX_CONCURRENT_OUTBOUND,
-} from '../app/sending.js';
+import { describeReceiverRefusal, LINK_LOST_TEXT } from '../app/sending.js';
 import { VIEW_LIMITS } from '../app/seen-once.js';
 import { relayPace } from '../app/live-line.js';
 import { receiptWaitMs, canPreview } from './frames.js';
-import { linkKeying, deriveOutboundKey } from './keys.js';
+import { deriveOutboundKey } from './keys.js';
 import { watchFingerprint, fingerprintOwn } from './fingerprint-exchange.js';
 import {
   STOPPED_THERE, peerConfirmsAll, outboundWindow, showUnconfirmed, dropOutbound,
@@ -36,44 +28,18 @@ import {
 import { holdText } from './app-frames.js';
 import { registerOutboundResumable } from './resuming.js';
 
-export async function startOutboundTransfer(link, entry, { weight, keying, markE2E = false, ledgerTransfer = null, resume = null, text = null, view = false, once = false } = {}) {
-  const file = entry && entry.file ? entry.file : entry;
-  if (!file) return false;
-  // A message, or a photo to see once (or a video, a recording or
-  // a text, `view` saying which): shown on the other device, never kept there, and never
-  // continued after a drop.
-  const inline = text !== null || !!view;
-  const seenOnce = view ? (VIEW_LIMITS[view] ? view : 'photo') : (text !== null && once ? 'message' : '');
-
-  const relativePath = sanitizeRelativeTransferPath(entry && entry.relativePath);
-  const displayName = getOutboundEntryDisplayName(entry && entry.file ? entry : { file });
-  const totalBytes = Number(file.size) || 0;
-
-  // A resumed transfer is the same file (same id, same row) continuing from
-  // the point the receiver confirmed. `sentBytes` below counts this transfer only; the
-  // row shows the whole file.
-  const fileId = resume && resume.fileId ? resume.fileId : createFileId();
-  const resumeFrom = resume
-    ? Math.max(0, Math.min(totalBytes, Math.floor(Number(resume.offset) || 0)))
-    : 0;
-  const startSessionEpoch = page.sessionEpoch;
-  // The device this file is for: the one connected when it was sent.
-  const peerToken = resume ? resume.peerToken : link.peerSessionToken;
-  let paused = false;
-
-  const row = resume && resume.row ? resume.row : addTransferRow({
-    direction: 'out',
-    title: seenOnce === 'message' ? 'Message to read once' : displayName,
-    device: link,
-    ours: text !== null,
-  });
-  // What is sent to be seen once is not shown here either.
-  if (text !== null && !once) row.setMessage(text);
+// Says whether all of it was handed over. `resume`: the rest of a file that was cut off. `text`: a message,
+// which `once` makes one to be read once. `view`: what kind of thing to be seen once it is.
+export async function startOutboundTransfer(link, entry, options) {
+  const transfer = createOutbound(link, entry, options);
+  const { row, text, inline, file } = transfer;
+  // What is sent to be read once is not shown here either.
+  if (text !== null && !transfer.seenOnce) row.setMessage(text);
   // Things to see once go one after another, and the connection may be lost under the first.
   if (!link.transportOpen) {
     row.setStatus('Not sent');
     row.setOutcome(LINK_LOST_TEXT, { warn: true });
-    if (ledgerTransfer) updateTransferLedgerTransfer(ledgerTransfer, { state: 'cancelled', detail: LINK_LOST_TEXT });
+    updateTransferLedgerTransfer(transfer.ledgerTransfer, { state: 'cancelled', detail: LINK_LOST_TEXT });
     return false;
   }
 
@@ -82,465 +48,406 @@ export async function startOutboundTransfer(link, entry, { weight, keying, markE
   syncTransferWakeLock();
   // The title says "Transferring…" from here on, as it does when a file comes in.
   renderStateStrip();
-  addActivity('transfer', resume
-    ? `Continuing to send ${displayName}, from ${formatBytes(resumeFrom)} of ${formatBytes(totalBytes)}`
-    : `Sending: ${displayName} (${formatBytes(file.size || 0)})`);
-  if (resume && E2E_STATE) {
-    E2E_STATE.resumedOutboundCount = (E2E_STATE.resumedOutboundCount || 0) + 1;
-    E2E_STATE.lastOutboundResumeOffset = resumeFrom;
-  }
-  if (ledgerTransfer) {
-    updateTransferLedgerTransfer(ledgerTransfer, {
-      title: displayName,
-      totalBytes: totalBytes || 0,
-      state: 'sending',
-      detail: `Sending ${displayName}`,
-    });
-  }
-  let sentBytes = 0;
-  let shownPct = totalBytes > 0 ? Math.floor((resumeFrom / totalBytes) * 100) : 0;
-  let lastPct = null;
-  const speedMeter = new RateMeter();
-  let lastSpeedTs = 0;
-  let cancelled = false;
-  let arrived = false;
-
-  if (!inline && !resume && canPreview(file.type, totalBytes)) row.setThumbnail(file);
-  if (!inline) watchFingerprint(link, fileId, row);
-
-  // Reading a file runs ahead of a slow connection by megabytes. So the row, its speed and the
-  // list in Advanced count what the other device confirms, where it confirms all it has as it
-  // goes, and elsewhere what was read.
-  const confirms = peerConfirmsAll(link);
-  const showMoved = (moved) => {
-    row.setBytes(resumeFrom + moved);
-    if (ledgerTransfer) updateTransferLedgerTransfer(ledgerTransfer, { bytes: resumeFrom + moved });
-
-    const held = !inline && holdText(link);
-    const now = performance.now();
-    if (!held && now - lastSpeedTs >= 250) {
-      lastSpeedTs = now;
-      speedMeter.sample(now, moved);
-      const bps = speedMeter.rate();
-      if (bps > 0) row.setSpeed(`${formatBytes(bps)}/s`);
-    }
-
-    if (cancelled || totalBytes < 1) return;
-    shownPct = Math.min(100, Math.floor(((resumeFrom + moved) / totalBytes) * 100));
-    // A message goes in one piece, so its row has no bar, here or on the other device.
-    if (text === null) row.setProgress(shownPct);
-    if (shownPct === lastPct) return;
-    lastPct = shownPct;
-    row.setStatus(`${held || (resume ? 'Continuing' : 'Sending')} · ${shownPct}%`);
-  };
-
-  const srcReader = (resumeFrom > 0 ? file.slice(resumeFrom) : file).stream().getReader();
-  const stream = new ReadableStream({
-    async pull(controller) {
-      let readResult;
-      try {
-        readResult = await srcReader.read();
-      } catch (err) {
-        try { controller.error(err); } catch {}
-        try { srcReader.releaseLock(); } catch {}
-        return;
-      }
-
-      const { done, value } = readResult;
-      if (done) {
-        controller.close();
-        try { srcReader.releaseLock(); } catch {}
-        return;
-      }
-
-      const u8 = value instanceof Uint8Array ? value : new Uint8Array(value);
-      sentBytes += u8.byteLength;
-      if (markE2E && E2E_STATE) E2E_STATE.sentBytes = sentBytes;
-      if (IS_E2E && E2E_STATE) E2E_STATE.sentTotalBytes += u8.byteLength;
-      if (!confirms) showMoved(sentBytes);
-
-      controller.enqueue(u8);
-    },
-
-    cancel() {
-      try {
-        const p = srcReader.cancel();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-      } catch {}
-      try { srcReader.releaseLock(); } catch {}
-    },
-  });
-
-  // What the receiver needs to show how far the whole run has got (client/tally.js).
-  const runNow = ledgerTransfer && outboundTally.has(ledgerTransfer) ? outboundTally.snapshot() : null;
-
-  // Holds this transfer's key so the receipt can be opened with it later.
-  const keyHolder = { key: null };
-  const localSender = new AtonashiSender(link.transport, {
-    weight,
-    ...(keying ? {
-      deriveKey: async (id) => {
-        keyHolder.key = await deriveOutboundKey(link, keying, id);
-        return keyHolder.key;
-      },
-    } : null),
-    ...outboundWindow(link, inline),
-    // A message or a photo to see once is too small to hold back. Through
-    // the relay, a file leaves a call or a screen its room.
-    ...(inline ? null : { paused: !!holdText(link), pace: { delay: (bytes) => Math.max(sendPace.delay(bytes), relayPace(link.transport)?.delay(bytes) ?? 0), get piece() { return relayPace(link.transport)?.piece; } } }),
-    meta: {
-      // A photo to see once goes without its name: there is nothing to save it under.
-      name: view ? null : (file.name || null),
-      type: file.type || null,
-      // Always stated, zero included: the receiver checks what it got against it. For a
-      // resumed transfer it is what this transfer carries; `total` is the whole file.
-      size: totalBytes - resumeFrom,
-      path: relativePath || null,
-      fid: fileId,
-      ...(text !== null ? { kind: 'text', ...(once ? { once: true } : null) } : null),
-      ...(view ? { kind: 'view', show: seenOnce } : null),
-      // The offer the other device accepted this file under.
-      ...(entry && entry.offerId ? { offer: entry.offerId } : null),
-      ...(resume ? { off: resumeFrom, total: totalBytes } : null),
-      ...(runNow && runNow.runId
-        ? { run: runNow.runId, runFiles: runNow.joined, runBytes: runNow.grossBytes }
-        : null),
-    },
-  });
-  link.activeSenders.add(localSender);
-
-  // Held on either device, the sender waits and the row says why.
-  const showHold = () => {
-    const by = holdText(link);
-    localSender.setPaused(!!by);
-    if (cancelled || arrived) return;
-    row.setStatus(`${by || (resume ? 'Continuing' : 'Sending')} · ${shownPct}%`);
-    if (by) row.setSpeed('');
-  };
-
-  row.setStatus(resume ? 'Continuing' : 'Sending');
-  if (!inline && holdText(link)) showHold();
-  row.setCancel(() => {
-    cancelled = true;
-    row.setStatus('Stopping');
-    if (ledgerTransfer) {
-      updateTransferLedgerTransfer(ledgerTransfer, {
-        state: 'cancelling',
-        detail: `Cancelling ${displayName}`,
-      });
-    }
-    try { localSender.cancel('Transfer cancelled by sender'); } catch {}
-  });
-
-  const showWhole = (status) => {
-    arrived = true;
-    row.setBytes(totalBytes || sentBytes);
-    if (totalBytes > 0 && text === null) row.setProgress(100);
-    row.setSpeed('');
-    row.setStatus(status);
-    if (ledgerTransfer) updateTransferLedgerTransfer(ledgerTransfer, { bytes: totalBytes || sentBytes });
-  };
-  // Handed over is not arrived. A device that confirms all it has is waited for, and the row
-  // counts on until then.
-  const showHandedOver = () => {
-    const tracked = link.outboundTransfers.get(transferKey);
-    if (confirms && tracked && tracked.share.bytes > 0) return;
-    showWhole(tracked ? 'Sent · waiting for the other device to confirm' : 'Sent');
-  };
-
-  // Start immediately so transferId is assigned synchronously.
-  const startPromise = localSender.start(stream);
-  const transferId = localSender.transferId;
-  const transferKey = transferId ? hexId(transferId) : null;
-  const clearOutboundTracking = () => {
-    if (!transferKey) return;
-    const tracked = link.outboundTransfers.get(transferKey);
-    if (tracked && tracked.receiptTimer) {
-      try { clearTimeout(tracked.receiptTimer); } catch {}
-      tracked.receiptTimer = null;
-    }
-    dropOutbound(link, transferKey);
-  };
-  if (transferKey) {
-    link.outboundTransfers.set(transferKey, {
-      row,
-      sender: localSender,
-      receiptTimer: null,
-      delivered: false,
-      ledgerTransfer,
-      // What a genuine receipt has to match.
-      encrypted: !!keying,
-      keyHolder,
-      getSentBytes: () => sentBytes,
-      // Enough to continue this file if the link drops before the receipt.
-      // A message is not continued after a drop; it is short enough to send again.
-      resumeInfo: !inline ? { fileId, entry, totalBytes, weight, resumeFrom, peerToken } : null,
-      seenOnce,
-      share: localSender.share,
-      onConfirmed: !confirms ? null : (entry) => {
-        showMoved(entry.share.confirmedBytes);
-        if (!entry.sender) showHandedOver();
-      },
-      showHold: inline ? null : showHold,
-    });
-  }
+  announce(transfer);
+  if (!inline && !transfer.resumed && canPreview(file.type, transfer.totalBytes)) row.setThumbnail(file);
+  if (!inline) watchFingerprint(link, transfer.fileId, row);
 
   try {
-    await startPromise;
-
-    // The receiver refused or stopped this transfer while the last of it was going out.
-    // The send finished all the same, but nothing was delivered: settle it below like
-    // any other refusal instead of calling it sent.
-    if (!cancelled && localSender.cancelReason) throw new Error(String(localSender.cancelReason));
-
-    if (cancelled) {
-      showWhole('Cancelled');
-      addActivity('warn', `Stopped: ${displayName}`);
-      if (ledgerTransfer) {
-        updateTransferLedgerTransfer(ledgerTransfer, {
-          state: 'cancelled',
-          detail: `Cancelled ${displayName}`,
-        });
-      }
-      if (E2E_STATE) E2E_STATE.lastOutboundOutcome = 'sender-cancelled';
-      clearOutboundTracking();
-      return false;
-    }
-
-    let awaitingReceipt = false;
-    if (transferKey) {
-      const entry = link.outboundTransfers.get(transferKey);
-      if (entry) {
-        // Release sender reference after successful send; keep row only until receipt or timeout.
-        entry.sender = null;
-        awaitingReceipt = true;
-
-        const receiptTimeoutMs = receiptWaitMs();
-        const expire = () => {
-          const cur = link.outboundTransfers.get(transferKey);
-          if (!cur) return;
-          if (!cur.delivered) {
-            // A pause on either device holds the receipt back too. So does, on a slow
-            // connection, all that is still on its way ahead of it.
-            const wait = holdText(link) ? receiptTimeoutMs : Math.max(link.holdEndedAt, link.confirmedAt) + receiptTimeoutMs - performance.now();
-            if (wait > 0) {
-              cur.receiptTimer = setTimeout(expire, wait);
-              return;
-            }
-            showUnconfirmed(link, cur, transferKey);
-          }
-          dropOutbound(link, transferKey);
-          renderStateStrip();
-        };
-        entry.receiptTimer = setTimeout(expire, receiptTimeoutMs);
-      }
-    }
-
-    showHandedOver();
-    if (ledgerTransfer) {
-      updateTransferLedgerTransfer(ledgerTransfer, {
-        state: awaitingReceipt ? 'awaiting-receipt' : 'sent',
-        detail: awaitingReceipt
-          ? `Waiting for the other device to confirm ${displayName}`
-          : `Sent ${displayName}`,
-      });
-    }
-    addActivity('transfer', awaitingReceipt
-      ? `Sent: ${displayName}, waiting for the other device to confirm`
-      : `Sent: ${displayName}`);
-    if (IS_E2E && E2E_STATE) E2E_STATE.sentDoneCount = (E2E_STATE.sentDoneCount || 0) + 1;
-    if (!inline) fingerprintOwn(link, fileId, file);
-    return true;
+    await handOver(transfer);
+    const { cancelled, sender } = transfer;
+    // The receiver refused or stopped it while the last of it was going out. All of it went, but nothing
+    // was delivered: settled below like any other refusal, instead of being called sent.
+    if (!cancelled && sender.cancelReason) throw new Error(String(sender.cancelReason));
+    if (cancelled) endCancelledLate(transfer);
+    else endHandedOver(transfer);
+    return !cancelled;
   } catch (err) {
-    const cancellationReason = String(localSender.cancelReason || '').trim();
-    const receiverCancelled = cancellationReason === STOPPED_THERE;
-
-    // Cut off by the link, not stopped by anybody. Keep what is needed to
-    // continue from the point the receiver confirmed, while this session lasts.
-    if (!cancelled && !cancellationReason && localSender.linkLost && !inline
-      && page.sessionEpoch === startSessionEpoch && page.activeRoomId) {
-      clearOutboundTracking();
-      paused = true;
-      registerOutboundResumable(link, {
-        fileId,
-        entry,
-        totalBytes,
-        weight,
-        row,
-        ledgerTransfer,
-        offset: resumeFrom + localSender.share.confirmedBytes,
-        peerToken,
-      });
-      return false;
-    }
-
-    if (cancelled || cancellationReason) {
-      const state = receiverCancelled ? 'receiver-cancelled' : 'cancelled';
-      const refusal = receiverCancelled ? describeReceiverRefusal(localSender.peerAbortReason) : null;
-      const status = refusal ? refusal.status : 'Cancelled';
-      row.setStatus(status);
-      row.setProgress(-1);
-      row.setSpeed('');
-      if (refusal) row.setOutcome(refusal.outcome, { warn: true });
-      addActivity('warn', refusal ? `The other device did not take ${displayName}` : `Stopped: ${displayName}`);
-      if (ledgerTransfer) {
-        updateTransferLedgerTransfer(ledgerTransfer, {
-          bytes: totalBytes || sentBytes,
-          state,
-          detail: receiverCancelled
-            ? `The other device did not take ${displayName}`
-            : `Cancelled ${displayName}`,
-        });
-      }
-      if (E2E_STATE) {
-        E2E_STATE.lastOutboundOutcome = receiverCancelled
-          ? 'receiver-cancelled'
-          : 'sender-cancelled';
-      }
-      clearOutboundTracking();
-      return false;
-    }
-
-    row.setStatus(localSender.linkLost ? 'Not sent' : 'Failed');
-    row.setSpeed('');
-    if (localSender.linkLost) row.setOutcome(LINK_LOST_TEXT, { warn: true });
-    addActivity('warn', `Not sent: ${displayName} (${err && err.message ? err.message : 'send failed'})`);
-    if (ledgerTransfer) {
-      updateTransferLedgerTransfer(ledgerTransfer, {
-        bytes: totalBytes || sentBytes,
-        state: 'aborted',
-        detail: `Not sent: ${displayName}`,
-      });
-    }
-    if (IS_E2E && E2E_STATE) E2E_STATE.sentAbortCount = (E2E_STATE.sentAbortCount || 0) + 1;
-    if (IS_E2E && E2E_STATE && !E2E_STATE.error) {
-      const detail = err && err.message ? err.message : 'send failed';
-      const name = displayName || 'unknown';
-      E2E_STATE.error = `send failed (${name}): ${detail}`;
-    }
-
-    clearOutboundTracking();
+    endUnsent(transfer, err);
     return false;
   } finally {
-    link.activeSenders.delete(localSender);
+    link.activeSenders.delete(transfer.sender);
     // A paused transfer keeps the Cancel button registerOutboundResumable() gave it.
-    if (!paused) row.setCancel(null);
+    if (!transfer.paused) row.setCancel(null);
     page.liveTransferCount = Math.max(0, page.liveTransferCount - 1);
     link.ownLiveTransfers = Math.max(0, link.ownLiveTransfers - 1);
     renderStateStrip();
   }
 }
 
-// Resolves with a token once a slot is free, or with null if the connection the file
-// was queued for has gone in the meantime.
-export function acquireOutboundSlot(link) {
-  if (!link.transportOpen) return Promise.resolve(null);
-  const epoch = link.outboundQueueEpoch;
-  if (link.outboundRunning < MAX_CONCURRENT_OUTBOUND) {
-    link.outboundRunning += 1;
-    return Promise.resolve(epoch);
-  }
-  return new Promise((resolve) => {
-    link.outboundWaiters.push(() => resolve(epoch === link.outboundQueueEpoch ? epoch : null));
-  });
-}
+function createOutbound(link, entry, {
+  weight, keying, ledgerTransfer, resume = null, text = null, view = '', once = false, markE2E = false,
+}) {
+  const { file } = entry;
+  const displayName = getOutboundEntryDisplayName(entry);
+  const totalBytes = Number(file.size) || 0;
+  const resumeFrom = resume ? Math.max(0, Math.min(totalBytes, Math.floor(Number(resume.offset) || 0))) : 0;
+  let seenOnce = text !== null && once ? 'message' : '';
+  if (view) seenOnce = VIEW_LIMITS[view] ? view : 'photo';
 
-export function releaseOutboundSlot(link, token) {
-  // A slot from an earlier connection is no longer counted.
-  if (token === null || token !== link.outboundQueueEpoch) return;
-  const next = link.outboundWaiters.shift();
-  if (next) next();
-  else link.outboundRunning = Math.max(0, link.outboundRunning - 1);
-}
-
-// The peer link is gone: nothing that was waiting may be sent to whoever connects next.
-export function resetOutboundQueue(link) {
-  link.outboundQueueEpoch += 1;
-  link.outboundRunning = 0;
-  const waiting = link.outboundWaiters.splice(0);
-  for (const wake of waiting) wake();
-}
-
-// Sends a batch: a few files at a time, each with its own row, all in one run.
-export async function launchOutboundBatch(link, files, { weight, peerToken }) {
-  setStatus(files.length === 1 ? 'Sending 1 file' : `Sending ${files.length} files`);
-
-  const keying = linkKeying(link);
-  const source = inferOutboundSource(files);
-  const totalBytes = files.reduce((sum, current) => {
-    const file = current && current.file ? current.file : null;
-    return sum + Math.max(0, Number(file && file.size) || 0);
-  }, 0);
-  const batchRoot = source === 'folder' ? getOutboundBatchRoot(files) : '';
-  // A new run, unless the previous one is still going: then these files join it.
-  if (outboundTally.snapshot().open === 0) outboundTally.reset(createFileId());
-  const ledgerEntry = createTransferLedgerEntry({
-    direction: 'out',
-    source,
-    count: files.length,
+  return {
+    link,
+    entry,
+    file,
+    weight,
+    keying,
+    ledgerTransfer,
+    displayName,
     totalBytes,
-    title: buildOutboundBatchTitle(files, source),
-    detail: source === 'folder'
-      ? (batchRoot ? `Sending the folder ${batchRoot}` : 'Sending a folder')
-      : (files.length === 1 ? 'Sending 1 file' : `Sending ${files.length} files`),
+    // A message, or something to be seen once: shown on the other device, never kept there, and never
+    // continued after the connection broke off.
+    inline: text !== null || !!view,
+    text,
+    view,
+    seenOnce,
+
+    // The rest of a file is the same file, with the same id and the same row, from the point the other
+    // device confirmed. What is sent is counted for this transfer only; the row shows the whole file.
+    fileId: (resume && resume.fileId) || createFileId(),
+    resumed: !!resume,
+    resumeFrom,
+    // The device this file is for: the one connected when it was sent.
+    peerToken: resume ? resume.peerToken : link.peerSessionToken,
+    sessionEpoch: page.sessionEpoch,
+
+    row: (resume && resume.row) || addTransferRow({
+      direction: 'out',
+      title: seenOnce === 'message' ? 'Message to read once' : displayName,
+      device: link,
+      ours: text !== null,
+    }),
+    doing: resume ? 'Continuing' : 'Sending',
+    percent: totalBytes > 0 ? Math.floor((resumeFrom / totalBytes) * 100) : 0,
+    percentSaid: null,
+    meter: new RateMeter(),
+    speedShownAt: 0,
+
+    sender: null,
+    key: '', // what it is called on the connection
+    keyHolder: { key: null }, // what it is encrypted with, so that its receipt can be opened later
+    confirms: peerConfirmsAll(link),
+    sentBytes: 0,
+    cancelled: false, // by the person here
+    arrived: false,
+    paused: false,
+    markE2E, // the one whose bytes the tests count
+  };
+}
+
+function announce(transfer) {
+  const { displayName, totalBytes, resumed, resumeFrom } = transfer;
+  addActivity('transfer', resumed
+    ? `Continuing to send ${displayName}, from ${formatBytes(resumeFrom)} of ${formatBytes(totalBytes)}`
+    : `Sending: ${displayName} (${formatBytes(totalBytes)})`);
+  updateTransferLedgerTransfer(transfer.ledgerTransfer, {
+    title: displayName,
+    totalBytes,
+    state: 'sending',
+    detail: `Sending ${displayName}`,
   });
+  if (!resumed || !E2E_STATE) return;
+  E2E_STATE.resumedOutboundCount = (E2E_STATE.resumedOutboundCount || 0) + 1;
+  E2E_STATE.lastOutboundResumeOffset = resumeFrom;
+}
 
-  // Start transfers on a new task so the click handler returns immediately,
-  // even when many files are queued.
-  const tasks = files.map((entry, i) => new Promise((resolve) => {
-    const displayName = getOutboundEntryDisplayName(entry);
-    const transfer = createTransferLedgerTransfer(ledgerEntry, {
-      title: displayName,
-      totalBytes: Number(entry && entry.file && entry.file.size) || 0,
-      state: 'queued',
-    });
-    outboundTally.join(transfer);
-    setTimeout(async () => {
-      const slot = await acquireOutboundSlot(link);
-      if (slot === null && link.linkRecoveryActive && page.activeRoomId) {
-        // Queued or about to start when the link dropped: it starts once the connection is back.
-        registerOutboundResumable(link, {
-          fileId: createFileId(),
-          entry,
-          totalBytes: Number(entry && entry.file && entry.file.size) || 0,
-          weight,
-          ledgerTransfer: transfer,
-          offset: 0,
-          peerToken,
-        });
-        resolve(false);
+/* ---------- Handing it over ---------- */
+
+// Settles once all of it has been handed to the connection.
+function handOver(transfer) {
+  const { link, row, inline } = transfer;
+  const sender = createSender(transfer);
+  transfer.sender = sender;
+  link.activeSenders.add(sender);
+  row.setStatus(transfer.doing);
+  if (!inline && holdText(link)) showHold(transfer);
+  row.setCancel(() => cancelOutbound(transfer));
+  const handedOver = sender.start(readOut(transfer));
+  transfer.key = hexId(sender.transferId);
+  follow(transfer);
+  return handedOver;
+}
+
+function createSender(transfer) {
+  const { link, keying, keyHolder, inline } = transfer;
+  return new AtonashiSender(link.transport, {
+    weight: transfer.weight,
+    ...(keying && {
+      deriveKey: async (id) => {
+        keyHolder.key = await deriveOutboundKey(link, keying, id);
+        return keyHolder.key;
+      },
+    }),
+    ...outboundWindow(link, inline),
+    // What is shown and not saved is too small to hold back.
+    ...(!inline && { paused: !!holdText(link), pace: paceOf(link) }),
+    meta: describeOutbound(transfer),
+  });
+}
+
+// A file keeps to the speed limit, and through the relay it leaves a call or a screen its room.
+function paceOf(link) {
+  return {
+    delay: (bytes) => Math.max(sendPace.delay(bytes), relayPace(link.transport)?.delay(bytes) ?? 0),
+    get piece() { return relayPace(link.transport)?.piece; },
+  };
+}
+
+// What the other device is told of it before its first byte.
+function describeOutbound(transfer) {
+  const { entry, file, text, view, seenOnce, totalBytes, resumed, resumeFrom, ledgerTransfer } = transfer;
+  // To show there how far the whole run has got (client/tally.js).
+  const run = outboundTally.has(ledgerTransfer) ? outboundTally.snapshot() : null;
+  return {
+    // Something to be seen once goes without its name: there is nothing to save it under.
+    name: view ? null : (file.name || null),
+    type: file.type || null,
+    // Always stated, zero included: the receiver checks what it got against it. For the rest of a file it
+    // is what this transfer carries; `total` is the whole file.
+    size: totalBytes - resumeFrom,
+    path: sanitizeRelativeTransferPath(entry.relativePath),
+    fid: transfer.fileId,
+    ...(text !== null && { kind: 'text', ...(seenOnce && { once: true }) }),
+    ...(view && { kind: 'view', show: seenOnce }),
+    // The offer the other device accepted this file under.
+    ...(entry.offerId && { offer: entry.offerId }),
+    ...(resumed && { off: resumeFrom, total: totalBytes }),
+    ...(run && run.runId && { run: run.runId, runFiles: run.joined, runBytes: run.grossBytes }),
+  };
+}
+
+// The file, counted as it is read.
+function readOut(transfer) {
+  const { file, resumeFrom } = transfer;
+  const reader = (resumeFrom > 0 ? file.slice(resumeFrom) : file).stream().getReader();
+  return new ReadableStream({
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (done) {
+        controller.close();
         return;
       }
-      if (slot === null) {
-        updateTransferLedgerTransfer(transfer, {
-          state: 'cancelled',
-          detail: `Not sent: the connection ended before ${displayName} was started`,
-        });
-        resolve(false);
-        return;
+      transfer.sentBytes += value.byteLength;
+      if (E2E_STATE) {
+        if (transfer.markE2E) E2E_STATE.sentBytes = transfer.sentBytes;
+        E2E_STATE.sentTotalBytes += value.byteLength;
       }
-      try {
-        resolve(await startOutboundTransfer(link, entry, {
-          weight,
-          keying,
-          markE2E: IS_E2E && i === 0,
-          ledgerTransfer: transfer,
-        }));
-      } catch {
-        resolve(false);
-      } finally {
-        releaseOutboundSlot(link, slot);
-      }
-    }, 0);
-  }));
-  scheduleOverallRender({ now: true });
-  const results = await Promise.all(tasks);
+      if (!transfer.confirms) showMoved(transfer, transfer.sentBytes);
+      controller.enqueue(value);
+    },
+    cancel() {
+      reader.cancel().catch(() => {});
+    },
+  });
+}
 
-  const ok = results.filter(Boolean).length;
-  const fail = results.length - ok;
-  if (fail > 0 && (link.linkRecoveryActive || link.outboundResumables.size > 0)) {
-    setStatus('Connection lost. Paused transfers continue once the other device is back.');
-    return;
+// For as long as the other device may still say something of it (receipts.js).
+function follow(transfer) {
+  const { link, row, ledgerTransfer, sender, inline } = transfer;
+  const { fileId, entry, totalBytes, weight, resumeFrom, peerToken } = transfer;
+  link.outboundTransfers.set(transfer.key, {
+    row,
+    sender,
+    receiptTimer: null,
+    delivered: false,
+    ledgerTransfer,
+    // What a genuine receipt has to match.
+    encrypted: !!transfer.keying,
+    keyHolder: transfer.keyHolder,
+    getSentBytes: () => transfer.sentBytes,
+    // Enough to continue this file if the connection breaks off before the receipt. A message is not
+    // continued: it is short enough to send again.
+    resumeInfo: inline ? null : { fileId, entry, totalBytes, weight, resumeFrom, peerToken },
+    seenOnce: transfer.seenOnce,
+    share: sender.share,
+    onConfirmed: !transfer.confirms ? null : (tracked) => {
+      showMoved(transfer, tracked.share.confirmedBytes);
+      if (!tracked.sender) showHandedOver(transfer);
+    },
+    showHold: inline ? null : () => showHold(transfer),
+  });
+}
+
+function unfollow(transfer) {
+  const { link, key } = transfer;
+  const tracked = link.outboundTransfers.get(key);
+  if (tracked) clearTimeout(tracked.receiptTimer);
+  dropOutbound(link, key);
+}
+
+function cancelOutbound(transfer) {
+  transfer.cancelled = true;
+  transfer.row.setStatus('Stopping');
+  updateTransferLedgerTransfer(transfer.ledgerTransfer, {
+    state: 'cancelling',
+    detail: `Cancelling ${transfer.displayName}`,
+  });
+  transfer.sender.cancel('Transfer cancelled by sender');
+}
+
+/* ---------- What its row says ---------- */
+
+// Reading a file runs ahead of a slow connection by megabytes. So the row, its speed and the list in
+// Advanced count what the other device confirms, where it confirms all it has as it goes, and elsewhere
+// what was read.
+function showMoved(transfer, moved) {
+  const { link, row, totalBytes, meter } = transfer;
+  const there = transfer.resumeFrom + moved;
+  row.setBytes(there);
+  updateTransferLedgerTransfer(transfer.ledgerTransfer, { bytes: there });
+
+  const held = !transfer.inline && holdText(link);
+  const now = performance.now();
+  if (!held && now - transfer.speedShownAt >= 250) {
+    transfer.speedShownAt = now;
+    meter.sample(now, moved);
+    const bps = meter.rate();
+    if (bps > 0) row.setSpeed(`${formatBytes(bps)}/s`);
   }
-  setStatus(fail === 0 ? 'Sent' : `${ok} sent, ${fail} not sent`);
+
+  if (transfer.cancelled || totalBytes < 1) return;
+  transfer.percent = Math.min(100, Math.floor((there / totalBytes) * 100));
+  // A message goes in one piece, so its row has no bar, here or on the other device.
+  if (transfer.text === null) row.setProgress(transfer.percent);
+  if (transfer.percent === transfer.percentSaid) return;
+  transfer.percentSaid = transfer.percent;
+  row.setStatus(`${held || transfer.doing} · ${transfer.percent}%`);
+}
+
+// Held on either device, the sender waits and the row says why.
+function showHold(transfer) {
+  const { row } = transfer;
+  const held = holdText(transfer.link);
+  transfer.sender.setPaused(!!held);
+  if (transfer.cancelled || transfer.arrived) return;
+  row.setStatus(`${held || transfer.doing} · ${transfer.percent}%`);
+  if (held) row.setSpeed('');
+}
+
+function showWhole(transfer, status) {
+  const { row, totalBytes, sentBytes } = transfer;
+  transfer.arrived = true;
+  row.setBytes(totalBytes || sentBytes);
+  if (totalBytes > 0 && transfer.text === null) row.setProgress(100);
+  row.setSpeed('');
+  row.setStatus(status);
+  updateTransferLedgerTransfer(transfer.ledgerTransfer, { bytes: totalBytes || sentBytes });
+}
+
+// Handed over is not arrived. A device that confirms all it has is waited for, and the row counts on until
+// then.
+function showHandedOver(transfer) {
+  const tracked = transfer.link.outboundTransfers.get(transfer.key);
+  if (transfer.confirms && tracked && tracked.share.bytes > 0) return;
+  showWhole(transfer, tracked ? 'Sent · waiting for the other device to confirm' : 'Sent');
+}
+
+/* ---------- How it ends ---------- */
+
+function endHandedOver(transfer) {
+  const { displayName } = transfer;
+  const awaited = awaitReceipt(transfer);
+  showHandedOver(transfer);
+  updateTransferLedgerTransfer(transfer.ledgerTransfer, {
+    state: awaited ? 'awaiting-receipt' : 'sent',
+    detail: awaited ? `Waiting for the other device to confirm ${displayName}` : `Sent ${displayName}`,
+  });
+  addActivity('transfer', awaited
+    ? `Sent: ${displayName}, waiting for the other device to confirm`
+    : `Sent: ${displayName}`);
+  if (E2E_STATE) E2E_STATE.sentDoneCount = (E2E_STATE.sentDoneCount || 0) + 1;
+  if (!transfer.inline) fingerprintOwn(transfer.link, transfer.fileId, transfer.file);
+}
+
+// The other device has so long to say that it has all of it. Says whether that is still waited for.
+function awaitReceipt({ link, key }) {
+  const tracked = link.outboundTransfers.get(key);
+  if (!tracked) return false;
+  tracked.sender = null;
+  const most = receiptWaitMs();
+  const expire = () => {
+    if (!link.outboundTransfers.has(key)) return;
+    if (!tracked.delivered) {
+      // A pause on either device holds the receipt back too. So does, on a slow connection, all that is
+      // still on its way ahead of it.
+      const wait = holdText(link) ? most : Math.max(link.holdEndedAt, link.confirmedAt) + most - performance.now();
+      if (wait > 0) {
+        tracked.receiptTimer = setTimeout(expire, wait);
+        return;
+      }
+      showUnconfirmed(link, tracked, key);
+    }
+    dropOutbound(link, key);
+    renderStateStrip();
+  };
+  tracked.receiptTimer = setTimeout(expire, most);
+  return true;
+}
+
+// Stopped here, when all of it had gone already.
+function endCancelledLate(transfer) {
+  const { displayName } = transfer;
+  showWhole(transfer, 'Cancelled');
+  addActivity('warn', `Stopped: ${displayName}`);
+  updateTransferLedgerTransfer(transfer.ledgerTransfer, { state: 'cancelled', detail: `Cancelled ${displayName}` });
+  if (E2E_STATE) E2E_STATE.lastOutboundOutcome = 'sender-cancelled';
+  unfollow(transfer);
+}
+
+function endUnsent(transfer, err) {
+  const { link, sender, cancelled } = transfer;
+  const stopped = String(sender.cancelReason || '').trim();
+  unfollow(transfer);
+  // By the connection, and not stopped by anybody: what is needed to continue from the point the other
+  // device confirmed is kept for as long as this session lasts.
+  if (!cancelled && !stopped && sender.linkLost && !transfer.inline
+    && page.sessionEpoch === transfer.sessionEpoch && page.activeRoomId) {
+    transfer.paused = true;
+    registerOutboundResumable(link, {
+      fileId: transfer.fileId,
+      entry: transfer.entry,
+      totalBytes: transfer.totalBytes,
+      weight: transfer.weight,
+      row: transfer.row,
+      ledgerTransfer: transfer.ledgerTransfer,
+      offset: transfer.resumeFrom + sender.share.confirmedBytes,
+      peerToken: transfer.peerToken,
+    });
+  } else if (cancelled || stopped) {
+    sayStopped(transfer, stopped === STOPPED_THERE);
+  } else {
+    sayFailed(transfer, err && err.message ? err.message : 'send failed');
+  }
+}
+
+// Here, or `there`, where the other device may have said why.
+function sayStopped(transfer, there) {
+  const { row, displayName } = transfer;
+  const refusal = there ? describeReceiverRefusal(transfer.sender.peerAbortReason) : null;
+  row.setStatus(refusal ? refusal.status : 'Cancelled');
+  row.setProgress(-1);
+  row.setSpeed('');
+  if (refusal) row.setOutcome(refusal.outcome, { warn: true });
+  addActivity('warn', refusal ? `The other device did not take ${displayName}` : `Stopped: ${displayName}`);
+  updateTransferLedgerTransfer(transfer.ledgerTransfer, {
+    bytes: transfer.totalBytes || transfer.sentBytes,
+    state: there ? 'receiver-cancelled' : 'cancelled',
+    detail: there ? `The other device did not take ${displayName}` : `Cancelled ${displayName}`,
+  });
+  if (E2E_STATE) E2E_STATE.lastOutboundOutcome = there ? 'receiver-cancelled' : 'sender-cancelled';
+}
+
+function sayFailed(transfer, why) {
+  const { row, displayName } = transfer;
+  const { linkLost } = transfer.sender;
+  row.setStatus(linkLost ? 'Not sent' : 'Failed');
+  row.setSpeed('');
+  if (linkLost) row.setOutcome(LINK_LOST_TEXT, { warn: true });
+  addActivity('warn', `Not sent: ${displayName} (${why})`);
+  updateTransferLedgerTransfer(transfer.ledgerTransfer, {
+    bytes: transfer.totalBytes || transfer.sentBytes,
+    state: 'aborted',
+    detail: `Not sent: ${displayName}`,
+  });
+  if (!E2E_STATE) return;
+  E2E_STATE.sentAbortCount = (E2E_STATE.sentAbortCount || 0) + 1;
+  E2E_STATE.error ||= `send failed (${displayName}): ${why}`;
 }

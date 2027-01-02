@@ -45,7 +45,7 @@ import {
   startLinkLiveness, linkGone, handleTransportEnded, beginLinkRecovery, endLinkRecovery,
   giveUpLinkRecovery, scheduleRecoveryOffer,
 } from './recovery.js';
-import { resetOutboundQueue } from './outbound.js';
+import { resetOutboundQueue } from './outbound-batch.js';
 import { scheduleOfferReaskCheck, settleForeignInboundOffers } from './offering.js';
 import { initReceiver } from './inbound.js';
 

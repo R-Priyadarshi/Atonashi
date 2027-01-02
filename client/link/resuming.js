@@ -19,7 +19,8 @@ import { getSendGateState } from './ready.js';
 import { linkKeying } from './keys.js';
 import { dropOutbound } from './receipts.js';
 import { endLinkRecovery } from './recovery.js';
-import { startOutboundTransfer, acquireOutboundSlot, releaseOutboundSlot } from './outbound.js';
+import { startOutboundTransfer } from './outbound.js';
+import { acquireOutboundSlot, releaseOutboundSlot } from './outbound-batch.js';
 import { hasOffersToResend, resendOutboundOffers } from './offering.js';
 
 function peerSupportsResume(link) {

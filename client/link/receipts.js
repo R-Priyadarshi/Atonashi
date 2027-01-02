@@ -11,7 +11,6 @@ import { encryptReceipt, decryptReceipt } from '../crypto.js';
 import {
   peerSupportsFeature, FEATURE_FLOW_CONTROL, FEATURE_CONFIRMS, FEATURE_TEXT,
 } from '../capabilities.js';
-import { IS_E2E } from '../app/address.js';
 import { page } from '../app/state.js';
 import { E2E_STATE } from '../app/test-state.js';
 import { _dec, _enc, formatBytes, hexId } from '../app/format.js';
@@ -233,7 +232,7 @@ async function handleOutboundControlFrame(link, frame, type) {
         entry.sender.cancel(STOPPED_THERE, { notifyPeer: false });
       }
     } catch {}
-    if (IS_E2E && E2E_STATE) {
+    if (E2E_STATE) {
       E2E_STATE.sentAbortCount = (E2E_STATE.sentAbortCount || 0) + 1;
       E2E_STATE.lastOutboundOutcome = 'receiver-cancelled';
     }
@@ -360,7 +359,7 @@ async function handleOutboundControlFrame(link, frame, type) {
     addActivity('receipt', `Delivered: ${sentName(link, entry, key)}`);
     entry.delivered = true;
     page.sessionFinishedTransfers += 1;
-    if (IS_E2E && E2E_STATE) {
+    if (E2E_STATE) {
       E2E_STATE.deliveredCount = (E2E_STATE.deliveredCount || 0) + 1;
       if (sink === 'saved') E2E_STATE.deliveredSavedCount = (E2E_STATE.deliveredSavedCount || 0) + 1;
       if (sink === 'download') E2E_STATE.deliveredDownloadCount = (E2E_STATE.deliveredDownloadCount || 0) + 1;
