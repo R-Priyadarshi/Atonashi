@@ -1,14 +1,11 @@
 {
-  "name": "atonashi-premium-dashboard",
+  "name": "atonashi-landing",
   "private": true,
   "license": "UNLICENSED",
-  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "build:embed": "vite build --config vite.embed.config.js && node scripts/prerender.mjs",
-    "preview": "vite preview",
+    "build": "vite build && node scripts/prerender.mjs",
     "check:prerender": "node scripts/prerender.mjs --check"
   },
   "dependencies": {
@@ -16,8 +13,6 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "@types/react": "^18.3.14",
-    "@types/react-dom": "^18.3.3",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.49",

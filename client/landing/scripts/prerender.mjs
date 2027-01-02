@@ -2,8 +2,8 @@
 // running any script: by search engines, by link previews, by anything that only reads HTML.
 // In the browser, React takes that HTML over (src/embed.jsx).
 //
-// `npm run build:embed` runs this right after building the bundle, so the two cannot drift
-// apart. `node scripts/prerender.mjs --check` only says whether index.html is up to date.
+// `npm run build` runs this right after building the bundle, so the two cannot drift apart.
+// `npm run check:prerender` only says whether index.html is up to date.
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +19,7 @@ const ROOT_LINE = /^([ \t]*)<div id="landing-react-root"([^>]*)>.*<\/div>[ \t]*$
 const { createServer } = await import('vite');
 const vite = await createServer({
   root: projectRoot,
-  configFile: resolve(projectRoot, 'vite.embed.config.js'),
+  configFile: resolve(projectRoot, 'vite.config.js'),
   logLevel: 'error',
   appType: 'custom',
   server: { middlewareMode: true, hmr: false, ws: false },
@@ -46,7 +46,7 @@ const next = html.replace(ROOT_LINE, (line, indent, attributes) => `${indent}<di
 
 if (process.argv.includes('--check')) {
   if (next !== html) {
-    console.error('index.html: the landing page HTML is out of date. Run npm run build:embed.');
+    console.error('index.html: the landing page HTML is out of date. Run npm run build.');
     process.exit(1);
   }
   console.log('index.html: the landing page HTML is up to date.');

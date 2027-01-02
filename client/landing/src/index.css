@@ -16,7 +16,7 @@
  * `:where()` keeps their original low specificity, so every later rule in this
  * file still overrides them exactly as it did before.
  */
-.landing-title:where(.atonashi-premium-landing *) {
+.landing-title:where(.atonashi-landing *) {
   margin: 0px;
   font-family: "Sora", system-ui, sans-serif;
   font-size: clamp(2.1rem, 4vw, 3.5rem);
@@ -25,7 +25,7 @@
   color: rgba(16, 30, 42, 0.98);
 }
 
-.landing-button:where(.atonashi-premium-landing *) {
+.landing-button:where(.atonashi-landing *) {
   text-decoration: none;
   border-radius: 999px;
   border: 1px solid transparent;
@@ -37,19 +37,19 @@
   transition: transform 120ms, box-shadow 120ms, border-color 120ms, background 120ms;
 }
 
-.landing-button-primary:where(.atonashi-premium-landing *) {
+.landing-button-primary:where(.atonashi-landing *) {
   color: rgba(255, 255, 255, 0.96);
   background: linear-gradient(120deg, rgb(17, 79, 105), rgb(21, 111, 131));
   border-color: rgba(17, 79, 105, 0.55);
 }
 
-.landing-button-secondary:where(.atonashi-premium-landing *) {
+.landing-button-secondary:where(.atonashi-landing *) {
   color: rgba(121, 48, 26, 0.95);
   border-color: rgba(173, 79, 44, 0.38);
   background: rgba(173, 79, 44, 0.1);
 }
 
-h2:where(.atonashi-premium-landing *) {
+h2:where(.atonashi-landing *) {
   margin: 0px;
   font-size: 0.82rem;
   font-weight: 700;
@@ -58,26 +58,26 @@ h2:where(.atonashi-premium-landing *) {
   color: rgba(17, 79, 105, 0.92);
 }
 
-h3:where(.atonashi-premium-landing *) {
+h3:where(.atonashi-landing *) {
   margin: 0px 0px 10px;
   font-size: 0.96rem;
   font-weight: 650;
   letter-spacing: 0.01em;
 }
 
-.grid:where(.atonashi-premium-landing *) {
+.grid:where(.atonashi-landing *) {
   display: grid;
   grid-template-columns: 1fr;
   gap: 12px;
 }
 
 @media (min-width: 1280px) {
-  .grid:where(.atonashi-premium-landing *) {
+  .grid:where(.atonashi-landing *) {
     grid-template-columns: 1fr 1fr;
   }
 }
 
-button:where(.atonashi-premium-landing *) {
+button:where(.atonashi-landing *) {
   padding: 10px 13px;
   border-radius: 10px;
   border: 1px solid rgba(27, 27, 36, 0.16);
@@ -88,19 +88,19 @@ button:where(.atonashi-premium-landing *) {
   transition: border-color 120ms, background 120ms;
 }
 
-button:disabled:where(.atonashi-premium-landing *) {
+button:disabled:where(.atonashi-landing *) {
   cursor: not-allowed;
   opacity: 0.48;
 }
 
 @media (max-width: 860px) {
-  .landing-title:where(.atonashi-premium-landing *) {
+  .landing-title:where(.atonashi-landing *) {
     font-size: clamp(1.8rem, 8vw, 2.4rem);
   }
 }
 
 @media (max-width: 560px) {
-  button:where(.atonashi-premium-landing *) {
+  button:where(.atonashi-landing *) {
     width: 100%;
   }
 }
@@ -563,7 +563,7 @@ button:disabled:where(.atonashi-premium-landing *) {
     text-wrap: pretty;
   }
 
-  /* Stage 44: the Privacy and Terms pages, a full tap tall. */
+  /* The Privacy and Terms pages, a full tap tall. */
   .landing-footer-link {
     display: inline-flex;
     min-height: 2.75rem;

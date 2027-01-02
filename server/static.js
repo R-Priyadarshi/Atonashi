@@ -1,15 +1,13 @@
 /**
- * ATONASHI — Static Client Files (shared by the app server and the dev runners)
+ * The files of the page, for the app server and both dev runners
  *
- * One resolver for every entry point, so a path-handling fix lands everywhere.
+ * What a path means is decided here alone, so a fix lands everywhere. A request that makes no sense
+ * is answered with 400, 404 or 405 and never with an error of the server. Only what belongs to the
+ * page can be reached: no tests, no sources of the landing page, no dotfiles, no unknown kinds of
+ * file.
  *
- * GUARANTEES:
- * - Never throws: every malformed request becomes a 400/404/405 response.
- * - Read-only: no disk writes, no request logging.
- * - Serves only the shipped browser app. Tests, build sources, dotfiles and
- *   unknown file types under client/ are not reachable.
- * - Needs nothing but Node itself: scripts/verify-live.cjs loads this file as it was in
- *   earlier commits, on its own.
+ * It needs nothing but Node itself: scripts/verify-live.cjs loads this file as it was in earlier
+ * commits, on its own.
  */
 
 const fs = require('fs');
@@ -30,7 +28,7 @@ const CONTENT_TYPES = new Map([
 ]);
 
 // Source and test material that lives next to the app but is not part of it.
-const PRIVATE_TOP_LEVEL = new Set(['test', 'premium-dashboard', 'node_modules']);
+const PRIVATE_TOP_LEVEL = new Set(['test', 'landing', 'node_modules']);
 
 // Files for search engines, served by these names at the top and nowhere else. Other text and
 // XML files under client/ (licences, notes) stay unreachable.
@@ -48,7 +46,7 @@ const APP_FILES = new Map([
   ['manifest.webmanifest', 'application/manifest+json; charset=utf-8'],
 ]);
 
-// The Privacy and Terms pages (Stage 44), at /privacy and /terms exactly, the addresses
+// The Privacy and Terms pages, at /privacy and /terms exactly, the addresses
 // Cloudflare Pages gives privacy.html and terms.html.
 const PAGES = new Map([
   ['/privacy', 'privacy.html'],
@@ -84,7 +82,6 @@ function resolveStaticFile(rootDir, rawUrl) {
 
   // Control characters (NUL included) are never part of a legitimate asset
   // path, and NUL makes fs calls throw synchronously.
-  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(pathname)) return { status: 400 };
   if (pathname.includes('\\')) return { status: 400 };
   if (!pathname.startsWith('/')) return { status: 400 };

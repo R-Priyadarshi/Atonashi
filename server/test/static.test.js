@@ -1,3 +1,9 @@
+/**
+ * Which files a visitor gets
+ *
+ * Those of the page and no others, whatever the path looks like.
+ */
+
 const assert = require('assert');
 const path = require('path');
 
@@ -63,9 +69,9 @@ function testHidesEverythingThatIsNotTheApp() {
   for (const hidden of [
     '/test/run-all.js',
     '/test/memory.test.js',
-    '/premium-dashboard/src/App.jsx',
-    '/premium-dashboard/package.json',
-    '/premium-dashboard/node_modules/react/index.js',
+    '/landing/src/App.jsx',
+    '/landing/package.json',
+    '/landing/node_modules/react/index.js',
     '/package.json',
     '/.env',
     '/.git/config',
@@ -115,7 +121,7 @@ function testServesSearchFilesByNameOnly() {
     '/fonts/sitemap.xml',
     '/notes.txt',
     '/feed.xml',
-    '/premium-dashboard/robots.txt',
+    '/landing/robots.txt',
     '/.robots.txt',
   ]) {
     assert.strictEqual(status(hidden), 404, `${hidden} should not be served`);
@@ -136,14 +142,14 @@ function testServesTheAppManifestByNameOnly() {
     '/other.webmanifest',
     '/manifest.json',
     '/package.json',
-    '/premium-dashboard/manifest.webmanifest',
+    '/landing/manifest.webmanifest',
     '/.manifest.webmanifest',
   ]) {
     assert.strictEqual(status(hidden), 404, `${hidden} should not be served`);
   }
 }
 
-// Stage 44: the Privacy and Terms pages at the addresses Cloudflare Pages gives them, and at
+// The Privacy and Terms pages at the addresses Cloudflare Pages gives them, and at
 // no other short name.
 function testServesThePrivacyAndTermsPages() {
   for (const [url, file] of [

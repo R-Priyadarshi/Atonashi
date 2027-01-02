@@ -51,7 +51,7 @@ export default function App({ onLaunchDashboard, scrollToSection }) {
   }, [onLaunchDashboard, scroll]);
 
   return (
-    <div ref={rootRef} className="landing-root atonashi-premium-landing">
+    <div ref={rootRef} className="landing-root atonashi-landing">
       <Shades />
       <LandingNav onLaunchDashboard={launchDashboard} scrollToSection={scroll} />
 
