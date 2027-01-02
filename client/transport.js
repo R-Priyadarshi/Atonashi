@@ -47,6 +47,10 @@ const ANSWERS_AT_ONCE = answersAtOnce(globalThis.navigator?.userAgent);
 // How long a description for a QR code may wait for this device's addresses.
 const GATHER_WAIT_MS = 5000;
 
+// How long the device that was called waits for the first message before its channel counts as open
+// without one (_bindChannel).
+const FIRST_MESSAGE_WAIT_MS = 1000;
+
 // How long to wait before each new try at a description the browser refused (_startOver).
 const START_OVER_WAITS_MS = [250, 1000];
 
@@ -314,7 +318,7 @@ class AtonashiTransport {
 
       this.pc.ondatachannel = (e) => {
         this.channel = e.channel;
-        this._bindChannel();
+        this._bindChannel({ called: true });
       };
 
       // An offer from the device that made the room wins over one of this device's own that is
@@ -377,8 +381,8 @@ class AtonashiTransport {
     return this.destroyed || this.pc !== pc ? null : pc.localDescription;
   }
 
-  // A last small frame, ahead of anything queued, from a page about to drop the connection
-  // (a goodbye with no server to carry it). True once the browser has taken it.
+  // A small frame ahead of anything queued: the greeting that opens the connection, or a last one from a
+  // page about to drop it (a goodbye with no server to carry it). True once the browser has taken it.
   sendAtOnce(frame) {
     if (this.destroyed || !this.channel || this.channel.readyState !== 'open') return false;
     try {
@@ -793,25 +797,37 @@ class AtonashiTransport {
     this._bindChannel();
   }
 
-  _bindChannel() {
+  /**
+   * `called`: the other device made this channel. Chrome can say that such a channel is open a moment
+   * before it is, and loses without a word what is sent in that moment: on a busy computer in one of 200
+   * connections. The other device speaks as soon as its own end is open, so its first message shows that
+   * this end is open too.
+   */
+  _bindChannel({ called = false } = {}) {
+    const { channel } = this;
+    let open = false;
+    const opened = () => {
+      if (open || this.channel !== channel) return;
+      open = true;
+      this._emit('open');
+    };
+
     this.channel.binaryType = 'arraybuffer';
 
     // Set threshold for onbufferedamountlow event
     this.channel.bufferedAmountLowThreshold = BUFFER_LOW_THRESHOLD;
 
-    this.channel.onopen = () => {
-      this._emit('open');
-    };
-
-    this.channel.onclose = () => {
-      this._emit('close');
+    // A called channel that ends before a word came was open all the same: the other device starts over,
+    // and the page waits for its next offer, as after any connection that is lost.
+    const ended = (type, what) => {
+      if (called) opened();
+      this._emit(type, what);
       this.destroy();
     };
 
-    this.channel.onerror = (err) => {
-      this._emit('error', err);
-      this.destroy();
-    };
+    this.channel.onopen = called ? () => { setTimeout(opened, FIRST_MESSAGE_WAIT_MS); } : opened;
+    this.channel.onclose = () => ended('close');
+    this.channel.onerror = (err) => ended('error', err);
 
     // Resume sending when buffer drains below threshold
     this.channel.onbufferedamountlow = () => {
@@ -823,6 +839,7 @@ class AtonashiTransport {
     };
 
     this.channel.onmessage = (e) => {
+      opened();
       // Frames are binary. Anything else is dropped: a text message handed to
       // `new Uint8Array(string)` is read as a length, so "1000000000" would
       // allocate a gigabyte.

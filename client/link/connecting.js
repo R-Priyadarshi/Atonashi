@@ -78,6 +78,9 @@ function createTransport(link, { withoutServer = false } = {}) {
   }, 0);
   link.transport.onOpen = () => {
     link.transportOpen = true;
+    // The first frame on the channel, before anything is drawn: the device that was called waits for it
+    // (transport.js), and the passphrase proof below is bound to both nonces.
+    sendLinkHello(link);
     link.sideTries = 0;
     link.flow.through(link.transport.relay, link.pageBeside);
     if (link.transport.relay) link.relayLimitReached = false;
@@ -112,8 +115,6 @@ function createTransport(link, { withoutServer = false } = {}) {
     startLinkLiveness(link);
     startRouteProbe(link);
     showSecurityCode(link, link.transport);
-    // First frame on the channel: the passphrase proof below is bound to both nonces.
-    sendLinkHello(link);
     // A device that holds its transfers says so to every device it connects to.
     if (page.transfersPaused) sendAppFrame(link, { type: 'pause', payload: { on: true } });
     maybeSendPassphraseHandshake(link, 'transport open').catch(() => {});
@@ -376,6 +377,9 @@ function isFreshConnectionOffer(link, sdp) {
 }
 
 export async function startConnection(link) {
+  // An offer that was to follow in a moment would only cut this one short (scheduleRecoveryOffer).
+  clearTimeout(link.recoveryOfferTimer);
+  link.recoveryOfferTimer = null;
   createTransport(link);
   if (startsRelayed(link)) {
     requestRelay(link, relayReason());

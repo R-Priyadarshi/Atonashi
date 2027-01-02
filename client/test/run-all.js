@@ -32,6 +32,7 @@ import { runNearbyTest } from './nearby.test.js';
 import { runOfferTest } from './offer.test.js';
 import { runLivenessTest } from './liveness.test.js';
 import { runTransportStartOverTest } from './transport.start-over.test.js';
+import { runTransportFirstMessageTest } from './transport.first-message.test.js';
 import { runCpaceTest } from './cpace.test.js';
 import { runJoinCodeTest } from './join-code.test.js';
 import { runMediaDetailsTest } from './media-details.test.js';
@@ -104,6 +105,7 @@ async function main() {
   await runOfferTest();
   await runLivenessTest();
   await runTransportStartOverTest();
+  await runTransportFirstMessageTest();
   await runCpaceTest();
   await runJoinCodeTest();
   await runMediaDetailsTest();

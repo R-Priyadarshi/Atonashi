@@ -6,6 +6,7 @@ Newest first. Until 27 December 2026 the app was called Ephera.
 
 - The page can be used sooner: its files are fetched side by side, and three large parts that nobody needs at once follow when it has started.
 - The app's code, one file of 19,000 lines until now, is a file for each part.
+- Fixed: two devices with the same passphrase were, in rare cases, told that it does not match. Chrome can lose the first thing that is said on a new connection. The device that was called now waits until it has heard the other one.
 - Fixed: the row of a small file sometimes never said **Same on both devices**, although the file was the same.
 
 ## 2 January 2027

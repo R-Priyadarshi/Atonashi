@@ -5770,7 +5770,27 @@ async function run() {
     // fingerprint for a file. With an older Atonashi there is neither, and files still go.
     async function runQuantumSafeScenario() {
       const label = 'quantum-safe';
-      const pair = await connectPair({ label, guestCtxOptions: { acceptDownloads: true } });
+      // The guest's browser loses what is sent on its channel before anything has come in, as Chrome now and
+      // then does when it is busy.
+      const pair = await connectPair({
+        label,
+        guestCtxOptions: { acceptDownloads: true },
+        guestInit: () => {
+          const heard = new WeakSet();
+          const { get, set } = Object.getOwnPropertyDescriptor(RTCDataChannel.prototype, 'onmessage');
+          Object.defineProperty(RTCDataChannel.prototype, 'onmessage', {
+            get,
+            set(take) {
+              this.addEventListener('message', () => heard.add(this), { once: true });
+              set.call(this, take);
+            },
+          });
+          const { send } = RTCDataChannel.prototype;
+          RTCDataChannel.prototype.send = function sendOnceHeard(frame) {
+            if (heard.has(this)) send.call(this, frame);
+          };
+        },
+      });
       try {
         for (const page of [pair.host, pair.guest]) {
           await page.waitForFunction(
@@ -6395,6 +6415,72 @@ async function run() {
         try { await lastCtx.close(); } catch {}
       }
       console.log(`--- E2E (${label}) PASS: a paused transfer is not continued to a different device ---`);
+    }
+
+    // A new device joins while the first one is about to offer the lost connection again, and the
+    // first one does so just as the new device's channel has opened, without having said a word on it.
+    async function runStartsOverScenario() {
+      const label = 'starts-over';
+      const hostInit = () => {
+        const { setTimeout: wait, clearTimeout: forget } = window;
+        // The page makes its next offer 750 ms after a loss. Here it waits until a new channel has opened,
+        // and is made then even if the page has taken it back: an older version of the page does not.
+        window.setTimeout = (what, ms, ...rest) => {
+          if (ms !== 750) return wait(what, ms, ...rest);
+          window.__e2eAgain = what;
+          return -1;
+        };
+        window.clearTimeout = (id) => {
+          if (id === -1) window.__e2eTakenBack = true;
+          else forget(id);
+        };
+        const opens = Object.getOwnPropertyDescriptor(RTCDataChannel.prototype, 'onopen');
+        Object.defineProperty(RTCDataChannel.prototype, 'onopen', {
+          ...opens,
+          set(opened) {
+            opens.set.call(this, opened && ((event) => {
+              const again = window.__e2eAgain;
+              window.__e2eAgain = null;
+              if (again) wait(again, 200);
+              else opened(event);
+            }));
+          },
+        });
+      };
+      const guestInit = () => {
+        const given = Object.getOwnPropertyDescriptor(RTCPeerConnection.prototype, 'ondatachannel');
+        Object.defineProperty(RTCPeerConnection.prototype, 'ondatachannel', {
+          ...given,
+          set(take) {
+            given.set.call(this, take && ((event) => {
+              // Chrome says both, the error first.
+              for (const end of ['error', 'close']) {
+                event.channel.addEventListener(end, () => { window.__e2eCutShort ??= window.__atonashiE2E.transportOpen !== true; });
+              }
+              take(event);
+            }));
+          },
+        });
+      };
+      const { host, guest, hostCtx, guestCtx, roomId, roomJoinKey } = await connectPair({ label, hostInit });
+      const otherCtx = await newContext();
+      await otherCtx.addInitScript(guestInit);
+      const other = await otherCtx.newPage();
+
+      try {
+        console.log(`--- E2E (${label}): the first device starts over just as a new one's channel has opened ---`);
+        await vanish(guest, guestCtx);
+        await host.waitForFunction(() => typeof window.__e2eAgain === 'function', null, { timeout: 10_000 });
+        await other.goto(`${appBaseUrl}/index.html?e2e=1&role=join#${new URLSearchParams({ roomId, roomJoinKey, passphrase: 'e2e-passphrase' })}`, { waitUntil: 'domcontentloaded' });
+        await waitLinkVerified(host, other);
+        if (!(await other.evaluate(() => window.__e2eCutShort))) throw new Error('The new device had heard the first one before its channel closed, so this run did not exercise the case');
+        if (!(await host.evaluate(() => window.__e2eTakenBack))) throw new Error('The first device kept its next offer, which would cut short the one the new device just got');
+      } finally {
+        for (const ctx of [hostCtx, guestCtx, otherCtx]) {
+          try { await ctx.close(); } catch {}
+        }
+      }
+      console.log(`--- E2E (${label}) PASS: the new device waits for the next offer, and the two are connected ---`);
     }
 
     // Runs in the page before the app: a stand-in for the Screen Wake Lock API that counts.
@@ -14830,6 +14916,7 @@ async function run() {
       await runResumeRefusedScenario();
       await runResumeImposterScenario();
       await runResumeOtherDeviceScenario();
+      await runStartsOverScenario();
       await runWakeLockScenario();
       await runOverallProgressScenario();
       await runTextMessageScenario();
@@ -15283,6 +15370,7 @@ async function run() {
     await runResumeRefusedScenario();
     await runResumeImposterScenario();
     await runResumeOtherDeviceScenario();
+    await runStartsOverScenario();
     await runWakeLockScenario();
     await runOverallProgressScenario();
     await runTextMessageScenario();

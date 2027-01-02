@@ -251,9 +251,7 @@ export function directionKey(link, derive, direction) {
 
 export function sendLinkHello(link) {
   if (!link.transport || !link.transportOpen || !link.localLinkNonce) return;
-  const frame = encodeMetaFrame(makeHandshakeTransferId(), META_FLAG_HELLO, link.localLinkNonce);
-  if (!frame) return;
-  link.transport.send(frame).catch(() => {});
+  link.transport.sendAtOnce(encodeMetaFrame(makeHandshakeTransferId(), META_FLAG_HELLO, link.localLinkNonce));
 }
 
 export function handleInboundLinkHello(link, payload) {
