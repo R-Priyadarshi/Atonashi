@@ -27,6 +27,8 @@ function testServesShippedAssets() {
 
   for (const asset of [
     '/app.js',
+    '/app/call.js',
+    '/link/keys.js',
     '/session/SessionManager.js',
     '/vendor/jsQR.js',
     '/landing-react/landing-react.css',
@@ -79,6 +81,8 @@ function testHidesEverythingThatIsNotTheApp() {
     '/app.js.map',
     '/notes.txt',
     '/session',
+    '/app',
+    '/link/',
   ]) {
     assert.strictEqual(status(hidden), 404, `${hidden} must not be served`);
   }

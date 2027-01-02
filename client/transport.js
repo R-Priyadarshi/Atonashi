@@ -195,13 +195,13 @@ class AtonashiTransport {
       state: new Set(),
     };
 
-    // Backwards-compatible single callbacks (used by app.js / tests)
+    // One of each, for link/connecting.js and the tests.
     this.onChunk = null;
     this.onOpen = null;
     this.onClose = null;
     this.onError = null;
     this.onState = null;
-    // The connection has no description under way any more (app.js).
+    // The connection has no description under way any more (link/connecting.js).
     this.onSignalingStable = null;
 
     // Fair scheduling across concurrent sendStream() calls.

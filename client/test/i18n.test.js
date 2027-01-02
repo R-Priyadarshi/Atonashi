@@ -97,12 +97,14 @@ function testCatalogue() {
 }
 
 // The suites see only what happens in them, and a line for something rare has to read in Hindi too:
-// every whole text app.js writes as a line of activity, a state, an outcome or a step.
+// every whole text the page writes as a line of activity, a state, an outcome or a step.
 function testRareLines() {
-  const app = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const page = ['app/', 'link/'].map((folder) => new URL(`../${folder}`, import.meta.url))
+    .flatMap((folder) => fs.readdirSync(folder).map((file) => fs.readFileSync(new URL(file, folder), 'utf8')))
+    .join('\n');
   const t = translator(hindi.default, hindi.place, hindi.parts);
   const lines = new Set();
-  for (const [written] of app.matchAll(/\b(?:addActivity\(|setStatus\(|setOutcome\(|title: |detail: ).*/g)) {
+  for (const [written] of page.matchAll(/\b(?:addActivity\(|setStatus\(|setOutcome\(|title: |detail: ).*/g)) {
     // Not the pieces of a text put together from several: those are looked up whole.
     const whole = written.replace(/`(?:[^`\\]|\\.)*`/g, '');
     for (const [, text] of whole.matchAll(/'((?:[^'\\]|\\.)+)'/g)) {
@@ -110,7 +112,7 @@ function testRareLines() {
       lines.add(text.replace(/\\'/g, "'").replace(/\\u([0-9a-f]{4})/gi, (_, code) => String.fromCharCode(parseInt(code, 16))));
     }
   }
-  assert(lines.size > 250, `only ${lines.size} lines found in app.js`);
+  assert(lines.size > 250, `only ${lines.size} lines found`);
   equal([...lines].filter((line) => t(line) === line).join('\n'), '', 'lines with no Hindi');
 }
 

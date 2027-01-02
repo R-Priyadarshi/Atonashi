@@ -39,7 +39,7 @@ const jpeg = (n = 64) => {
   return bytes;
 };
 const base64 = (bytes) => btoa(String.fromCharCode(...bytes));
-// The receiving device's name for a file, as app.js derives it from the metadata.
+// The receiving device's name for a file, as the page derives it from the metadata (app/offers.js).
 const nameOf = (name, path) => path || name || '';
 
 function testRoundTrip() {

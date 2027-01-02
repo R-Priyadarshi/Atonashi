@@ -4,11 +4,11 @@
   // Runs before the page is drawn and decides what this visit needs first.
   //
   // A visit that goes straight to the dashboard (a join link, a dashboard link, a test page)
-  // gets no intro and does not fetch the landing page's script: app.js fetches that only if
+  // gets no intro and does not fetch the landing page's script: app/views.js fetches that only if
   // "About Atonashi" is pressed. Every other visit starts on the landing page, behind the
   // intro. Its script is asked for here, and on every visit the font of the headings, so that
-  // they arrive alongside everything else and not after it. app.js decides the same thing the same way
-  // (defaultDashboardView); the two must agree.
+  // they arrive alongside everything else and not after it. app/address.js decides the same thing the
+  // same way (defaultDashboardView); the two must agree.
   //
   // How a browser is driven makes no difference. Search engines read the page with automated
   // browsers, and they have to be shown what a person is shown.
@@ -136,7 +136,7 @@
   hint({ rel: 'preload', href: 'fonts/sora-latin-wght-normal.woff2', as: 'font', type: 'font/woff2', crossorigin: '' });
   if (opensDashboard) {
     // The landing page is in the HTML, so that it can be read without running anything. Keep
-    // it out of sight until app.js has put the dashboard in its place.
+    // it out of sight until app/views.js has put the dashboard in its place.
     root.classList.add('atonashi-opens-dashboard');
     return;
   }

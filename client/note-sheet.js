@@ -232,7 +232,7 @@ export class NoteSheet {
       : 'Paste the link you were sent, then type its words.';
     this.pasteBox.hidden = this.fromLink;
     this.pasteInput.disabled = this.busy;
-    // On a phone, Next leads from a link that is good to its words (app.js, "Enter").
+    // On a phone, Next leads from a link that is good to its words (app/quick-exit.js, "Enter").
     this.pasteInput.setAttribute('enterkeyhint', this.token && !this.refusal ? 'next' : 'done');
     this.openUntilEl.textContent = this.ends && !this.refusal ? `It can be opened until ${dateAndTime(this.ends)}.` : '';
     this.typed.setDisabled(this.busy);

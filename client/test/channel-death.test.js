@@ -63,7 +63,7 @@ async function runChannelDeathTest() {
   console.log('[Test] Simulating Transport Close...');
   transport.close();
 
-  // In the page app.js tells the sessions; here the test does.
+  // In the page link/connecting.js tells the sessions; here the test does.
   sessionManager.handleClose();
 
   // Wait for microtasks

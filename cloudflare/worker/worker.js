@@ -41,7 +41,7 @@ const CLOSING = 2;
 const CLOSED = 3;
 
 // A Worker cannot send a WebSocket ping, so the server's ping is a message, answered by
-// {"type":"pong"} (client/app.js answerServerPing).
+// {"type":"pong"} (client/app/server-line.js answerServerPing).
 const PING = JSON.stringify({ type: 'ping' });
 
 // Said to a socket that has stopped answering, as it is let go.

@@ -322,10 +322,14 @@ export class CircleGuest {
   /**
    * say(message), push(frame), buffered(): over the connection to the device that opened the room.
    * connect(side) → a connection to another guest; `side` is what it needs to know of the two.
+   * signal(l, payload): what the other one of the two says, for them to find each other.
+   * through(l, session): they talk through the device that opened the room from here on.
+   * reachable(l, yes): whether the other one can be told something now.
    * end(l, all): one is over, or `all` are. changed(): as above.
    */
-  constructor({ say, push, buffered, connect, end, changed }) {
-    Object.assign(this, { _say: say, _push: push, _buffered: buffered, _connect: connect, _end: end, _changed: changed });
+  constructor({ say, push, buffered, connect, signal, through, reachable, end, changed }) {
+    Object.assign(this, { _say: say, _push: push, _buffered: buffered, _changed: changed });
+    Object.assign(this, { _connect: connect, _signal: signal, _through: through, _reachable: reachable, _end: end });
     this.reset();
   }
 
@@ -390,7 +394,7 @@ export class CircleGuest {
     const other = this._others.get(id);
     if (!other || !other.link || !p || typeof p !== 'object') return;
     const { sdp, candidate, relay } = p;
-    other.link.takeSignal({ sdp, candidate, relay });
+    this._signal(other.link, { sdp, candidate, relay });
   }
 
   carried(frame) {
@@ -398,7 +402,7 @@ export class CircleGuest {
     if (!other || !other.link) return;
     if (kindOf(frame) === OPEN && !other.side.first) {
       const session = decoder.decode(bytesOf(frame));
-      if (ID.test(session)) other.link.goThrough(session);
+      if (ID.test(session)) this._through(other.link, session);
     } else if (other.socket) other.socket.take(frame);
   }
 
@@ -434,7 +438,7 @@ export class CircleGuest {
   _isHere(other, here) {
     if (other.here === here) return;
     other.here = here;
-    if (other.link) other.link.sideIsHere(here);
+    if (other.link) this._reachable(other.link, here);
   }
 
   _endAll() {

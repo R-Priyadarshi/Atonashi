@@ -93,7 +93,7 @@ export const WORDS = Object.freeze(LIST.split(' '));
 export const SPOKEN_WORDS = 4;
 
 // '7KQ2 M9XD' -> ['broil', 'dean', 'scowl', 'empty']: the code in the 32 letters it was written
-// with (app.js, SECURITY_CODE_ALPHABET), read as one number. Nothing for anything else.
+// with (app/check.js, SECURITY_CODE_ALPHABET), read as one number. Nothing for anything else.
 export function spokenCode(code, alphabet) {
   // Only the form the screen shows: four letters, a space, four letters.
   if (typeof code !== 'string' || code.length !== 9 || code[4] !== ' ') return [];

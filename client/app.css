@@ -280,7 +280,7 @@ body.body-shell-landing {
 }
 
 /* A visit that opens on the dashboard: the landing page's HTML stays out of sight from the
-   first paint (preloader-boot.js) until app.js has shown the dashboard (renderShellView). */
+   first paint (preloader-boot.js) until app/views.js has shown the dashboard (renderShellView). */
 html.atonashi-opens-dashboard .landing-shell {
   display: none;
 }
@@ -3481,7 +3481,7 @@ p.scan-status.status-line {
 }
 
 /* This device, the way, the others. What moves on the way is drawn by thread.js; how far each half has
-   come is set in app.js. */
+   come is set in app/devices-line.js. */
 .thread {
   --drawn: 72px;
   --middle: 25px;

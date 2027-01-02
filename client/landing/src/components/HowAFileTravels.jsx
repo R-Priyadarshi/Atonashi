@@ -3,7 +3,7 @@ import Device, { edges } from './Devices';
 import usePlay from '../usePlay';
 
 // What happens when someone presses Send, in four steps, as the app does it: the server
-// introduces the two (client/app.js, signalling), keys are agreed over the connection itself
+// introduces the two (client/app/server-line.js), keys are agreed over the connection itself
 // (client/pq-link.js, client/crypto.js), the file crosses in sealed pieces (client/sender.js),
 // through Atonashi's relay where there is no direct route (client/relay.js), and the receiver
 // checks each one and answers with a receipt.

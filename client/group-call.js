@@ -1,4 +1,4 @@
-// A call of more than two devices ("Talk live", app.js).
+// A call of more than two devices (app/call.js).
 //
 // In a call, the devices that came into a room hear and see each other through the one that made
 // it: it gives each device the voices of all the others, mixed into one, and their pictures side

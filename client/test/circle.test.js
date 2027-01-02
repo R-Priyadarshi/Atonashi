@@ -96,21 +96,13 @@ class Room {
       },
       buffered: () => 0,
       connect: (side) => {
-        const link = {
-          side,
-          signals: [],
-          here: [],
-          sessions: [],
-          takeSignal: (p) => link.signals.push(p),
-          sideIsHere: (here) => link.here.push(here),
-          goThrough: (session) => {
-            link.sessions.push(session);
-            link.channel = new RelayChannel(side.socket(session), { session, role: side.first ? 'a' : 'b' });
-          },
-        };
+        const link = { side, signals: [], here: [], sessions: [] };
         l.met.push(link);
         return link;
       },
+      signal: (link, p) => link.signals.push(p),
+      through: goThrough,
+      reachable: (link, here) => link.here.push(here),
       end: (link) => l.ended.push(link),
       changed: () => {},
     });
@@ -315,10 +307,15 @@ function testPieces() {
 const bytes = (n, seed) => Uint8Array.from({ length: n }, (_, i) => (i * 31 + seed) & 0xff);
 const same = (x, y) => x.byteLength === y.byteLength && x.every((v, i) => v === y[i]);
 
+function goThrough(link, session) {
+  link.sessions.push(session);
+  link.channel = new RelayChannel(link.side.socket(session), { session, role: link.side.first ? 'a' : 'b' });
+}
+
 // The one that leads opens it through the host; the other one follows.
 async function through(first, second) {
   const session = first.side.newSession();
-  first.goThrough(session);
+  goThrough(first, session);
   await until(() => second.sessions.includes(session) && first.channel.readyState === 'open' && second.channel.readyState === 'open', 'the two to talk through the host');
   return [first.channel, second.channel];
 }

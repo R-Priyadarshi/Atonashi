@@ -12,7 +12,8 @@
 // and a record that was changed, dropped, repeated or reordered ends the connection.
 //
 // What each device sent in the exchange stands in for the certificate of a direct
-// connection: the security code and the join-code check (app.js) are worked out from both.
+// connection: the security code (app/check.js) and the join-code check (link/code-check.js) are worked
+// out from both.
 // A relay in the middle has to give each device parts of its own, so the codes differ, and
 // the commitment keeps it from choosing its parts until they agree: the code on either side
 // takes in a value from an honest device that the relay learns only after it has chosen.

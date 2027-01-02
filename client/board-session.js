@@ -3,7 +3,7 @@
  *
  * One page at a time. The device that opens it asks another, which sees nothing and sends nothing
  * until the person there opens it too; from then on each tells the other what it changes, sealed
- * with keys of their connection (app.js). The page is in the memory of the devices that have it
+ * with keys of their connection (link/board-frames.js). The page is in the memory of the devices that have it
  * open and nowhere else: closing it wipes it here, and the last one to close it ends it.
  *
  * The devices in a room are connected to the one that made it, which passes on what each of them

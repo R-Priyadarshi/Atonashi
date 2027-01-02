@@ -16,7 +16,7 @@ function openDashboard({ join } = {}) {
 const mount = document.getElementById('landing-react-root');
 
 // The landing page's HTML is in the page from the start, but its buttons answer only once
-// React has it. This mark says so; preloader.js and app.js wait for it.
+// React has it. This mark says so; preloader.js and app/views.js wait for it.
 function Ready({ children }) {
   useEffect(() => {
     mount.setAttribute('data-ready', '');

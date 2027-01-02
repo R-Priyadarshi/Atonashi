@@ -22,7 +22,7 @@
 // once there has been room for a while.
 //
 // A line has what the page uses of an RTCRtpTransceiver, as RelayChannel has of an
-// RTCDataChannel, so calls and screens are the same code whichever way they go (app.js).
+// RTCDataChannel, so calls and screens are the same code whichever way they go (app/live-line.js).
 
 import { Pace } from './pace.js';
 

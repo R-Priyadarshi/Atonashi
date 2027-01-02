@@ -2,6 +2,10 @@
 
 Newest first. Until 27 December 2026 the app was called Ephera.
 
+## 3 January 2027
+
+- The app's code, one file of 19,000 lines until now, is a file for each part.
+
 ## 2 January 2027
 
 - The activity list and the transfer log under **Advanced** say what happened in plain sentences, in English and in Hindi. On a phone, each entry stands with its own time.

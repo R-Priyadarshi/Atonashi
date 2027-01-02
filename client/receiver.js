@@ -30,7 +30,7 @@ const PASS_HEADER_BYTES = 18;
 // Keep META bounded; the sender caps at 2048 bytes (plaintext) + tag.
 const MAX_META_BYTES = 4096;
 // What two devices say to each other about a screen or a
-// call carries a description of the connection, larger than any other control frame (app.js
+// call carries a description of the connection, larger than any other control frame (link/frames.js
 // META_FLAG_LIVE); and so may what they tell each other about the page they share, which
 // is always sealed (META_FLAG_BOARD, with the flag for that). Only in the control domain
 // (transfer id with its high bit set), and only these flags. As large as a frame can say: a

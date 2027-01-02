@@ -24,14 +24,14 @@ sequenceDiagram
 
 Where no direct connection opens within eight seconds, A asks the server for a relay session and both devices connect to `/relay` instead. Everything after that is the same, sealed by the page itself in place of WebRTC.
 
-In a room of several, each guest has a connection of its own to the device that made the room. In the code that is one `createPeerLink()` each.
+In a room of several, each guest has a connection of its own to the device that made the room. In the code a connection is a plain object, made by `createPeerLink()` in `link/state.js`, and everything done with it is a function that is handed it.
 
 ## How a file travels
 
-1. The list under **Send** cleans the file (`hidden-details.js`) and offers the batch (`offer.js`). The other side accepts.
-2. `sender.js` reads the file as a stream, seals each chunk (`crypto.js`) and hands it to `transport.js` as a frame: START, a description, chunks, END.
+1. The list under **Send** cleans the file (`hidden-details.js`) and offers the batch (`link/offering.js`). The other side accepts.
+2. `link/outbound.js` sends it: `sender.js` reads the file as a stream, seals each chunk (`crypto.js`) and hands it to `transport.js` as a frame: START, a description, chunks, END.
 3. `transport.js` shares the line between transfers, and `flow.js` decides how much may be on its way at once: enough to fill a long line, never so much that packets are lost.
-4. On the other side `receiver.js` takes the frames apart, `session/` puts each chunk in its place, and it is opened and written: to a folder, to a download held in memory (`download-sink.js`), or nowhere.
+4. On the other side `link/inbound.js` takes it in: `receiver.js` takes the frames apart, `session/` puts each chunk in its place, and it is opened and written: to a folder, to a download held in memory (`download-sink.js`), or nowhere.
 5. As chunks come in, the receiver confirms them. That moves the window, feeds the progress bar and is where a transfer starts again after a break (`resume.js`).
 6. Both devices show the SHA-256 (`sha256.js`), and a sealed receipt turns the row to *Delivered*.
 
@@ -41,10 +41,11 @@ Messages, things to be seen once and things to be printed take the same way, mar
 
 Everything below is in `client/` unless it says otherwise.
 
-| | |
+| Part | Files |
 |---|---|
-| **The page** | `index.html`, `app.js`, `app.css`. `app.js` ties everything together and is by far the largest file; its sections carry headings · `helper.js` heavy work beside the page |
-| **Connection** | `transport.js` WebRTC or the relay, one channel either way · `relay.js` the relay's channel · `capabilities.js` what each side can do · `route.js` direct or not · `nearby.js` · `circle.js` guests among each other · `offline-code.js` by QR code, without a server |
+| **The page** | `index.html`, `app.css` · `app.js` starts it · `app/` what it shows and what its buttons do, a file for each part · `helper.js` heavy work beside the page |
+| **One connection** | `link/` from its first step to its last receipt: `connecting.js`, `recovery.js` · `keys.js`, `code-check.js`, `passphrase-proof.js` · `offering.js`, `outbound*.js`, `inbound*.js`, `receipts.js`, `resuming.js` |
+| **What carries it** | `transport.js` WebRTC or the relay, one channel either way · `relay.js` the relay's channel · `capabilities.js` what each side can do · `route.js` direct or not · `nearby.js` · `circle.js` guests among each other · `offline-code.js` by QR code, without a server |
 | **Keys** | `crypto.js` · `pq-link.js`, `mlkem.js`, `sha3.js` quantum-safe · `cpace.js`, `join-code.js` codes and links · `spoken-code.js` four words · `invite-package.js`, `invite-qr.js` |
 | **Sending and receiving** | `sender.js`, `receiver.js`, `session/`, `flow.js`, `pace.js`, `resume.js`, `offer.js`, `tally.js` progress, `download-sink.js`, `zip.js`, `sha256.js`, `fingerprint-worker.js`, `wake-lock.js` |
 | **Before a file goes** | `hidden-details.js` and its `media-`, `pdf-` and `office-details.js` · `file-check.js` · `photo-edit.js` · `capture.js` camera and voice · `scan*.js` a paper into a PDF |

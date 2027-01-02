@@ -2,7 +2,7 @@
  * Watch a room
  *
  * A device left in a room shows it to another one, live: a baby asleep, a pet, the door. It is a
- * call (app.js) that goes one way, and always begun on the device that stays there, so that nobody
+ * call (app/call.js) that goes one way, and always begun on the device that stays there, so that nobody
  * turns on a camera from afar. Here is what belongs to it alone: the sheet in which the camera is
  * pointed, the dark screen while it watches, and, for the one who watches, an ear that tells when it
  * gets loud. Nothing of it is recorded on either device.
