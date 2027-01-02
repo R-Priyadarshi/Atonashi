@@ -165,7 +165,8 @@ async function testIntroductions() {
   equal([Room.with(ana), Room.with(bo), Room.with(cy)], [['Bo'], ['Ana'], []], 'two that joined in are connected, the third is not');
   equal(room.host.stateOf(cy), 'out', 'the host knows that it said no');
   assert(!room.said.some(([name, message]) => name === 'Cy' && message.with.length), 'one that said no is told of nobody');
-  assert(!JSON.stringify(room.said.filter(([name]) => name !== 'Cy')).includes('Cy'), 'and nobody is told of it');
+  // With its quotation marks: the ids and secrets are made at random, and now and then one holds these two letters.
+  assert(!JSON.stringify(room.said.filter(([name]) => name !== 'Cy')).includes('"Cy"'), 'and nobody is told of it');
   const [first, second] = pairOf(ana, bo);
   assert(first.side.first && !second.side.first, 'one of the two leads');
   assert(first.side === ana.met[0].side, 'the one that was in first');

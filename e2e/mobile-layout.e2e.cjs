@@ -705,6 +705,13 @@ function fakeDevices() {
   const sound = () => {
     const ctx = new AudioContext({ sinkId: { type: 'none' } });
     const tone = ctx.createOscillator();
+    // It sways a little, as a voice does: one that keeps quite still is taken for a howl at first,
+    // and a call that says so takes more room.
+    for (const [frequency, gain] of [[5.3, 10], [3.1, 8.4]]) {
+      const sway = new OscillatorNode(ctx, { frequency });
+      sway.connect(new GainNode(ctx, { gain })).connect(tone.frequency);
+      sway.start();
+    }
     const sink = ctx.createMediaStreamDestination();
     tone.connect(sink);
     tone.start();

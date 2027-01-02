@@ -336,6 +336,13 @@ async function runFrontDoor({ baseUrl, engine }) {
   console.log(`PASS ${label}: intro opens by itself, landing page and QR code are fetched when needed, Hindi on request and after its file was lost, a missing part is said`);
 }
 
+// What each device is heard by (Hz), and each ear of a screen's sound. They are far apart: WebKit's test
+// build now and then loses or repeats a few samples of a stream that a page made itself, as the microphone
+// below is, and what comes through the relay. The pieces of a tone also sound a few hundred hertz beside
+// it, where they would be taken for the tone of another.
+const TONES = [500, 2300, 4100];
+const EARS = TONES.slice(0, 2);
+
 // In place of the screen picker, the camera and the microphone: canvases that keep changing
 // colour, 640 by 360 for a screen and 640 by 480 for a camera, and a steady tone. Where the
 // browser takes a screen's sound, that is a tone in each ear; elsewhere asking for it is refused,
@@ -343,8 +350,6 @@ async function runFrontDoor({ baseUrl, engine }) {
 // go on the prototype: WebKit forgets a property set on navigator.mediaDevices itself once it
 // cleans up memory, and the page then asks for the real screen or microphone, which a test browser
 // refuses.
-const EARS = [440, 880];
-
 function fakeDevices({ tone, ears }) {
   if (!navigator.mediaDevices || window.__taken) return;
   window.__taken = [];
@@ -566,9 +571,6 @@ const SCREEN = '#screen-view .screen-video:not([hidden])';
 // Over a direct connection WebKit's test build sends no frames of a canvas, and a tone broken up
 // into noise: there only that some sound comes is checked. Through the relay the page sends both.
 const sendsWell = ({ engine }, relayed) => relayed || engine.name !== 'webkit';
-// A stream that a page makes itself, as it does of what comes through the relay, the same build
-// passes on with noise of its own: there no tone is said to be missing.
-const without = ({ engine }, relayed, tones) => (relayed && engine.name === 'webkit' ? {} : { without: tones });
 
 function ring({ page }, way = '#talk-live') {
   return page.waitForFunction(() => {
@@ -615,7 +617,7 @@ async function callBothWays(label, a, b, relayed) {
     await answer(what, callee);
     for (const [side, other] of [[callee, caller], [caller, callee]]) {
       const heard = `${what}, heard by ${side.engine.name}`;
-      if (sendsWell(other, relayed)) await hears(heard, side.page, [other.tone], without(side, relayed, [side.tone]));
+      if (sendsWell(other, relayed)) await hears(heard, side.page, [other.tone], { without: [side.tone] });
       else await hears(heard, side.page, null);
       await speaksEvenly(`${what}, said by ${side.engine.name}`, side.page);
     }
@@ -643,7 +645,7 @@ async function callBothWays(label, a, b, relayed) {
 async function heardWhileHeld(what, talker, listener, relayed) {
   const heard = `${what}, ${talker.engine.name} heard by ${listener.engine.name}`;
   const clear = sendsWell(talker, relayed);
-  const silent = without(listener, relayed, [clear ? talker.tone : 0]);
+  const silent = { without: [clear ? talker.tone : 0] };
   await hears(`${heard} before it holds the button`, listener.page, [], silent);
   await talker.page.locator('#call-hold').hover();
   await talker.page.mouse.down();
@@ -759,7 +761,7 @@ async function callGoesOn(label, caller, callee, relayed) {
       && (relay === null || (document.getElementById('product-signal-label').textContent === 'Connected through a relay') === relay), relayed ? null : byRelay);
     for (const [side, other] of [[callee, caller], [caller, callee]]) {
       const heard = `${what}, heard by ${side.engine.name} once it is back${way && `, connected ${way}`}`;
-      if (sendsWell(other, byRelay)) await hears(heard, side.page, [other.tone], without(side, byRelay, [side.tone]));
+      if (sendsWell(other, byRelay)) await hears(heard, side.page, [other.tone], { without: [side.tone] });
       else await hears(heard, side.page, null);
     }
   }
@@ -774,20 +776,30 @@ async function oneRoom(what, talker, player, acts) {
   await ring(talker);
   await answer(what, player);
   const says = ({ page }) => page.evaluate(() => /hear each other/.test(document.querySelector('#call-notice:not([hidden])')?.textContent));
+  // Where pieces of the sound are lost, as in WebKit's test build or on a busy computer, it takes longer.
   const until = async (near) => {
-    for (const end = Date.now() + 25_000; (await says(acts)) !== near; await acts.page.waitForTimeout(100)) {
+    for (const end = Date.now() + 60_000; (await says(acts)) !== near; await acts.page.waitForTimeout(100)) {
       if (Date.now() > end) throw new Error(`${what}: ${near ? 'nothing' : 'still'} said of it on ${acts.engine.name}`);
     }
   };
   const loud = () => (acts === player ? player.page.evaluate(() => document.querySelector('#call-speakers audio').volume) : comesIn(player.page));
+  // What is said is not always as loud; and what was turned down goes up again bit by bit, until it comes
+  // round once more. So it is listened to until it is as it should be.
+  const loudOnce = async (right) => {
+    let now = await loud();
+    for (const end = Date.now() + 25_000; !right(now) && Date.now() < end; await acts.page.waitForTimeout(100)) now = await loud();
+    return now;
+  };
+  await loudOnce((now) => now > 0.02); // it has begun
+  const before = await loud();
   const apart = inOneRoom(talker.page, player.page);
   await until(true);
   assert.ok(!(await says(acts === player ? talker : player)), `${what}: both sides turn it down`);
-  const near = await loud();
+  const near = await loudOnce((now) => now < before * 0.6);
   await apart();
   await until(false);
-  const far = await loud();
-  assert.ok(near < far * 0.6 && (acts !== player || far === 1), `${what}: ${near} times as loud then and ${far} apart`);
+  const far = await loudOnce((now) => near < now * 0.6);
+  assert.ok(near < before * 0.6 && near < far * 0.6 && (acts !== player || far === 1), `${what}: ${near} times as loud then, ${before} before and ${far} after`);
   await press(talker.page.locator('#call-end'));
   await player.page.waitForFunction(() => document.getElementById('call-view').hidden, null, { timeout: 10_000 });
 }
@@ -816,7 +828,7 @@ async function screenBothWays(label, a, b, relayed) {
     }
     if (sharer.ears) {
       for (const [channel, hz] of EARS.entries()) {
-        await hears(`${what}, ear ${channel}`, viewer.page, [hz], { ...without(viewer, relayed, [EARS[1 - channel]]), channel });
+        await hears(`${what}, ear ${channel}`, viewer.page, [hz], { without: [EARS[1 - channel]], channel });
       }
     }
     assert.strictEqual(await viewer.page.locator('#screen-sound').isVisible(), !!sharer.ears, `${what}: the button for its sound`);
@@ -930,14 +942,25 @@ async function onePage(label, a, b) {
     `${what}: saved from ${able.engine.name} it is ${saved.length} bytes beginning ${saved.toString('hex', 0, 24)}`);
 
   await choose(b, 'point');
+  // Compared with where the mouse arrived: on a busy computer that is not always where it was sent.
+  await b.page.evaluate(() => {
+    const page = document.getElementById('board-page');
+    page.parentElement.addEventListener('pointermove', ({ clientX, clientY }) => {
+      const box = page.getBoundingClientRect();
+      window.__pointed = [(clientX - box.left) / box.width, (clientY - box.top) / box.height];
+    });
+  });
   await b.page.mouse.move(...await at(b, [0.4, 0.4]));
   await b.page.mouse.move(...await at(b, [0.5, 0.8]), { steps: 6 });
-  await until('where the other points does not show', a, () => {
+  await until('the mouse did not get onto the page', b, () => window.__pointed && window.__pointed[0] > 0.49 && window.__pointed[1] > 0.5);
+  const pointed = await b.page.evaluate(() => window.__pointed);
+  if (Math.abs(pointed[1] - 0.8) > 0.01) console.log(`${what}: in ${b.engine.name} the mouse arrived at ${pointed.map((part) => part.toFixed(3))}`);
+  await until('where the other points does not show', a, ([x, y]) => {
     const dot = document.querySelector('.board-trails .board-dot');
     if (!dot) return false;
     const [d, page] = [dot.getBoundingClientRect(), document.getElementById('board-page').getBoundingClientRect()];
-    return Math.abs((d.left + d.width / 2 - page.left) / page.width - 0.5) < 0.01 && Math.abs((d.top + d.height / 2 - page.top) / page.height - 0.8) < 0.01;
-  });
+    return Math.abs((d.left + d.width / 2 - page.left) / page.width - x) < 0.01 && Math.abs((d.top + d.height / 2 - page.top) / page.height - y) < 0.01;
+  }, pointed);
   await same('after pointing', 2, 2);
 
   await press(a.page.locator('#board-close'));
@@ -1005,8 +1028,8 @@ async function runPair({ baseUrl, host, joiner, byCode, hideAddress = false }) {
   const label = `${host.name} -> ${joiner.name} ${byCode ? 'by code' : 'by link'}${hideAddress ? ', address hidden, through Atonashi’s relay' : ''}`;
   const hostErrors = [];
   const joinErrors = [];
-  const hostSide = await openSide(host, 500, hostErrors);
-  const joinSide = await openSide(joiner, 700, joinErrors);
+  const hostSide = await openSide(host, TONES[0], hostErrors);
+  const joinSide = await openSide(joiner, TONES[1], joinErrors);
   const { page: hostPage } = hostSide;
   const { page: joinPage } = joinSide;
 
@@ -1120,7 +1143,7 @@ async function runOneRoom({ baseUrl, talker, player }) {
   const errors = [[], []];
   const sides = [];
   try {
-    sides.push(await openSide(talker, 500, errors[0]), await openSide(player, 700, errors[1], playsOn));
+    sides.push(await openSide(talker, TONES[0], errors[0]), await openSide(player, TONES[1], errors[1], playsOn));
     await makeRoom(baseUrl, sides[0], true);
     await joinByCode(baseUrl, ...sides);
     await Promise.all(sides.map(untilVerified));
@@ -1168,7 +1191,7 @@ async function roomOfThree({ baseUrl, label, engines, hides }, act) {
   const errors = engines.map(() => []);
   const sides = [];
   try {
-    for (const [i, engine] of engines.entries()) sides.push(await openSide(engine, [500, 700, 1100][i], errors[i]));
+    for (const [i, engine] of engines.entries()) sides.push(await openSide(engine, TONES[i], errors[i]));
     const [middle, ...others] = sides;
     await makeRoom(baseUrl, middle, false);
     for (const [i, side] of others.entries()) {
@@ -1214,7 +1237,7 @@ async function runGroup({ baseUrl, host, direct, relayed }) {
       const heard = `${label}, heard by ${side.engine.name}`;
       const tones = sides.filter((one) => one !== side && (clear || one !== first)).map(({ tone }) => tone);
       if (side === first && !sendsWell(middle, false)) await hears(heard, side.page, null);
-      else await hears(heard, side.page, tones, clear || side === first ? without(side, side !== first, [side.tone]) : {});
+      else await hears(heard, side.page, tones, clear || side === first ? { without: [side.tone] } : {});
     }
     for (const side of sides) await press(side.page.locator('#call-camera'));
     if (clear) await seesItMove(`${label}, the first seen in the middle`, middle, 'video.call-remote:not([hidden])', 4 / 3);
@@ -1226,7 +1249,7 @@ async function runGroup({ baseUrl, host, direct, relayed }) {
     await first.page.waitForFunction(() => document.getElementById('call-view').hidden, null, { timeout: 10_000 });
     await letGoOf(`${label}, taken out`, first);
     for (const [side, other] of [[middle, second], [second, middle]]) {
-      await hears(`${label}, once one was taken out, heard by ${side.engine.name}`, side.page, [other.tone], without(side, true, [first.tone, side.tone]));
+      await hears(`${label}, once one was taken out, heard by ${side.engine.name}`, side.page, [other.tone], { without: [first.tone, side.tone] });
     }
     await press(middle.page.locator('#call-end'));
     await over(label, [middle, second]);

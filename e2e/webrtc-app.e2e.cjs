@@ -9627,17 +9627,18 @@ async function run() {
             const loud = () => (acts === guest ? volume(guest) : comesIn(guest));
             const before = await loud();
             const apart = inOneRoom(host, guest);
-            await notices(acts, [NEAR, ...usual.get(acts)], 'In one room', 20_000);
+            // Where pieces of the sound are lost, as on a computer with too much to do, this takes longer,
+            // and so does all that follows.
+            await notices(acts, [NEAR, ...usual.get(acts)], 'In one room', 60_000);
             await notices(other, usual.get(other), 'In one room, on the device that leaves it to the other');
-            // Where pieces of the sound are lost, as on a computer with too much to do, it takes a few
-            // looks more until it is as soft as it has to be.
+            // It is turned down look by look until it is as soft as it has to be.
             let near = await loud();
-            for (const until = Date.now() + 8_000; near > before * 0.6 && Date.now() < until;) {
+            for (const until = Date.now() + 25_000; near > before * 0.6 && Date.now() < until;) {
               await host.waitForTimeout(100);
               near = await loud();
             }
             await apart();
-            await notices(acts, usual.get(acts), 'Apart again', 20_000);
+            await notices(acts, usual.get(acts), 'Apart again', 60_000);
             // A tone as even as the ones here is taken for a howl where pieces of it are lost on the
             // way: then nothing is played for a moment, and it goes on as loud as it was.
             for (const until = Date.now() + 40_000; ;) {
@@ -9646,7 +9647,9 @@ async function run() {
               if (Date.now() > until) throw new Error(`${label} (${route}): apart again, played at ${volumes}`);
               await host.waitForTimeout(100);
             }
-            const far = await loud();
+            // What is said is not always as loud.
+            let far = await loud();
+            for (const until = Date.now() + 25_000; near > far * 0.6 && Date.now() < until;) far = await loud();
             if (near > far * 0.6) throw new Error(`${label} (${route}): ${near} times as loud in one room and ${far} apart`);
           };
           await notices(host, [NO_OUTPUT], 'A sound output that is refused');
@@ -13314,7 +13317,6 @@ async function run() {
       await contexts[1].addInitScript(CODE_CAMERA);
       const [sender, reader] = [await contexts[0].newPage(), await contexts[1].newPage()];
       const status = (page) => page.textContent('#light-status');
-      const count = (page, state) => page.evaluate((s) => (window.__atonashiE2E.lightCounts || {})[s] || 0, state);
       const got = async (what) => {
         await reader.waitForFunction(() => window.__atonashiE2E.light === 'got', null, { timeout: 40_000 })
           .catch(async (err) => { throw new Error(`${label}: ${what} did not come: ${await status(reader)} ${JSON.stringify(await reader.evaluate(() => window.__atonashiE2E.lightCounts))} ${err.message}`); });
@@ -13367,11 +13369,22 @@ async function run() {
         console.log(`--- E2E (${label}): no more than three codes a second where flashes are to be few ---`);
         await sender.check('#light-calm');
         await sender.click('#light-start');
-        await sender.waitForTimeout(400);
-        const before = await count(sender, 'shown');
-        await sender.waitForTimeout(2000);
-        const flashes = await count(sender, 'shown') - before;
-        if (flashes < 4 || flashes > 7) throw new Error(`${label}: ${flashes} codes in two seconds`);
+        // So long it is from each code to the next. Where the browser draws nothing for a moment, as on
+        // a busy computer, one of these is longer, and the others still say how fast it goes.
+        const gaps = await sender.evaluate(() => new Promise((done) => {
+          const times = [];
+          let last = window.__atonashiE2E.lightCounts.shown;
+          const look = (now) => {
+            const { shown } = window.__atonashiE2E.lightCounts;
+            if (shown !== last) times.push(now);
+            last = shown;
+            if (times.length < 8) requestAnimationFrame(look);
+            else done(times.slice(1).map((time, i) => Math.round(time - times[i])).sort((a, b) => a - b));
+          };
+          requestAnimationFrame(look);
+          setTimeout(() => done([`only ${times.length} codes in 15 seconds`]), 15_000);
+        }));
+        if (!(gaps[0] >= 300 && gaps[3] <= 400)) throw new Error(`${label}: from one code to the next, in ms: ${gaps.join(', ')}`);
         await sender.click('#light-stop');
         await sender.uncheck('#light-calm');
         await sender.click('#light-close');
