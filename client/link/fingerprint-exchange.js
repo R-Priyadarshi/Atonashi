@@ -12,16 +12,20 @@ import { hexId, hexBytes, shortFingerprint } from '../app/format.js';
 import { addActivity } from '../app/activity.js';
 import { fingerprintFile } from '../app/fingerprints.js';
 import {
-  META_FLAG_ENCRYPTED, META_FLAG_FINGERPRINT, FILE_ID_BYTES, encodeMetaFrame,
-  makeHandshakeTransferId,
+  META_FLAG_ENCRYPTED, META_FLAG_FINGERPRINT, FILE_ID_BYTES, FINGERPRINTS_EARLY_MOST,
+  encodeMetaFrame, makeHandshakeTransferId,
 } from './frames.js';
 import { bothDo, directionKey } from './keys.js';
 
 export function watchFingerprint(link, fileId, row) {
   if (!fileId || !bothDo(link, FEATURE_FINGERPRINT)) return;
   const rec = link.fingerprints.get(fileId);
-  if (rec) rec.row = row;
-  else link.fingerprints.set(fileId, { own: null, peer: null, row, state: '' });
+  if (rec) {
+    rec.row = row;
+    return;
+  }
+  link.fingerprints.set(fileId, { own: null, peer: link.fingerprintsEarly.get(fileId) || null, row, state: '' });
+  link.fingerprintsEarly.delete(fileId);
 }
 
 // The fingerprint of what this device sent or kept: shown, and given to the other device.
@@ -74,13 +78,27 @@ export async function handleInboundFingerprint(link, payload, flags) {
   if (payload.byteLength !== FILE_ID_BYTES + SEALED_FINGERPRINT_BYTES) return;
   const id = payload.slice(0, FILE_ID_BYTES);
   const fileId = hexId(id);
-  const rec = link.fingerprints.get(fileId);
-  if (!rec) return;
+  // For no file of this device, and none is on its way in.
+  if (!link.fingerprints.has(fileId) && !link.confirming.size) return;
+  let peer;
   try {
-    rec.peer = await openFingerprint(await directionKey(link, deriveFingerprintKey, 'in'), id, payload.slice(FILE_ID_BYTES));
+    peer = await openFingerprint(await directionKey(link, deriveFingerprintKey, 'in'), id, payload.slice(FILE_ID_BYTES));
   } catch {
     addActivity('warn', 'A fingerprint from the other device could not be opened');
     return;
   }
+  const rec = link.fingerprints.get(fileId);
+  if (!rec) {
+    keepEarly(link, fileId, peer);
+    return;
+  }
+  rec.peer = peer;
   showFingerprint(link, fileId, rec);
+}
+
+// A small file's fingerprint can be here before this device has begun with the file, and waits for it
+// (watchFingerprint). When too many wait, the oldest goes.
+function keepEarly({ fingerprintsEarly }, fileId, peer) {
+  if (fingerprintsEarly.size >= FINGERPRINTS_EARLY_MOST) fingerprintsEarly.delete(fingerprintsEarly.keys().next().value);
+  fingerprintsEarly.set(fileId, peer);
 }

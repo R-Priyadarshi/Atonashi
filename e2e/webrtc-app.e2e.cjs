@@ -5784,6 +5784,19 @@ async function run() {
         const body = crypto.randomBytes(300_000);
         await selectAndSend(pair.host, [{ name: 'checked.bin', mimeType: 'application/octet-stream', buffer: body }]);
         await expectFingerprintsMatch(label, [['sender', pair.host], ['receiver', pair.guest]], body);
+
+        // The fingerprint of a small file can be here before this device has begun with the file. The
+        // receiver opens everything a second late now, except a fingerprint, the only thing of 48 bytes.
+        await pair.guest.evaluate(() => {
+          const open = SubtleCrypto.prototype.decrypt;
+          SubtleCrypto.prototype.decrypt = async function openLate(how, key, sealed) {
+            if (sealed.byteLength !== 48) await new Promise((resolve) => { setTimeout(resolve, 1_000); });
+            return open.call(this, how, key, sealed);
+          };
+        });
+        const small = crypto.randomBytes(2_000);
+        await selectAndSend(pair.host, [{ name: 'small.bin', mimeType: 'application/octet-stream', buffer: small }]);
+        await expectFingerprintsMatch(`${label}, early`, [['sender', pair.host], ['receiver', pair.guest]], small);
       } finally {
         try { await pair.hostCtx.close(); } catch {}
         try { await pair.guestCtx.close(); } catch {}

@@ -86,6 +86,7 @@ export function resetLinkBinding(link) {
   link.boardSent = 0;
   link.boardTaken = 0;
   link.boardEarly = [];
+  link.fingerprintsEarly.clear();
 }
 
 // These are used only when both devices said they do them. The other device

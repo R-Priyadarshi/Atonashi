@@ -125,8 +125,9 @@ export function createPeerLink(side = null) {
     pq: null,
     earlyPqFrame: null,
     // fileId -> { own, peer, row, state }, the fingerprints of this device's files
-    // with this one; a fingerprint for any other file is dropped.
+    // with this one; and fileId -> what came for a file before this device had begun with it.
     fingerprints: new Map(),
+    fingerprintsEarly: new Map(),
     // Keys of this connection for one purpose and one direction, made once: { secret, made }.
     directionKeys: null,
     // How many messages about the shared page have gone, and come; what is on its way out

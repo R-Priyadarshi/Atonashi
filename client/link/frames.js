@@ -36,6 +36,7 @@ export const BOARD_FRAME = META_FLAG_BOARD | META_FLAG_ENCRYPTED;
 export const BOARD_EARLY_MOST = 32;
 // A file's id in a fingerprint: the 32 hex characters of client/resume.js, as bytes.
 export const FILE_ID_BYTES = 16;
+export const FINGERPRINTS_EARLY_MOST = 1024;
 export const MAX_RECEIPT_PLAINTEXT_BYTES = 1024;
 
 export const META_FLAG_CODE = 0x04;

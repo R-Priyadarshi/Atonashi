@@ -467,6 +467,18 @@ async function sendAndVerify({ label, from, to, files }) {
       byName.delete(name);
     }
     assert.strictEqual(byName.size, 0, `${label}: never downloaded ${JSON.stringify(Array.from(byName.keys()))}`);
+
+    // Both show the file's fingerprint, and that it is the same on the other. A browser without JIT
+    // takes seconds over it, and the line that comes then moves the rows below: a press in that
+    // moment would miss its button.
+    const fingerprints = files.map((file) => sha256(file.buffer));
+    for (const [side, page] of Object.entries({ from, to })) {
+      await page.waitForFunction(
+        (all) => all.every((hex) => document.querySelector(`#transfers .transfer-fingerprint[data-hex="${hex}"][data-state="match"]`)),
+        fingerprints,
+        { timeout: 60_000 },
+      ).catch((err) => { throw new Error(`${label}: no matching fingerprint for every file (${side}): ${String(err.message).split('\n')[0]}`); });
+    }
   } finally {
     to.off('download', onDownload);
   }
