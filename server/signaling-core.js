@@ -1,18 +1,13 @@
 /**
- * ATONASHI — Stateless Signaling (the protocol, apart from any one kind of server)
+ * The rooms and their rules, whatever kind of server they run on
  *
- * attachSignaling() runs the rooms on a WebSocket server it is given: Node's `ws`
- * (server/signaling.js: the app server, the dev runners, the tests) or the Cloudflare
- * Worker's (cloudflare/worker/worker.js). Both take this same file, so the rules are the same
- * wherever Atonashi runs.
+ * attachSignaling() runs them on a WebSocket server it is given: Node's `ws` (server/signaling.js:
+ * the app server, the dev runners, the tests) or the Cloudflare Worker's
+ * (cloudflare/worker/worker.js). Both take this same file, so the rules are the same wherever
+ * Atonashi runs.
  *
- * ZERO-MEMORY GUARANTEES:
- * - No disk writes
- * - No persistent logs
- * - No payload inspection beyond minimal validation/caps
- * - No recovery
- * - All state lives only in RAM
- * - Process death = total amnesia
+ * All of it is in memory and gone with the process. Of what one device says to another, it only
+ * checks the size and the shape.
  */
 
 const net = require('net');
@@ -29,7 +24,7 @@ const IP_RATE_SWEEP_INTERVAL_MS = 30 * 1000;
 const MAX_TRUSTED_PROXY_HOPS = 8;
 
 const DEFAULT_MAX_PEERS_PER_ROOM = 2;
-// Stage 34: the most devices a room holds once its owner adds seats: the owner and eight.
+// The most devices a room holds once its owner adds seats: the owner and eight.
 const DEFAULT_MAX_SEATS_PER_ROOM = 9;
 const DEFAULT_MAX_PAYLOAD_BYTES = 256 * 1024; // signaling-only; must still allow SDP + ICE
 const DEFAULT_PING_INTERVAL_MS = 30 * 1000;
@@ -42,7 +37,7 @@ const DEFAULT_MAX_MESSAGES_PER_IP_PER_WINDOW = 1200;
 const DEFAULT_MAX_ROOM_OPS_PER_IP_PER_WINDOW = 120;
 const DEFAULT_ROOM_OPS_WINDOW_MS = 60 * 1000;
 const DEFAULT_ROOM_OPS_COOLDOWN_MS = 30 * 1000;
-// Every room asks for a join code once (Stage 33), so this matches the room budget.
+// Every room asks for a join code once, so this matches the room budget.
 const DEFAULT_MAX_OWNER_OPS_PER_IP_PER_WINDOW = 120;
 const DEFAULT_OWNER_OPS_WINDOW_MS = 60 * 1000;
 const DEFAULT_OWNER_OPS_COOLDOWN_MS = 30 * 1000;
@@ -89,14 +84,14 @@ function sanitizeRoomJoinKey(value) {
   return s;
 }
 
-// The room number at the start of a join code (Stage 33).
+// The room number at the start of a join code.
 function sanitizeNameplate(value) {
   return typeof value === 'string' && /^[0-9]{3,8}$/.test(value) ? value : null;
 }
 
-// A page's marker for its session (Stage 34): passed on to the room's owner, so a device
+// A page's marker for its session: passed on to the room's owner, so a device
 // that comes back is known as the one that left. Nobody else is told, because whoever shows it
-// takes that device's place (Stage 51).
+// takes that device's place.
 function sanitizeSessionMarker(value) {
   return typeof value === 'string' && /^[0-9a-f]{32}$/.test(value) ? value : null;
 }
@@ -288,7 +283,7 @@ function getClientIp(req, trustedProxyHops = 0) {
   return rateLimitKeyForAddress(entry) || remote;
 }
 
-// Stage 46: whether the visitor came through Tor, whose exits many strangers share. Cloudflare
+// Whether the visitor came through Tor, whose exits many strangers share. Cloudflare
 // marks such a visitor with the country code T1, believed on the same terms as its address;
 // the Cloudflare copy of the rooms is told in req.tor.
 function cameThroughTor(req, trustedProxyHops = 0) {
@@ -369,7 +364,7 @@ function attachSignaling(wss, options = {}) {
     ? Math.max(0, Math.floor(options.pingIntervalMs))
     : DEFAULT_PING_INTERVAL_MS;
 
-  // Stage 32: devices on the same network address see each other (server/nearby.js).
+  // Devices on the same network address see each other (server/nearby.js).
   const nearby = createNearby({
     send: safeSend,
     sanitizeRoomId,
@@ -470,7 +465,7 @@ function attachSignaling(wss, options = {}) {
   );
 
   const rooms = createRoomStore({ waitingTtlMs });
-  // Stage 43: tickets for Atonashi's relay (relay-desk.js), when this server has one.
+  // Tickets for Atonashi's relay (relay-desk.js), when this server has one.
   const relayDesk = options.relayDesk || null;
   const ipConnectionCounts = new Map();
   const ipMessageRates = new Map();
@@ -719,7 +714,7 @@ function attachSignaling(wss, options = {}) {
     return null;
   }
 
-  // Who hears about a device arriving or leaving (Stage 34): about the owner, everyone; about
+  // Who hears about a device arriving or leaving: about the owner, everyone; about
   // a guest, only the owner. Guests never deal with each other.
   function roomAudience(room, socket) {
     const peers = rooms.getPeers(room.id, socket);
@@ -740,7 +735,7 @@ function attachSignaling(wss, options = {}) {
     return room.peers.size + reserved < roomCapacity(room);
   }
 
-  // The connection a device still has here from before its network changed (Stage 51). It is
+  // The connection a device still has here from before its network changed. It is
   // dead, and pings show that only after up to a minute; its seat would keep the device out.
   // Known by the host key or by the marker the device entered with, both of them secrets.
   function oldSocketOf(room, { asHost, sid }) {
@@ -887,7 +882,7 @@ function attachSignaling(wss, options = {}) {
     const state = {
       peerId: generatePeerId(),
       currentRoomId: null,
-      // The session marker a page entered its room with (Stage 34), and whether it showed the
+      // The session marker a page entered its room with, and whether it showed the
       // room's host key.
       sid: null,
       asHost: false,
@@ -1100,7 +1095,7 @@ function attachSignaling(wss, options = {}) {
           break;
         }
 
-        // Stage 33: the owner of a waiting room asks for a room number to begin a join
+        // The owner of a waiting room asks for a room number to begin a join
         // code with. A new one replaces the old, which stops working.
         case 'room-code': {
           const room = ownedRoom(socket, state, clientIp);
@@ -1150,7 +1145,7 @@ function attachSignaling(wss, options = {}) {
           break;
         }
 
-        // Stage 34: the owner says how many devices the room holds, itself included: one
+        // The owner says how many devices the room holds, itself included: one
         // more to add a device, one less to take that back. Never fewer than are in it or
         // than a room holds anyway. A seat a device dropped out of stays its seat, so a
         // leaked invite gets in no more than it would have before.
@@ -1169,7 +1164,7 @@ function attachSignaling(wss, options = {}) {
           break;
         }
 
-        // Stage 34: a guest's seat goes, and the guest with it if it is still in the room: the
+        // A guest's seat goes, and the guest with it if it is still in the room: the
         // owner sent it out, or it is gone for good. Done here in one step, so a device on its
         // way out cannot keep its seat for somebody else.
         case 'remove-peer': {
@@ -1263,7 +1258,7 @@ function attachSignaling(wss, options = {}) {
             return;
           }
 
-          // Stage 34: a signal goes between the owner and one guest, never between guests. The
+          // A signal goes between the owner and one guest, never between guests. The
           // owner names the guest; a guest's goes to the owner. Without a name, as from an
           // older page, the owner's goes to everyone.
           const fromOwner = !!(room.ownerPeerId && room.ownerPeerId === state.peerId);
@@ -1294,7 +1289,7 @@ function attachSignaling(wss, options = {}) {
           break;
         }
 
-        // Stage 43: the device that offers a connection asks for Atonashi's relay when the two
+        // The device that offers a connection asks for Atonashi's relay when the two
         // cannot reach each other directly, or when an address is to stay hidden. Between the
         // same two devices a signal may pass between: the owner and one guest. Each gets a
         // ticket for the same session; the relay joins the two sockets that show them.
@@ -1398,8 +1393,7 @@ function attachSignaling(wss, options = {}) {
     try { ipOwnerOps.clear(); } catch {}
     try { socketStates.clear(); } catch {}
 
-    // Deterministic shutdown: ensure the WebSocket server closes even if a client
-    // never responds to a graceful close handshake.
+    // The server closes even if a client never answers the closing handshake.
     try {
       for (const ws of wss.clients) {
         try {
@@ -1434,25 +1428,6 @@ function attachSignaling(wss, options = {}) {
 }
 
 module.exports = {
-  DEFAULT_MAX_PEERS_PER_ROOM,
-  DEFAULT_MAX_SEATS_PER_ROOM,
-  DEFAULT_MAX_PAYLOAD_BYTES,
-  DEFAULT_PING_INTERVAL_MS,
-  DEFAULT_MAX_CONNECTIONS,
-  DEFAULT_MAX_ROOMS,
-  DEFAULT_MAX_MESSAGES_PER_WINDOW,
-  DEFAULT_MESSAGE_RATE_WINDOW_MS,
-  DEFAULT_MAX_CONNECTIONS_PER_IP,
-  DEFAULT_MAX_MESSAGES_PER_IP_PER_WINDOW,
-  DEFAULT_MAX_ROOM_OPS_PER_IP_PER_WINDOW,
-  DEFAULT_ROOM_OPS_WINDOW_MS,
-  DEFAULT_ROOM_OPS_COOLDOWN_MS,
-  DEFAULT_MAX_OWNER_OPS_PER_IP_PER_WINDOW,
-  DEFAULT_OWNER_OPS_WINDOW_MS,
-  DEFAULT_OWNER_OPS_COOLDOWN_MS,
-  DEFAULT_JOIN_DENY_DELAY_MS,
-  DEFAULT_JOIN_KEY_BYTES,
-  DEFAULT_PEER_ID_BYTES,
   attachSignaling,
   maxPayloadBytesFor,
   getClientIp,

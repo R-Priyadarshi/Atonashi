@@ -1,5 +1,5 @@
 /**
- * ATONASHI — No howl between two devices in one room (Stage 52)
+ * No howl between two devices in one room
  *
  * With two devices of a call in one room, what one plays the other's microphone hears and sends
  * back: a voice comes round again and again, and in the end it howls. The browser takes away only

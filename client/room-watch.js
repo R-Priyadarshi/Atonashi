@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Watch a room (Stage 53)
+ * Watch a room
  *
  * A device left in a room shows it to another one, live: a baby asleep, a pet, the door. It is a
  * call (app.js) that goes one way, and always begun on the device that stays there, so that nobody

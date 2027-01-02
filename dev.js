@@ -1,13 +1,8 @@
 /**
- * Atonashi local dev runner.
+ * Runs Atonashi on this computer: the page and the rooms at http://localhost:3000
  *
- * Starts:
- * - Static client server (http://localhost:3000 by default)
- * - WebSocket signaling (same origin by default)
- *
- * Notes:
- * - No request logging. No persistence.
- * - For receive-to-folder on other devices, use `npm run dev:secure`.
+ * Nothing is logged and nothing is kept. To save into a folder on another device, a page has to come
+ * over HTTPS: `npm run dev:secure`.
  */
 
 const http = require('http');

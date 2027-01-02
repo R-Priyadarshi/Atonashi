@@ -1,5 +1,5 @@
 /**
- * ATONASHI — The drawings of the dashboard (Stage 53)
+ * The drawings of the dashboard
  *
  * What a button or a card does, drawn out of what the app's mark is made of: two devices, the line between them and
  * the ring of a room. This device is in the accent's colour, the other one in mint, here as everywhere on the page.

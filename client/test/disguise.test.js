@@ -1,7 +1,6 @@
 /**
- * ATONASHI — A voice that is not known again (Stage 53, client/disguise.js)
+ * A voice that is not known again (client/disguise.js)
  *
- * COVERS:
  * 1. Whoever speaks, high or low, comes out at the pitch that was drawn, and at that alone. Another
  *    call has another one.
  * 2. The melody of a voice is gone: it does not even show in how loud the ranges of tones are,

@@ -1,7 +1,6 @@
 /**
- * ATONASHI — Resume after a dropped connection (Stage 26)
+ * Resume after a dropped connection
  *
- * COVERS:
  * 1. Resume metadata: what is accepted, what is refused.
  * 2. The receiver's decision: continue, start fresh, confirm again, or refuse.
  * 3. The sender counts the bytes the receiver confirmed (ACKs), never more than it

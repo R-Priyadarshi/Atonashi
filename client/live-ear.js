@@ -1,4 +1,4 @@
-// Stage 49: takes the sound of one track, 20 ms at a time, for the relay (client/live-relay.js).
+// Takes the sound of one track, 20 ms at a time, for the relay (client/live-relay.js).
 // It runs on the browser's audio thread, so a busy page loses none of it.
 
 const BLOCK_FRAMES = 960; // 20 ms at 48 kHz

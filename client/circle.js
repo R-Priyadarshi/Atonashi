@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Everyone sends to everyone (Stage 53)
+ * Everyone sends to everyone
  *
  * A room of several devices is a star: each guest has one connection, to the device that opened
  * the room, and sends only to it. Once that device turns this on, every guest that agrees is

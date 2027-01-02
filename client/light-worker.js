@@ -1,6 +1,6 @@
 /**
- * ATONASHI — Reads what another screen flashes, away from the page, so that the camera's picture
- * never stops for it (Stage 53).
+ * Reads what another screen flashes, away from the page, so that the camera's picture
+ * never stops for it.
  */
 
 import { answer } from './helper.js';

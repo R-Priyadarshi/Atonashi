@@ -1,5 +1,5 @@
 /**
- * The browser tests against the Cloudflare copy (Stage 35). Builds it from the working tree,
+ * The browser tests against the Cloudflare copy. Builds it from the working tree,
  * runs it in Cloudflare's runtime on this machine and runs the remote suite of
  * e2e/webrtc-app.e2e.cjs on it. The server pings every 2 s instead of every 30 s, so every
  * page answers its pings throughout or loses its room.

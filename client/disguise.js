@@ -1,5 +1,5 @@
 /**
- * ATONASHI — A voice that is not known again (Stage 53).
+ * A voice that is not known again.
  *
  * People know a voice by its pitch and melody, and by the sound of the throat and mouth it comes
  * from. This keeps only what the words need: how loud each range of tones is, moment by moment. The

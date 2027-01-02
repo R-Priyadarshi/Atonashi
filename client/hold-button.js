@@ -1,5 +1,5 @@
 /**
- * ATONASHI — A button that works while it is held (Stage 53)
+ * A button that works while it is held
  *
  * For "Hold to talk": the microphone is on from the press until the finger, the mouse or the key is
  * up, and never longer. Whatever takes the press away, a call that comes in, another window, a

@@ -1,3 +1,9 @@
+/**
+ * The app server: files, headers, sockets and settings
+ *
+ * No path, no message and no open request stops it, and it says which settings make no sense.
+ */
+
 const assert = require('assert');
 const http = require('http');
 const net = require('net');
@@ -28,9 +34,7 @@ function canConnect(port) {
 async function waitForPort(port, timeoutMs) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
-    // eslint-disable-next-line no-await-in-loop
     if (await canConnect(port)) return;
-    // eslint-disable-next-line no-await-in-loop
     await new Promise((r) => setTimeout(r, 25));
   }
   throw new Error(`Timeout waiting for port ${port}`);
@@ -321,7 +325,6 @@ async function testHostileStaticPathsNeverCrashServer() {
     ];
 
     for (const p of hostile) {
-      // eslint-disable-next-line no-await-in-loop
       const res = await httpGet(app.port, p);
       assert.strictEqual(res.status, 400, `${p} should be rejected as a bad request`);
       assert.strictEqual(res.headers['cache-control'], 'no-store');
@@ -329,8 +332,7 @@ async function testHostileStaticPathsNeverCrashServer() {
       assert.strictEqual(app.proc.exitCode, null, `app server died after ${p}`);
     }
 
-    for (const p of ['/test/run-all.js', '/premium-dashboard/src/App.jsx', '/package.json', '/.env']) {
-      // eslint-disable-next-line no-await-in-loop
+    for (const p of ['/test/run-all.js', '/landing/src/App.jsx', '/package.json', '/.env']) {
       const res = await httpGet(app.port, p);
       assert.strictEqual(res.status, 404, `${p} must not be public`);
     }
@@ -479,7 +481,7 @@ async function testStrictTransportOnlyForRealHttpsHosts() {
 }
 
 async function testOldAddressMovesOn() {
-  // Stage 35: a visitor to the old address is sent to the new one with the same path and
+  // A visitor to the old address is sent to the new one with the same path and
   // query, and only there; the health checks still answer at the old address.
   const app = await startAppServer();
   const old = { Host: 'ephera.onrender.com', 'X-Forwarded-Proto': 'https' };
@@ -578,7 +580,7 @@ async function testDisableSameOriginPolicyOverride() {
   }
 }
 
-// Stage 43: /relay is served next to /signal, and RELAY=off takes it away along with the
+// /Relay is served next to /signal, and RELAY=off takes it away along with the
 // relay flag in /runtime-config.
 async function relayAnswer(port) {
   return new Promise((resolve) => {
@@ -648,7 +650,7 @@ async function testHealthAndRuntimeConfigEndpoints() {
 
     const runtimeObj = JSON.parse(runtime.body || '{}');
     assert.strictEqual(runtimeObj.v, 1);
-    // Stage 43: Atonashi's own relay is on unless RELAY=off.
+    // Atonashi's own relay is on unless RELAY=off.
     assert.strictEqual(runtimeObj.relay, true);
     assert.strictEqual(runtimeObj.icePolicy, 'relay');
     assert.ok(Array.isArray(runtimeObj.iceServers));

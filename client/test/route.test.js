@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Connection route (direct or through a relay)
+ * Connection route (direct or through a relay)
  *
  * The page says "Connected directly" or "Connected through a relay". It may only say
  * either when the connection's own statistics show it, in every way browsers mark the

@@ -1,5 +1,5 @@
 /*
- * ATONASHI — Application stylesheet
+ * Application stylesheet
  *
  * Covers the app shell and the transfer dashboard. The public landing page is
  * styled by landing-react/landing-react.css and the intro by preloader.css.
@@ -43,7 +43,6 @@
   /* What runs along the thread (thread.js) */
   --spark: #f2fbff;
   --ok: #6ee7b7;
-  --ok-ink: #03251a;
   --warn: #fbbf77;
   --danger: #ff9b9b;
 
@@ -73,10 +72,10 @@
   --font-head: "Sora", var(--font-sans);
 }
 
-/* Stage 40: the app follows the device. Light when it is set to light, and stronger lines
+/* The app follows the device. Light when it is set to light, and stronger lines
    and quieter text made louder when it asks for more contrast. Every text colour here is at
    least 4.5:1 on every surface (client/test/colors.test.js). The landing page keeps its own
-   colours (landing-react.css). Stage 48: the light page is a warm alabaster under pure white
+   colours (landing-react.css). The light page is a warm alabaster under pure white
    cards, drawn with fine lines of a warm brown and warm charcoal text; the accent stays
    Atonashi's teal. */
 @media (prefers-color-scheme: light) {
@@ -105,7 +104,6 @@
     --mint: #0f766e;
     --spark: #003d57;
     --ok: #047857;
-    --ok-ink: #ffffff;
     --warn: #a15000;
     --danger: #c0262d;
     --off: 0.6;
@@ -287,7 +285,7 @@ html.atonashi-opens-dashboard .landing-shell {
   display: none;
 }
 
-/* Stage 42: a page in another language keeps its words out of sight until they read in it
+/* A page in another language keeps its words out of sight until they read in it
    (preloader-boot.js, client/i18n.js); the intro's picture plays meanwhile. */
 html.translating main.app,
 html.translating .atonashi-preloader :is(.atonashi-preloader-skip, .atonashi-preloader-tagline, .atonashi-preloader-status) {
@@ -502,7 +500,7 @@ body.body-shell-dashboard {
   color: var(--ok);
 }
 
-/* Stage 38: how the connection was shown to have nobody in between, and the code as a QR code. */
+/* How the connection was shown to have nobody in between, and the code as a QR code. */
 .security-checked {
   margin: 0;
   font-size: 0.9rem;
@@ -518,7 +516,7 @@ body.body-shell-dashboard {
   margin: 0;
 }
 
-/* ---------- Seen once, and the page that clears itself (Stage 38) ---------- */
+/* ---------- Seen once, and the page that clears itself ---------- */
 
 .seen-once {
   position: fixed;
@@ -558,7 +556,7 @@ body.body-shell-dashboard {
   -webkit-user-select: none;
 }
 
-/* Stage 45: a video or a recording, played from the page's memory. */
+/* A video or a recording, played from the page's memory. */
 .seen-once-media {
   width: min(92vw, 1200px);
   max-height: 72vh;
@@ -588,7 +586,7 @@ body.body-shell-dashboard {
   text-align: center;
 }
 
-/* ---------- Sealed files (Stage 45) ---------- */
+/* ---------- Sealed files ---------- */
 
 .seal-step {
   display: grid;
@@ -625,7 +623,7 @@ body.body-shell-dashboard {
   -webkit-user-select: all;
 }
 
-/* The words split among three people (Stage 52): a line for each, their words under their number
+/* The words split among three people: a line for each, their words under their number
    and the button beside both. */
 .seal-shares {
   display: grid;
@@ -665,7 +663,7 @@ body.body-shell-dashboard {
   color: var(--ok);
 }
 
-/* ---------- Another device's screen (Stage 45) ---------- */
+/* ---------- Another device's screen ---------- */
 
 .screen-view {
   position: fixed;
@@ -738,7 +736,7 @@ body.body-shell-dashboard {
   display: none;
 }
 
-/* ---------- The shared page (Stage 52) ----------
+/* ---------- The shared page ----------
    A sheet of paper with the same inks on every device, whatever its theme: "the red line" is red
    for everybody. Its tools take the room there is: beside a call in a wide window, above it in any
    other. */
@@ -1531,7 +1529,7 @@ body.body-shell-dashboard {
   }
 }
 
-/* ---------- Talk live (Stage 46) ---------- */
+/* ---------- Talk live ---------- */
 
 /* Docked at the foot of the window, so the page stays in use during a call: above a screen
    being watched, below the idle warning. */
@@ -1726,7 +1724,7 @@ body.body-shell-dashboard {
   }
 }
 
-/* Who is in the call, on the device that joins several (Stage 49). */
+/* Who is in the call, on the device that joins several. */
 .call-people {
   max-height: 30dvh;
   margin: 0;
@@ -1789,7 +1787,7 @@ body.body-shell-dashboard {
   }
 }
 
-/* ---------- Hold to talk, subtitles, the small window, a room (Stage 53) ---------- */
+/* ---------- Hold to talk, subtitles, the small window, a room ---------- */
 
 .btn.call-hold {
   flex-basis: 100%;
@@ -2103,7 +2101,7 @@ body.body-shell-dashboard {
   padding-bottom: var(--call-room, 0px);
 }
 
-/* ---------- Sealed notes (Stage 46) ---------- */
+/* ---------- Sealed notes ---------- */
 
 .note-link {
   margin: 0;
@@ -2144,7 +2142,7 @@ body.body-shell-dashboard {
   color: var(--warn);
 }
 
-/* ---------- Camera and voice, black out and crop (Stage 40) ---------- */
+/* ---------- Camera and voice, black out and crop ---------- */
 
 .sheet {
   --sheet-top: clamp(16px, 100vh - 860px, 96px);
@@ -2451,7 +2449,7 @@ body.body-shell-dashboard {
   touch-action: none;
 }
 
-/* ---------- Print only (Stage 53) ---------- */
+/* ---------- Print only ---------- */
 
 #print-room {
   display: none;
@@ -2529,7 +2527,7 @@ body.body-shell-dashboard {
   }
 }
 
-/* ---------- Scan a paper (Stage 53) ---------- */
+/* ---------- Scan a paper ---------- */
 
 .scan-frame {
   position: relative;
@@ -2723,7 +2721,7 @@ p.scan-status.status-line {
   }
 }
 
-/* ---------- Send by light (Stage 53) ---------- */
+/* ---------- Send by light ---------- */
 
 /* A text and its choices read best narrow; a code, as large as the screen allows. */
 #light-view:not([data-step="show"]) .sheet-panel {
@@ -2874,7 +2872,7 @@ p.scan-status.status-line {
   opacity: var(--off);
 }
 
-/* ---------- The windows on a phone held sideways (Stage 53) ---------- */
+/* ---------- The windows on a phone held sideways ---------- */
 
 /* It has no height to give: the picture has all of it at one side of the window, and everything
    else stands in a column at the other. */
@@ -3474,7 +3472,7 @@ p.scan-status.status-line {
   color: var(--text-soft);
 }
 
-/* ---------- The guide, and the thread between the devices (Stage 53) ---------- */
+/* ---------- The guide, and the thread between the devices ---------- */
 
 .guide {
   display: grid;
@@ -4086,12 +4084,12 @@ p.scan-status.status-line {
   }
 }
 
-/* Stage 32: nearby devices, across the whole row under the two choices. They are on the thread as well. */
+/* Nearby devices, across the whole row under the two choices. They are on the thread as well. */
 .card-nearby {
   grid-column: 1 / -1;
 }
 
-/* Stage 36: connecting without internet, across the row under the two choices, and first
+/* Connecting without internet, across the row under the two choices, and first
    when the server cannot be reached. */
 .card-offline {
   grid-column: 1 / -1;
@@ -4101,9 +4099,9 @@ p.scan-status.status-line {
   order: -1;
 }
 
-/* What needs no room comes after connecting, two cards side by side: sealed files (Stage 45) and
-   sending by light (Stage 53). Their lines keep level: label, title, text, buttons, note. What
-   opens once a device is connected (Stage 48) has the row under them. */
+/* What needs no room comes after connecting, two cards side by side: sealed files and
+   sending by light. Their lines keep level: label, title, text, buttons, note. What
+   opens once a device is connected has the row under them. */
 .card-pair {
   display: grid;
   gap: var(--gap);
@@ -4128,12 +4126,18 @@ p.scan-status.status-line {
     margin-top: calc(var(--gap) - 14px);
   }
 
+  /* While a room waits, the other two are hidden: then it has the first row, not the one below theirs. */
+  .card-pair > [hidden] + #live-soon {
+    grid-row: 1;
+    margin-top: 0;
+  }
+
   .card-pair .actions {
     align-content: start;
   }
 }
 
-/* Stage 37: across the row under the two choices, before connecting. */
+/* Across the row under the two choices, before connecting. */
 .hide-address {
   grid-column: 1 / -1;
   padding: calc(var(--pad) - 10px) var(--pad) var(--pad);
@@ -4238,7 +4242,7 @@ p.scan-status.status-line {
   object-fit: cover;
 }
 
-/* Stage 33: the join code, read out on one device and typed on the other. */
+/* The join code, read out on one device and typed on the other. */
 .join-code-entry,
 .join-code-box {
   display: grid;
@@ -4449,7 +4453,7 @@ details[open] > summary::before {
   grid-column: 1 / -1;
 }
 
-/* ---------- Drawings, and the doors of Live (Stage 53) ---------- */
+/* ---------- Drawings, and the doors of Live ---------- */
 
 /* What it does, drawn (marks.js): this device in the accent's colour, the other one in mint. */
 .mark {
@@ -4927,7 +4931,7 @@ body[data-drop]::after {
   min-width: 0;
 }
 
-/* Stage 32: a picture's thumbnail, ahead of its name. */
+/* A picture's thumbnail, ahead of its name. */
 .transfer-thumb {
   flex: none;
   width: 40px;
@@ -4977,7 +4981,7 @@ body[data-drop]::after {
   overflow-wrap: anywhere;
 }
 
-/* Stage 34: which device a row is with, once there is more than one. */
+/* Which device a row is with, once there is more than one. */
 .transfer-device {
   display: none;
   flex: none;
@@ -5002,7 +5006,7 @@ body[data-drop]::after {
   display: none;
 }
 
-/* Stage 32: a message's text, in full; a long one scrolls inside its row. */
+/* A message's text, in full; a long one scrolls inside its row. */
 .transfer-message {
   margin: 0;
   max-height: 12em;
@@ -5014,7 +5018,7 @@ body[data-drop]::after {
   overflow-wrap: anywhere;
 }
 
-/* Stage 33: what an offered batch holds, and a batch waiting for this device's answer. */
+/* What an offered batch holds, and a batch waiting for this device's answer. */
 .transfer-in:has(> .offer) {
   border-color: var(--line-strong);
 }
@@ -5134,7 +5138,7 @@ body[data-drop]::after {
   color: var(--warn);
 }
 
-/* Stage 37: a file's fingerprint, compared with the other device's. */
+/* A file's fingerprint, compared with the other device's. */
 .transfer-fingerprint {
   display: flex;
   flex-wrap: wrap;
@@ -5402,6 +5406,11 @@ body[data-drop]::after {
   color: var(--text-dim);
 }
 
+/* As wide as the longest of them, so that what happened starts in one column. */
+.activity-kind {
+  min-width: 10ch;
+}
+
 .activity-kind-warn {
   color: var(--warn);
 }
@@ -5429,7 +5438,7 @@ body[data-drop]::after {
   margin: 0;
 }
 
-/* Stage 44: the Privacy and Terms pages, each a full tap tall. From the app they open in a tab
+/* The Privacy and Terms pages, each a full tap tall. From the app they open in a tab
    of their own, so that a room on this one carries on. */
 .footer-links,
 .doc-foot {
@@ -5449,7 +5458,7 @@ body[data-drop]::after {
   text-underline-offset: 3px;
 }
 
-/* ---------- Privacy and Terms (Stage 44) ---------- */
+/* ---------- Privacy and Terms ---------- */
 
 /* privacy.html and terms.html: the app's bar and colours, and one column to read. */
 .doc .topbar {
@@ -5771,8 +5780,26 @@ body[data-drop]::after {
     display: none;
   }
 
+  /* What was found stands under the heading: beside it, both would break. */
+  #preflight-panel > summary {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block: 10px;
+  }
+
+  .summary-value {
+    flex-basis: calc(100% - 18px);
+    margin-left: 18px;
+  }
+
+  /* What happened stands close under its own time, and the next one keeps its distance. */
+  .activity {
+    gap: 8px;
+  }
+
   .activity-item {
     grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 0;
   }
 
   .activity-msg {
@@ -5780,7 +5807,7 @@ body[data-drop]::after {
   }
 }
 
-/* ---------- Motion (Stage 48) ----------
+/* ---------- Motion ----------
    Each screen's cards rise into place as it opens, one after another; a device that connects
    sends a ring out of the dot; a run that is moving has a soft sheen; a file that arrived gets
    a tick; and windows fade in. Opacity and transform only, played once but for the sheen, and
@@ -6075,7 +6102,7 @@ body[data-drop]::after {
   margin-top: 12px;
 }
 
-/* Stage 34: the devices a session is with and, on a host with several, which of them a
+/* The devices a session is with and, on a host with several, which of them a
    send goes to. */
 .devices {
   display: grid;
@@ -6169,7 +6196,7 @@ body[data-drop]::after {
   }
 }
 
-/* Stage 53: what the tick under the list means stands right under it, in line with its words. */
+/* What the tick under the list means stands right under it, in line with its words. */
 #circle-note {
   margin: -12px 0 4px 30px;
 }

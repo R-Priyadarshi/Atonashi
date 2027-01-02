@@ -1,6 +1,11 @@
+/**
+ * Many at once
+ *
+ * Pairs that signal at the same moment, and a crowd that tries to enter rooms.
+ * SIGNALING_STRESS_PROFILE=heavy has more of both.
+ */
+
 const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
 const WebSocket = require('ws');
 
 const { createSignalingServer } = require('../signaling');
@@ -222,7 +227,6 @@ async function waitForCondition(fn, timeoutMs, label) {
   const startedAt = Date.now();
   while ((Date.now() - startedAt) < timeoutMs) {
     if (fn()) return;
-    // eslint-disable-next-line no-await-in-loop
     await sleep(20);
   }
   throw new Error(label || 'condition timeout');
@@ -398,66 +402,15 @@ async function testRoomOpsBurstThrottlesWithoutCrash(cfg = loadStressConfig()) {
   });
 }
 
-function writeStressSummary(summary) {
-  const outPath = String(process.env.SIGNALING_STRESS_SUMMARY_PATH || '').trim();
-  if (!outPath) return;
-
-  try {
-    fs.mkdirSync(path.dirname(outPath), { recursive: true });
-  } catch {}
-
-  fs.writeFileSync(outPath, JSON.stringify(summary, null, 2));
-}
-
-async function runTimedCheck(name, fn) {
-  const startedAt = Date.now();
-  await fn();
-  return {
-    name,
-    durationMs: Math.max(0, Date.now() - startedAt),
-  };
-}
-
 async function runSignalingStressTestSuite() {
   const cfg = loadStressConfig();
-  const suiteStartedAt = Date.now();
-  const checks = [];
+  const from = Date.now();
+  await testConcurrentRoomSignalBursts(cfg);
+  const between = Date.now();
+  await testRoomOpsBurstThrottlesWithoutCrash(cfg);
 
-  checks.push(await runTimedCheck(
-    'concurrent-room-signal-bursts',
-    () => testConcurrentRoomSignalBursts(cfg)
-  ));
-  checks.push(await runTimedCheck(
-    'room-ops-burst-throttles-without-crash',
-    () => testRoomOpsBurstThrottlesWithoutCrash(cfg)
-  ));
-
-  const totalDurationMs = Math.max(0, Date.now() - suiteStartedAt);
-  const summary = {
-    schemaVersion: 1,
-    generatedAt: new Date().toISOString(),
-    profile: cfg.profile,
-    config: {
-      pairs: cfg.pairs,
-      burst: cfg.burst,
-      clients: cfg.clients,
-      rounds: cfg.rounds,
-      joinAckTimeoutMs: cfg.joinAckTimeoutMs,
-      signalTimeoutMs: cfg.signalTimeoutMs,
-      drainTimeoutMs: cfg.drainTimeoutMs,
-    },
-    expectedLoads: {
-      totalSocketsSignalBurst: cfg.pairs * 2,
-      signalsPerDirectionPerPair: cfg.burst,
-      totalSignalsRelayedPerDirection: cfg.pairs * cfg.burst,
-      roomOpsAttempts: cfg.clients * cfg.rounds,
-    },
-    checks,
-    totalDurationMs,
-  };
-
-  writeStressSummary(summary);
-  try { console.log(`SIGNALING_STRESS_SUMMARY ${JSON.stringify(summary)}`); } catch {}
+  console.log(`[Stress] ${cfg.pairs * 2} sockets and ${cfg.pairs * cfg.burst} signals each way in ${between - from} ms`);
+  console.log(`[Stress] ${cfg.clients * cfg.rounds} attempts at rooms in ${Date.now() - between} ms`);
 }
 
 module.exports = {

@@ -1,4 +1,4 @@
-// The site (Stage 35): Cloudflare Pages serves ./dist, built by scripts/build-cloudflare.cjs,
+// The site: Cloudflare Pages serves ./dist, built by scripts/build-cloudflare.cjs,
 // at https://atonashi.pages.dev, and passes /signal, /relay, /healthz, /readyz and
 // /runtime-config to the Worker that keeps the rooms (../worker/wrangler.jsonc) through the
 // ROOMS binding. A preview (any branch but main) talks to a Worker of its own,

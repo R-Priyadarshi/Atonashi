@@ -1,15 +1,13 @@
 /**
- * ATONASHI — Nearby Devices (Stage 32)
+ * Nearby devices
  *
- * Devices whose connections come from the same network address see each other while
- * Atonashi's first screen is open, each under a random name. One asks to connect; the other
- * accepts or declines; on acceptance the first hands the second the room it has just made.
+ * Devices whose connections come from the same network address see each other while Atonashi's first
+ * screen is open, each under a random name. One asks to connect; the other accepts or declines; on
+ * acceptance the first hands the second the room it has just made.
  *
- * GUARANTEES:
- * - Memory only, for as long as the connection is open. A name is new on every connection.
- * - A device's network address is never sent to anyone.
- * - Nothing goes from one device to another unless the one asked has accepted, and a room
- *   is handed over once, to the device that accepted.
+ * It knows a device only while its connection is open, and gives it a new name each time. A network
+ * address is told to nobody. Nothing goes from one device to another unless the one that was asked
+ * has accepted, and a room is handed over once, to that device.
  */
 
 const { randomBytes } = require('crypto');

@@ -1,15 +1,9 @@
 /**
- * ATONASHI — Receiver Protocol Decoder (CANONICAL)
+ * Takes the frames of a connection apart and hands each on
  *
- * GUARANTEES:
- * - Constant-space decoding (per frame)
- * - No accumulation
- * - No persistence
- * - Decoder does not own per-transfer lifecycle
- *
- * NOTE:
- * - onSessionEvent is a passive observer ONLY:
- *   observer failures must never affect decoding.
+ * One frame at a time, in a fixed amount of memory. What becomes of a transfer is decided by its
+ * session (client/session/). Whoever listens through `onSessionEvent` only watches: an error there
+ * changes nothing here.
  */
 
 // Protocol message types
@@ -18,30 +12,29 @@ const MSG_CHUNK = 0x02;
 const MSG_END = 0x03;
 const MSG_ABORT = 0x04;
 const MSG_META = 0x05;
-// Stage 22: flow-control acknowledgement, sent by the *consumer* of a transfer
+// Flow-control acknowledgement, sent by the *consumer* of a transfer
 // back to its sender: [type(1)] [transferId(8)] [ackedChunks(4)].
 const MSG_ACK = 0x06;
 const ACK_FRAME_BYTES = 13;
-// Stage 33: a beat, sent every second so that a device that vanishes is noticed in seconds,
-// and since Stage 51 whenever the other browser is to hear at once that something arrived
+// A beat, sent every second so that a device that vanishes is noticed in seconds,
+// and whenever the other browser is to hear at once that something arrived
 // (transport.js): [type(1)] and eight bytes, zero when sent and not read. Only to a device
 // whose capabilities say it takes them.
 const MSG_ALIVE = 0x07;
 const ALIVE_FRAME_BYTES = 9;
-// Stage 53: from one guest of a room to another, through the device that opened it (circle.js):
+// From one guest of a room to another, through the device that opened it (circle.js):
 // [type(1)] [pair(16)] [kind(1)] and what it carries, sealed between the two.
 const MSG_PASS = 0x08;
 const PASS_HEADER_BYTES = 18;
 
 // Keep META bounded; the sender caps at 2048 bytes (plaintext) + tag.
 const MAX_META_BYTES = 4096;
-// Stage 45: what two devices say to each other about a screen, and since Stage 46 about a
-// call, carries a description of the connection, larger than any other control frame (app.js
-// META_FLAG_LIVE); and since Stage 52 what they tell each other about the page they share, which
+// What two devices say to each other about a screen or a
+// call carries a description of the connection, larger than any other control frame (app.js
+// META_FLAG_LIVE); and so may what they tell each other about the page they share, which
 // is always sealed (META_FLAG_BOARD, with the flag for that). Only in the control domain
 // (transfer id with its high bit set), and only these flags. As large as a frame can say: a
-// browser with many codecs describes a call beside a screen in more than 16 KB, which was the
-// most until Stage 53.
+// browser with many codecs describes a call beside a screen in more than 16 KB.
 const LARGE_META_FLAGS = new Set([0x40, 0x81]);
 const MAX_LARGE_META_BYTES = 0xffff;
 
@@ -256,7 +249,7 @@ class AtonashiReceiver {
           return;
         }
 
-        // Enforce deterministic framing: metaLen must match remaining bytes exactly.
+        // The length it states is exactly what is left of the frame.
         if (12 + metaLen !== frame.byteLength) {
           this._fail('meta frame length mismatch');
           return;
@@ -276,12 +269,11 @@ class AtonashiReceiver {
         return;
     }
 
-    // Passive observer — MUST NOT affect behavior
     if (this.onSessionEvent) {
       try {
         this.onSessionEvent(event);
       } catch {
-        // Observer failure must never affect protocol
+        // Whoever listens only watches.
       }
     }
   }

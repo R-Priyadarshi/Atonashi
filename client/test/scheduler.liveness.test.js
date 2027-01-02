@@ -1,12 +1,7 @@
 /**
- * ATONASHI — Scheduler Liveness Test (Stage 4)
+ * One transfer has nothing to send for a while
  *
- * GOAL:
- * Prove the transport scheduler does not deadlock when one producer's
- * stream read stalls while another producer has sendable frames.
- *
- * This guards against regressions where a single in-flight readPromise
- * can block progress for all other producers.
+ * The others go on: a read that waits holds nobody else up.
  */
 
 import { AtonashiTransport } from '../transport.js';

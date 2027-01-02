@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Subtitles in a call (Stage 53)
+ * Subtitles in a call
  *
  * What is said, written down while it is said, by the browser on this device. Most browsers send a
  * voice to their maker to have it written down; that way is never taken here. Only one that does it

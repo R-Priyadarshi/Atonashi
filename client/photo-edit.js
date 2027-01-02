@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Black out and crop, before a photo is sent (Stage 40).
+ * Black out and crop, before a photo is sent.
  *
  * Boxes are solid black and are drawn into the pixels of a new image: unlike a blur, there
  * is nothing under them left to bring back. The new image is drawn on a canvas, which keeps
@@ -10,8 +10,8 @@
  */
 
 // Photos a browser can open and this can write back: PNG stays PNG, for its transparency.
-export const EDITABLE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/heic', 'image/heif']);
-export const SMALLER_SIDE = 2048;
+const EDITABLE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/heic', 'image/heif']);
+const SMALLER_SIDE = 2048;
 const JPEG_QUALITY = 0.9;
 const VIEW_SIDE = 1600;
 
@@ -28,7 +28,7 @@ function clampRect(a, b, width, height) {
 }
 
 /**
- * Whether this browser hands back what a page draws (Stage 46). Tor Browser, and Firefox when
+ * Whether this browser hands back what a page draws. Tor Browser, and Firefox when
  * told to resist fingerprinting, give a blank picture instead unless the person allows it,
  * and a photo made from one would go out blank. The slight noise Firefox's own protection
  * adds does not count against it.

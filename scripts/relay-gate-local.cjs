@@ -1,4 +1,10 @@
-/* eslint-disable no-console */
+/**
+ * Two browsers that can only reach each other through a TURN server
+ *
+ * Starts coturn and the app with Docker (deploy/docker-compose.turn.yml), runs the relay scenarios of
+ * the browser tests against them and takes everything down again. deploy/.env holds the secret.
+ */
+
 const fs = require('fs');
 const path = require('path');
 const net = require('net');
@@ -61,9 +67,7 @@ function canConnect(port) {
 async function waitForPort(port, timeoutMs) {
   const start = Date.now();
   while ((Date.now() - start) < timeoutMs) {
-    // eslint-disable-next-line no-await-in-loop
     if (await canConnect(port)) return;
-    // eslint-disable-next-line no-await-in-loop
     await sleep(500);
   }
   throw new Error(`Timed out waiting for TURN port ${port}`);

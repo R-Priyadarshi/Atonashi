@@ -1,21 +1,8 @@
 /**
- * ATONASHI — Concurrency Test (Stage 3.3, CANONICAL)
+ * Several transfers at once
  *
- * PURPOSE:
- * Prove that multiple real transfers can run concurrently
- * through the full Atonashi stack:
- *
- *   AtonashiSender
- *     → AtonashiTransport
- *       → AtonashiReceiver
- *         → SessionManager
- *           → TransferSession
- *
- * WITHOUT:
- * - mocking transport
- * - mocking protocol
- * - buffering payloads
- * - timing hacks
+ * They go through the sender, the transport, the receiver and the sessions as in the page, and each
+ * arrives whole.
  */
 
 import { AtonashiTransport } from '../transport.js';
@@ -28,20 +15,20 @@ import { SessionManager } from '../session/SessionManager.js';
  * No buffering. Chunks are generated on demand.
  */
 function createTestStream(label, chunks) {
-    let index = 0;
+  let index = 0;
 
-    return new ReadableStream({
-        pull(controller) {
-            if (index >= chunks) {
-                controller.close();
-                return;
-            }
-            controller.enqueue(
-                new Uint8Array([label.charCodeAt(0), index])
-            );
-            index++;
-        },
-    });
+  return new ReadableStream({
+    pull(controller) {
+      if (index >= chunks) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(
+        new Uint8Array([label.charCodeAt(0), index])
+      );
+      index++;
+    },
+  });
 }
 
 /**
@@ -49,105 +36,105 @@ function createTestStream(label, chunks) {
  * Resolves when stream completes, rejects on error.
  */
 async function drainStream(stream) {
-    const reader = stream.getReader();
-    try {
-        while (true) {
-            const { done } = await reader.read();
-            if (done) break;
-        }
-    } finally {
-        reader.releaseLock();
+  const reader = stream.getReader();
+  try {
+    while (true) {
+      const { done } = await reader.read();
+      if (done) break;
     }
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 /**
  * Main concurrency test
  */
 export async function runConcurrencyTest() {
-    console.log('--- STARTING CONCURRENCY TEST (REAL STACK) ---');
+  console.log('--- STARTING CONCURRENCY TEST (REAL STACK) ---');
 
-    /* ---------- Transport Pair (Loopback) ---------- */
+  /* ---------- Transport Pair (Loopback) ---------- */
 
-    const transportA = new AtonashiTransport();
-    const transportB = new AtonashiTransport();
+  const transportA = new AtonashiTransport();
+  const transportB = new AtonashiTransport();
 
-    // Wire transports together (loopback, no signaling server)
-    transportA.onSend = (data) => transportB._handleIncoming(data);
-    transportB.onSend = (data) => transportA._handleIncoming(data);
+  // Wire transports together (loopback, no signaling server)
+  transportA.onSend = (data) => transportB._handleIncoming(data);
+  transportB.onSend = (data) => transportA._handleIncoming(data);
 
-    await transportA.open();
-    await transportB.open();
+  await transportA.open();
+  await transportB.open();
 
-    /* ---------- Receiver + SessionManager ---------- */
+  /* ---------- Receiver + SessionManager ---------- */
 
-    const receiver = new AtonashiReceiver(transportB);
-    const sessionManager = new SessionManager();
+  const receiver = new AtonashiReceiver(transportB);
+  const sessionManager = new SessionManager();
 
-    receiver.onSessionEvent = (event) =>
-        sessionManager.handleEvent(event);
+  receiver.onSessionEvent = (event) =>
+    sessionManager.handleEvent(event);
 
-    receiver.start();
+  receiver.start();
 
-    /* ---------- Track completion ---------- */
+  /* ---------- Track completion ---------- */
 
-    let completedSessions = 0;
-    const completionPromises = [];
+  let completedSessions = 0;
+  const completionPromises = [];
 
-    sessionManager.onSession = (session) => {
-        const p = drainStream(session.getStream()).then(() => {
-            completedSessions++;
-        });
-        completionPromises.push(p);
-    };
+  sessionManager.onSession = (session) => {
+    const p = drainStream(session.getStream()).then(() => {
+      completedSessions++;
+    });
+    completionPromises.push(p);
+  };
 
-    /* ---------- Concurrent Senders ---------- */
+  /* ---------- Concurrent Senders ---------- */
 
-    const sender1 = new AtonashiSender(transportA);
-    const sender2 = new AtonashiSender(transportA);
-    const sender3 = new AtonashiSender(transportA);
+  const sender1 = new AtonashiSender(transportA);
+  const sender2 = new AtonashiSender(transportA);
+  const sender3 = new AtonashiSender(transportA);
 
-    const stream1 = createTestStream('A', 5);
-    const stream2 = createTestStream('B', 5);
-    const stream3 = createTestStream('C', 5);
+  const stream1 = createTestStream('A', 5);
+  const stream2 = createTestStream('B', 5);
+  const stream3 = createTestStream('C', 5);
 
-    // Start all transfers concurrently
-    const sendPromises = [
-        sender1.start(stream1),
-        sender2.start(stream2),
-        sender3.start(stream3),
-    ];
+  // Start all transfers concurrently
+  const sendPromises = [
+    sender1.start(stream1),
+    sender2.start(stream2),
+    sender3.start(stream3),
+  ];
 
-    /* ---------- Await completion ---------- */
+  /* ---------- Await completion ---------- */
 
-    await Promise.all(sendPromises);
-    await Promise.all(completionPromises);
+  await Promise.all(sendPromises);
+  await Promise.all(completionPromises);
 
-    /* ---------- Assertions ---------- */
+  /* ---------- Assertions ---------- */
 
-    if (completedSessions !== 3) {
-        throw new Error(
-            `FAIL: Expected 3 completed sessions, got ${completedSessions}`
-        );
-    }
+  if (completedSessions !== 3) {
+    throw new Error(
+      `FAIL: Expected 3 completed sessions, got ${completedSessions}`
+    );
+  }
 
-    if (sessionManager.getSessionCount() !== 0) {
-        throw new Error(
-            `FAIL: SessionManager not empty (${sessionManager.getSessionCount()})`
-        );
-    }
+  if (sessionManager.getSessionCount() !== 0) {
+    throw new Error(
+      `FAIL: SessionManager not empty (${sessionManager.getSessionCount()})`
+    );
+  }
 
-    /* ---------- Cleanup ---------- */
+  /* ---------- Cleanup ---------- */
 
-    receiver.destroy();
-    sessionManager.destroy();
-    transportA.destroy();
-    transportB.destroy();
+  receiver.destroy();
+  sessionManager.destroy();
+  transportA.destroy();
+  transportB.destroy();
 
-    console.log('--- CONCURRENCY TEST PASSED ---');
+  console.log('--- CONCURRENCY TEST PASSED ---');
 }
 
 /* ---------- Optional auto-run ---------- */
 
 if (typeof window !== 'undefined') {
-    runConcurrencyTest().catch(console.error);
+  runConcurrencyTest().catch(console.error);
 }

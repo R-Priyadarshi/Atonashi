@@ -1,4 +1,4 @@
-// Stage 35: telling the person that something arrived while they were not looking at
+// Telling the person that something arrived while they were not looking at
 // Atonashi. A short sound and a count in the tab's title until they come back; on a computer, a
 // pop-up as well if they allow it; on a phone, a vibration while the page is open. A phone's
 // browser shows pop-ups only through a service worker, and Atonashi installs none (it keeps
@@ -14,15 +14,13 @@ const TEXT = Object.freeze({
   connected: 'A device connected',
   offer: 'Files are waiting for your answer',
   message: 'A message arrived',
-  // Stage 45: a photo, a video, a recording or a text to see once, and a screen to watch.
+  // A photo, a video, a recording or a text to see once, and a screen to watch.
   'seen-once': 'Something arrived to see once',
   'to-print': 'Something arrived to be printed',
   screen: 'A device wants to show you its screen',
-  // Stage 46.
   call: 'A device wants to talk live',
-  // Stage 52.
   board: 'A device wants to write and draw with you',
-  // Stage 53: whether to send to every device of the room, and a room this one watches
+  // Whether to send to every device of the room, and a room this one watches
   // (client/room-watch.js).
   circle: 'The room has a question for you',
   loud: 'It is loud in the room you watch',
@@ -177,7 +175,7 @@ export class ArrivalAlerts {
   }
 
   // Making an audio context waits for the computer's sound service, and one that was stuck froze
-  // the page for up to 20 s at its first click (Stage 51). Safari gets one all the same: it lets no
+  // the page for up to 20 s at its first click. Safari gets one all the same: it lets no
   // element start in a page that is out of sight, which is when the chime is needed.
   wakeSound() {
     if (this.playChime) return;

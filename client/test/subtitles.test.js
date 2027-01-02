@@ -1,7 +1,6 @@
 /**
- * ATONASHI — Subtitles in a call (Stage 53, client/subtitles.js)
+ * Subtitles in a call (client/subtitles.js)
  *
- * COVERS:
  * 1. Only a browser that writes a voice down on the device is ever asked to: not one that does not
  *    say so, and not Brave, which says so and cannot. Every ear is told to stay on the device.
  * 2. The languages: the page's own first, then the ones the person reads, each with its name.

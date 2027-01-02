@@ -1,7 +1,6 @@
 /**
- * ATONASHI — Spoken Code Test (Stage 40)
+ * The security code in four words
  *
- * GOAL:
  * The four words say exactly what the eight characters of the security code say:
  *
  * - the list has 1,296 different words of three to five letters, and none sounds like another
@@ -69,11 +68,11 @@ function testNotACode() {
 }
 
 export async function runSpokenCodeTest() {
-  console.log('--- STARTING SPOKEN CODE TEST (STAGE 40) ---');
+  console.log('--- STARTING SPOKEN CODE TEST ---');
 
   testList();
   testEveryCodeHasItsOwnWords();
   testNotACode();
 
-  console.log('--- SPOKEN CODE TEST (STAGE 40) PASSED ---');
+  console.log('--- SPOKEN CODE TEST PASSED ---');
 }

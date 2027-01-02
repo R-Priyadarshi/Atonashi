@@ -1,3 +1,10 @@
+/**
+ * An invite that was pasted
+ *
+ * Read from a link, old or new, and from the lines of text around it. Keys are taken from the part of
+ * a link that browsers never send.
+ */
+
 import { parseInvitePackageText, sanitizeLinkKey } from '../invite-package.js';
 
 function assert(condition, message) {
@@ -69,7 +76,7 @@ export async function runInvitePackageParsingTest() {
   }
 
   {
-    // Stage 38: an invite link's own secret is read from the part after #, never sent to
+    // An invite link's own secret is read from the part after #, never sent to
     // a server, and only in its one shape.
     const key = 'fedcba9876543210fedcba9876543210';
     const secret = 'AbCdEfGhIjKlMnOpQrSt-_';
@@ -83,7 +90,7 @@ export async function runInvitePackageParsingTest() {
   }
 
   {
-    // A link made before Stage 56, with the room in the query. What the fragment says counts first.
+    // A link made before 2027, with the room in the query. What the fragment says counts first.
     const key = 'fedcba9876543210fedcba9876543210';
     const before = parseInvitePackageText(`https://host.test/?roomId=room-before&autojoin=1#roomJoinKey=${key}`);
     assert(before.ok === true && before.roomId === 'room-before', 'FAIL: an older link should still name its room');

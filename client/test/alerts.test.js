@@ -1,4 +1,4 @@
-// Stage 35: alerts when something arrives (client/alerts.js), with the page, the browser's
+// Alerts when something arrives (client/alerts.js), with the page, the browser's
 // sound, vibration and pop-ups all stood in for.
 
 import { resolveObjectURL } from 'node:buffer';
@@ -298,7 +298,7 @@ async function testPopupsRefused() {
   check(granted.alerts.alert('received').popup, 'pop-ups allowed on an earlier visit work at once');
 }
 
-// Stage 53: when it gets loud in a room this device watches, somebody may have to be woken.
+// When it gets loud in a room this device watches, somebody may have to be woken.
 async function testAlarm() {
   const { setInterval: every, clearInterval: noMore } = globalThis;
   const rings = new Map();

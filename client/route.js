@@ -3,7 +3,7 @@
 //
 // Read from the connection's own statistics, and from candidate types only: no address,
 // port or server name is looked at here. A device's own candidate type is set by its
-// browser. The other end's is the one it announced during setup (THREAT_MODEL.md, 1.3).
+// browser. The other end's is the one it announced during setup.
 
 /**
  * The candidate pair a connection is using, from a Map of its statistics by id, or null.

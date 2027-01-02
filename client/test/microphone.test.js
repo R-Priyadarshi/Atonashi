@@ -1,7 +1,6 @@
 /**
- * ATONASHI — The microphone (Stage 52)
+ * The microphone
  *
- * COVERS:
  * 1. A browser that would turn the device's own microphone down is not asked to keep the voice at
  *    one loudness; every other browser is.
  * 2. The voice goes on at one loudness then all the same, from a microphone turned well down to one
@@ -16,7 +15,7 @@
  *    voice for what comes back of it (howl.js), and sends it on softer when it does; until then a
  *    browser that evens the voice out itself sends the microphone as it comes.
  * 7. What the person is told when a microphone or a camera cannot be had.
- * 8. A disguised voice (Stage 53): nothing leaves the microphone but through what changes it, from
+ * 8. A disguised voice: nothing leaves the microphone but through what changes it, from
  *    the first moment on, and when it is turned on in the middle of a call. Where the file for it is
  *    lost, or does not come in time, the page changes it itself. Where it cannot be changed nothing
  *    is sent, and the person is told.

@@ -1,7 +1,6 @@
 /**
- * ATONASHI — Scanning a paper (Stage 53)
+ * Scanning a paper (client/scan.js, scan-pdf.js, scan-work.js)
  *
- * COVERS (client/scan.js, scan-pdf.js, scan-work.js):
  * 1. The corners of a paper are found on wood, on a white table, on a coloured cloth, darker than
  *    what it lies on, and round a frame printed on it; a paper beyond the picture ends at its
  *    rim; where there is none, none is seen.

@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Camera and voice (Stage 40).
+ * Camera and voice.
  *
  * A photo, a video or a voice note made in the page and handed straight to the send list:
  * never saved to the device's gallery, or anywhere else. A photo is a frame of the camera
@@ -247,7 +247,7 @@ export class Capture {
       this.setStatus('No picture from the camera yet.');
       return;
     }
-    // A browser that hands the page a blank picture would make a blank photo (Stage 46).
+    // A browser that hands the page a blank picture would make a blank photo.
     if (!canvasReadsBack()) {
       this.setStatus('This browser gives web pages a blank picture for what they draw, so no photo can be taken here. A video or a voice note can.');
       return;

@@ -1,52 +1,25 @@
 /**
- * ATONASHI — Sender Stream Adapter (Canonical)
+ * Sends one transfer: a stream goes in, frames come out
  *
- * ZERO-MEMORY GUARANTEES:
- * - Streaming only
- * - No accumulation
- * - No persistence
- * - Single-path deterministic teardown
+ * START, then CHUNK after CHUNK, then END; ABORT when something goes wrong. Every frame names its
+ * transfer, and every chunk its place in it. Nothing is collected and nothing is kept, and however
+ * a transfer ends, it ends the same way.
  *
- * PROTOCOL:
- * - START message → CHUNK messages → END message
- * - ABORT message on any failure
- * - Each message tagged with transferId
- * - Chunks indexed for ordering verification
+ * Flow control, when both devices know it: WebRTC gives the receiver no way to hold the sender
+ * back, so one that is slower would overflow its bounded queue and have to abort. With a window,
+ * the sender keeps at most `flowWindowChunks` chunks unconfirmed, and fewer where the connection
+ * carries fewer (client/flow.js). The receiver confirms chunks as it finishes with them (MSG_ACK),
+ * which opens the window again. On an empty road a few beats (MSG_ALIVE) follow a chunk, to push
+ * it. Only the sizes and times of what is on its way are remembered.
  *
- * FLOW CONTROL (Stage 22, optional, negotiated by the app layer):
- * - WebRTC gives the receiver no way to pause the sender, so without help a
- *   receiver that is slower than the sender overflows its bounded queue and
- *   has to abort.
- * - With a flow window, the sender keeps at most `flowWindowChunks` chunks
- *   unacknowledged, and fewer where the connection carries fewer (Stage 51, client/flow.js).
- *   The receiver acknowledges chunks as it finishes consuming them (MSG_ACK), which opens the
- *   window again. On an empty road a few beats (MSG_ALIVE) follow a chunk, to push it.
- * - Sizes and times of what is on its way, no buffering.
- *
- * PAUSE AND SPEED LIMIT (Stage 41, local only):
- * - A paused sender holds its next CHUNK, as a full window does. Nothing is buffered and
- *   nothing times out: the receiver simply waits for the next frame.
- * - A pace (client/pace.js) spaces CHUNK frames out to a chosen rate, and may keep them small.
+ * Pause and speed limit, on this device alone: a paused sender holds its next chunk, as a full
+ * window does. Nothing is collected and nothing times out; the receiver simply waits. A pace
+ * (client/pace.js) spaces the chunks out to a chosen rate, and may keep them small.
  */
 
-import {
-  sanitizePassphrase,
-  deriveAesGcmKey,
-  encryptChunk,
-  encryptMeta,
-  GCM_TAG_BYTES,
-  MAX_CHUNK_INDEX,
-} from './crypto.js';
+import { encryptChunk, encryptMeta, GCM_TAG_BYTES, MAX_CHUNK_INDEX } from './crypto.js';
 import { Share } from './flow.js';
-import { encodeAliveFrame } from './receiver.js';
-
-// Protocol message types
-const MSG_START = 0x01;
-const MSG_CHUNK = 0x02;
-const MSG_END = 0x03;
-const MSG_ABORT = 0x04;
-const MSG_META = 0x05;
-const MSG_ACK = 0x06;
+import { MSG_START, MSG_CHUNK, MSG_END, MSG_ABORT, MSG_META, encodeAliveFrame } from './receiver.js';
 
 // Largest flow window the sender will honour. The receiver bounds its queue at
 // 4 MiB, so a window of full-size frames must stay comfortably below that.
@@ -153,7 +126,7 @@ function sanitizeMeta(value) {
     if (p && p !== '.' && p !== '..') out.path = p.slice(0, 768);
   }
 
-  // Stage 26: which file this is, and where a resumed transfer starts (client/resume.js).
+  // Which file this is, and where a resumed transfer starts (client/resume.js).
   if (typeof value.fid === 'string' && /^[0-9a-f]{32}$/.test(value.fid)) out.fid = value.fid;
   if (Number.isSafeInteger(value.off) && value.off >= 0 && Number.isSafeInteger(value.total) && value.total >= 0) {
     out.off = value.off;
@@ -170,15 +143,15 @@ function sanitizeMeta(value) {
     out.runBytes = value.runBytes;
   }
 
-  // Stage 32: a text to show, not a file to save. Stage 33: an offer of a batch of files,
-  // to be accepted or declined (client/offer.js). Stage 38: a photo to see once, and a text
+  // A text to show, not a file to save. An offer of a batch of files,
+  // to be accepted or declined (client/offer.js). A photo to see once, and a text
   // to read once; neither is kept on the other device.
   if (value.kind === 'text' || value.kind === 'offer' || value.kind === 'view') out.kind = value.kind;
   if (value.kind === 'text' && value.once === true) out.once = true;
-  // Stage 45: what a thing to see once is, so that its row can say so while it arrives. The
+  // What a thing to see once is, so that its row can say so while it arrives. The
   // receiving device still goes by the bytes.
   if (value.kind === 'view' && ['photo', 'video', 'recording', 'text', 'print'].includes(value.show)) out.show = value.show;
-  // Stage 33: the accepted offer a file is sent under, or the offer itself.
+  // The accepted offer a file is sent under, or the offer itself.
   if (typeof value.offer === 'string' && /^[0-9a-f]{32}$/.test(value.offer)) out.offer = value.offer;
 
   if (!out.name && !out.type && !Number.isFinite(out.size) && !out.path) return null;
@@ -203,51 +176,27 @@ function encodeMeta(transferId, flags, metaPayload) {
 }
 
 class AtonashiSender {
-  constructor(transport, weightOrOptions = 1, maybeOptions = null) {
+  /**
+   * `deriveKey`, async (transferId: Uint8Array) => CryptoKey, gives the key for this transfer:
+   * the caller knows the connection it belongs to. Without it the bytes go as they are.
+   */
+  constructor(transport, {
+    weight = 1,
+    meta = null,
+    deriveKey = null,
+    flowWindowChunks = 0,
+    flow = null,
+    ahead = false,
+    paused = false,
+    pace = null,
+  } = {}) {
     this.transport = transport;
-
-    let weight = 1;
-    let passphrase = null;
-    let kdfIterations = null;
-    let meta = null;
-    let flowWindowChunks = 0;
-    let flow = null;
-    let ahead = false;
-    let deriveKey = null;
-    let paused = false;
-    let pace = null;
-
-    if (weightOrOptions && typeof weightOrOptions === 'object') {
-      weight = weightOrOptions.weight;
-      passphrase = weightOrOptions.passphrase ?? null;
-      kdfIterations = weightOrOptions.kdfIterations ?? null;
-      meta = weightOrOptions.meta ?? null;
-      flowWindowChunks = weightOrOptions.flowWindowChunks ?? 0;
-      flow = weightOrOptions.flow ?? null;
-      ahead = weightOrOptions.ahead === true;
-      deriveKey = weightOrOptions.deriveKey ?? null;
-      paused = weightOrOptions.paused === true;
-      pace = weightOrOptions.pace ?? null;
-    } else {
-      weight = weightOrOptions;
-      if (maybeOptions && typeof maybeOptions === 'object') {
-        passphrase = maybeOptions.passphrase ?? null;
-        kdfIterations = maybeOptions.kdfIterations ?? null;
-        meta = maybeOptions.meta ?? null;
-        flowWindowChunks = maybeOptions.flowWindowChunks ?? 0;
-        deriveKey = maybeOptions.deriveKey ?? null;
-      }
-    }
-
-    // Stage 25: the caller can supply the key for this transfer (it knows the
-    // connection the transfer belongs to). With it, `passphrase` is not used.
-    // async (transferId: Uint8Array) => CryptoKey
     this._deriveKey = typeof deriveKey === 'function' ? deriveKey : null;
 
     this.weight = Number.isFinite(weight) ? Math.max(1, Math.floor(weight)) : 1;
 
-    // Stage 22: what may be on its way (0 = no limit; the peer did not negotiate it), and
-    // Stage 26: how much of it the receiver has confirmed storing, which is where a resumed
+    // What may be on its way (0 = no limit; the peer did not negotiate it), and
+    // how much of it the receiver has confirmed storing, which is where a resumed
     // transfer starts. It outlives the sender: whatever is still to be confirmed after
     // everything went out is counted on it until the receipt arrives.
     this.share = new Share({
@@ -261,16 +210,13 @@ class AtonashiSender {
     // The pull() held by a pause, if any.
     this._resume = null;
 
-    // Stage 41: held by the person, and the speed limit shared by every transfer.
+    // Held by the person, and the speed limit shared by every transfer.
     this._paused = paused;
     this._pace = pace && typeof pace.delay === 'function' ? pace : null;
 
     // Set when the transport closed under this transfer (not a cancel or a refusal).
     this.linkLost = false;
 
-    // Stage 6: optional app-layer encryption (passphrase-derived)
-    this.passphrase = sanitizePassphrase(passphrase);
-    this.kdfIterations = Number.isFinite(kdfIterations) ? Math.max(10_000, Math.floor(kdfIterations)) : null;
     this._aesKey = null;
 
     // Optional metadata (e.g. filename, mime, size). Serialized once; sent after START.
@@ -355,11 +301,6 @@ class AtonashiSender {
         if (!key) throw new Error('Transfer key unavailable');
         if (this.destroyed) throw createTransferTerminationError(this.cancelReason);
         this._aesKey = key;
-      } else if (this.passphrase) {
-        // Derive once per transfer (salt = transferId)
-        this._aesKey = await deriveAesGcmKey(this.passphrase, this.transferId, {
-          ...(this.kdfIterations ? { iterations: this.kdfIterations } : null),
-        });
       }
       const protocolStream = this._wrapWithProtocol(this.stream);
       await this.transport.sendStream(protocolStream, { weight: this.weight });
@@ -379,7 +320,7 @@ class AtonashiSender {
     this.destroy();
   }
 
-  /** Stage 41: hold the next chunk, or let it go. */
+  /** Hold the next chunk, or let it go. */
   setPaused(paused) {
     if (this.destroyed) return;
     this._paused = paused === true;
@@ -461,8 +402,6 @@ class AtonashiSender {
     this._aesKey = null;
     this._deriveKey = null;
     this._pace = null;
-    this.passphrase = null;
-    this.kdfIterations = null;
 
     // Clear meta state
     this._metaObj = null;
@@ -701,14 +640,4 @@ class AtonashiSender {
   }
 }
 
-export {
-  AtonashiSender,
-  sanitizeMeta,
-  MSG_START,
-  MSG_CHUNK,
-  MSG_END,
-  MSG_ABORT,
-  MSG_META,
-  MSG_ACK,
-  MAX_FLOW_WINDOW_CHUNKS,
-};
+export { AtonashiSender, sanitizeMeta, MAX_FLOW_WINDOW_CHUNKS };

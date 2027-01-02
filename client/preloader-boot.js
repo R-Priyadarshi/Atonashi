@@ -29,7 +29,7 @@
     window.setTimeout(() => root.classList.remove('translating'), 3000);
     hint({ rel: 'modulepreload', href: `lang/${language}.js` });
   }
-  // The Privacy and Terms pages (Stage 44) need the language and nothing else from here.
+  // The Privacy and Terms pages need the language and nothing else from here.
   if (root.hasAttribute('data-doc')) return;
 
   // The app is one script and the parts it imports. If one part does not arrive (a phone that
@@ -74,11 +74,11 @@
   window.addEventListener('error', ({ target }) => {
     if (target.localName === 'script' && target.type === 'module') tellNotLoaded();
   }, true);
-  // An invite keeps all it says behind the '#' (Stage 56). One made before had its room in the query.
+  // An invite keeps all it says behind the '#'. One made before had its room in the query.
   const namesRoom = (said) => said.get('autojoin') === '1' || Boolean(String(said.get('roomId') || '').trim());
   const oldInvite = namesRoom(params);
   const joinLink = oldInvite || namesRoom(new URLSearchParams(window.location.hash.slice(1)));
-  // Stage 46: a sealed note's link (client/sealed-note.js) opens on the dashboard, asking for
+  // A sealed note's link (client/sealed-note.js) opens on the dashboard, asking for
   // the note's words.
   const noteLink = /(?:^#|&)note=[A-Za-z0-9_-]/.test(window.location.hash);
   const opensDashboard = joinLink

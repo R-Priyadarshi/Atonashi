@@ -1,7 +1,6 @@
 /**
- * ATONASHI — Seven words among three people (Stage 52)
+ * Seven words among three people
  *
- * COVERS:
  * 1. The prime is one, and the first above all that seven words can say.
  * 2. Any two of the three, in either order, give the seven words back; the smallest and the
  *    largest words there are too.

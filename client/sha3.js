@@ -1,5 +1,5 @@
 /**
- * ATONASHI — SHA-3 (FIPS 202)
+ * SHA-3 (FIPS 202)
  *
  * SHA3-256, SHA3-512, SHAKE128 and SHAKE256, which ML-KEM (client/mlkem.js) is built on.
  * Browsers offer none of them through WebCrypto, so they are computed here.

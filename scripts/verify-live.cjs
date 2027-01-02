@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * ATONASHI — Does the live site run the code in this repository?
+ * Does the live site run the code in this repository?
  *
  *   node scripts/verify-live.cjs https://atonashi.example.com [--commits 20]
  *

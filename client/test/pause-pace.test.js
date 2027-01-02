@@ -1,7 +1,6 @@
 /**
- * ATONASHI — Pause and speed limit (Stage 41)
+ * Pause and speed limit
  *
- * COVERS:
  * 1. Pace: a chunk on an idle line goes at once; the next waits for the one before it;
  *    transfers going the same way share one timeline; idle time is not saved up; 0 lifts
  *    the limit.
@@ -9,12 +8,12 @@
  *    and every byte arrives.
  * 3. Cancelling a paused sender ends it at once.
  * 4. A paced sender takes as long as the limit says.
- * 5. A pace that asks for small pieces (Stage 49) gets them, and every byte arrives.
+ * 5. A pace that asks for small pieces gets them, and every byte arrives.
  */
 
 import { AtonashiTransport } from '../transport.js';
-import { AtonashiSender, MSG_CHUNK } from '../sender.js';
-import { AtonashiReceiver } from '../receiver.js';
+import { AtonashiSender } from '../sender.js';
+import { AtonashiReceiver, MSG_CHUNK } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
 import { Pace } from '../pace.js';
 
@@ -100,7 +99,6 @@ async function receiving(b) {
       const reader = session.getStream().getReader();
       try {
         for (;;) {
-          // eslint-disable-next-line no-await-in-loop
           const { done, value } = await reader.read();
           if (done) return;
           seen.bytes += value.byteLength;
@@ -191,7 +189,7 @@ async function testSmallPieces() {
 }
 
 export async function runPausePaceTest() {
-  console.log('--- STARTING PAUSE AND SPEED LIMIT TEST (STAGE 41) ---');
+  console.log('--- STARTING PAUSE AND SPEED LIMIT TEST ---');
 
   testPace();
   await testPausedSenderHoldsThenSendsEverything();
@@ -199,5 +197,5 @@ export async function runPausePaceTest() {
   await testPacedSenderKeepsToTheLimit();
   await testSmallPieces();
 
-  console.log('--- PAUSE AND SPEED LIMIT TEST (STAGE 41) PASSED ---');
+  console.log('--- PAUSE AND SPEED LIMIT TEST PASSED ---');
 }

@@ -1,14 +1,9 @@
-/* eslint-disable no-console */
 /**
- * Atonashi WebRTC E2E (headless Chrome)
+ * Two browsers and everything they can do with each other
  *
- * Verifies:
- * - server/index.js signaling works
- * - client/index.html + client/app.js wiring works
- * - real WebRTC DataChannel opens between two browser pages
- * - a file can be streamed from sender to receiver (receiver discards)
- *
- * This is a local automation check. No GitHub push.
+ * Each scenario opens real pages in headless Chrome, on servers of its own, and uses them as people
+ * do: make a room, join it, send, talk, draw, lose the connection and come back. What arrives is
+ * compared byte for byte with what was sent.
  */
 
 const http = require('http');
@@ -129,7 +124,6 @@ async function forceGc(page) {
   for (let i = 0; i < 3; i++) {
     try { await cdp.send('HeapProfiler.collectGarbage'); } catch {}
     try { await cdp.send('Runtime.collectGarbage'); } catch {}
-    // eslint-disable-next-line no-await-in-loop
     await sleep(50);
   }
 
@@ -156,9 +150,7 @@ function canConnect(port) {
 async function waitForPort(port, timeoutMs) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
-    // eslint-disable-next-line no-await-in-loop
     if (await canConnect(port)) return;
-    // eslint-disable-next-line no-await-in-loop
     await sleep(50);
   }
   throw new Error(`Timeout waiting for port ${port}`);
@@ -359,7 +351,7 @@ async function startSecureDevServer(port) {
 
 // Filled in by watchPage() inside run(); read when the run fails.
 const lastWaitFailure = { at: null, error: null, pages: null };
-// Sockets opened with something in their address, looked at once everything has run (Stage 56).
+// Sockets opened with something in their address, looked at once everything has run.
 const socketsThatTell = [];
 
 async function run() {
@@ -515,7 +507,7 @@ async function run() {
       relayAppServer = await startAppServer(relayPort, relayEnv);
       relayAppBaseUrl = `http://127.0.0.1:${relayPort}`;
 
-      // Stage 37: the same relay, offered but not forced and next to a STUN server, as on
+      // The same relay, offered but not forced and next to a STUN server, as on
       // the public site, so hiding has to leave the STUN server out.
       const hidePort = await getFreePort();
       const { ICE_TRANSPORT_POLICY: _forced, ...offeredEnv } = relayEnv;
@@ -656,7 +648,6 @@ async function run() {
         } catch (err) {
           const pages = [];
           for (const open of openPages) {
-            // eslint-disable-next-line no-await-in-loop
             pages.push(await describePageState(open));
           }
           lastWaitFailure.at = new Date().toISOString();
@@ -938,7 +929,7 @@ async function run() {
       const shouldUseSameOrigin = sameOrigin || !activeSignalUrl;
       const roomId = `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}-${label}`;
       const roomJoinKey = generateRoomJoinKey(label);
-      // What a link says stands behind the '#' (Stage 56). Scenarios that write the room into the
+      // What a link says stands behind the '#'. Scenarios that write the room into the
       // query open it as a link from before would.
       const secretParams = new URLSearchParams({ roomId, roomJoinKey });
       if (passphrase) secretParams.set('passphrase', passphrase);
@@ -1091,19 +1082,12 @@ async function run() {
             return !!(d && d.open === false);
           }, null, { timeout: shortWaitMs }),
         ]);
-        console.log(`--- E2E (${label}): checking role-aware onboarding hints ---`);
-        await Promise.all([
-          sender.waitForFunction(
-            () => window.__atonashiE2E && window.__atonashiE2E.onboardingRole === 'owner' && String(window.__atonashiE2E.onboardingHint || '').toLowerCase().includes('owner hint'),
-            null,
-            { timeout: shortWaitMs }
-          ),
-          receiver.waitForFunction(
-            () => window.__atonashiE2E && window.__atonashiE2E.onboardingRole === 'peer' && String(window.__atonashiE2E.onboardingHint || '').toLowerCase().includes('peer hint'),
-            null,
-            { timeout: shortWaitMs }
-          ),
-        ]);
+        console.log(`--- E2E (${label}): checking who owns the room ---`);
+        await Promise.all([[sender, 'role: owner'], [receiver, 'role: peer']].map(([page, role]) => page.waitForFunction(
+          (want) => document.getElementById('room-authority').textContent.startsWith(want),
+          role,
+          { timeout: shortWaitMs }
+        )));
         console.log(`--- E2E (${label}): checking receive destination default ---`);
         await receiver.waitForFunction(
           () => {
@@ -1143,8 +1127,8 @@ async function run() {
         }
 
         if (!passphrase && !expectAutoPassphrase) {
-          // Stage 6/UX hardening: initiator auto-generates a passphrase. For the
-          // plain scenario we intentionally clear it to validate non-passphrase mode.
+          // The device that makes a room gets a passphrase by itself. The plain scenario
+          // takes it out again.
           await sender.evaluate(() => {
             const btn = document.getElementById('clear-passphrase');
             if (btn) btn.click();
@@ -1212,7 +1196,7 @@ async function run() {
 
         if (Number.isFinite(idleMsBeforeSend) && idleMsBeforeSend > 0) {
           console.log(`--- E2E (${label}): idling for ${idleMsBeforeSend}ms ---`);
-          // What is tested here is the connection, not the page that clears itself (Stage 38).
+          // What is tested here is the connection, not the page that clears itself.
           for (const page of [sender, receiver]) {
             await page.evaluate((ms) => { window.__e2eIdle = { idleMs: ms + 600_000, warnMs: 60_000 }; }, idleMsBeforeSend);
           }
@@ -1220,9 +1204,10 @@ async function run() {
         }
 
         if (!expectSendDisabled) {
-          console.log(`--- E2E (${label}): validating guided flow pre-send state ---`);
+          console.log(`--- E2E (${label}): only the files are missing ---`);
           await sender.waitForFunction(
-            () => window.__atonashiE2E && window.__atonashiE2E.flowStep === 5 && window.__atonashiE2E.flowReady === false,
+            () => document.getElementById('send-file').disabled
+              && document.getElementById('room-hint').textContent === 'Choose files to send.',
             null,
             { timeout: shortWaitMs }
           );
@@ -1285,19 +1270,10 @@ async function run() {
 
         if (!expectSendDisabled) {
           await sender.waitForFunction(
-            () => window.__atonashiE2E && window.__atonashiE2E.flowReady === true,
+            () => !document.getElementById('send-file').disabled
+              && document.getElementById('room-hint').textContent.startsWith('Ready to send.'),
             null,
             { timeout: 10_000 }
-          );
-          await sender.waitForFunction(
-            () => window.__atonashiE2E && String(window.__atonashiE2E.quickSummary || '').toLowerCase().includes('ready to send'),
-            null,
-            { timeout: shortWaitMs }
-          );
-          await sender.waitForFunction(
-            () => window.__atonashiE2E && String(window.__atonashiE2E.onboardingHint || '').toLowerCase().includes('ready to send'),
-            null,
-            { timeout: shortWaitMs }
           );
         }
 
@@ -1375,7 +1351,6 @@ async function run() {
               if (hr > perfState.maxReceiver) perfState.maxReceiver = hr;
               if (ba > perfState.maxBufferedAmount) perfState.maxBufferedAmount = ba;
 
-              // eslint-disable-next-line no-await-in-loop
               await sleep(pollMs);
             }
           })();
@@ -1474,7 +1449,7 @@ async function run() {
           }
 
           const inboundOutcome = String(receiverState.lastInboundOutcome || '').toLowerCase();
-          if (!inboundOutcome.includes('discarded ->')) {
+          if (!inboundOutcome.includes('checked, not kept')) {
             throw new Error(`Expected discard inbound outcome, got ${JSON.stringify(receiverState.lastInboundOutcome)}`);
           }
         } else {
@@ -1503,7 +1478,7 @@ async function run() {
         assertLedgerContainsPayloads('Sender', senderLedger, expectedNames);
         assertLedgerContainsPayloads('Receiver', receiverLedger, expectedNames);
 
-        // Stage 37: every file went under keys that include the quantum-safe secret.
+        // Every file went under keys that include the quantum-safe secret.
         if (senderState.pqAgreed !== true || receiverState.pqAgreed !== true) {
           throw new Error(`${label}: quantum-safe keys not agreed (sender ${senderState.pqAgreed}, receiver ${receiverState.pqAgreed})`);
         }
@@ -2511,7 +2486,7 @@ async function run() {
         }
 
         // Once the connect screen has been up a moment, each page fetches what draws and reads
-        // QR codes (Stage 36: connecting without internet cannot fetch them later), once. The
+        // QR codes (connecting without internet cannot fetch them later), once. The
         // blocked fetches fail; what follows is about fetching again on first use.
         for (const [name, page, blockedScript, other] of [
           ['sender', sender, 'qrcode-generator', 'jsQR'],
@@ -3164,9 +3139,7 @@ async function run() {
           const startedAt = Date.now();
           let lastPair = null;
           while ((Date.now() - startedAt) < timeoutMs) {
-            // eslint-disable-next-line no-await-in-loop
             const senderState = await readIdentity(sender);
-            // eslint-disable-next-line no-await-in-loop
             const receiverState = await readIdentity(receiver);
             const senderOwner = !!(senderState && senderState.peerId && senderState.roomOwnerPeerId && senderState.peerId === senderState.roomOwnerPeerId);
             const receiverOwner = !!(receiverState && receiverState.peerId && receiverState.roomOwnerPeerId && receiverState.peerId === receiverState.roomOwnerPeerId);
@@ -3179,7 +3152,6 @@ async function run() {
             if (hasBoth && (senderOwner !== receiverOwner)) {
               return lastPair;
             }
-            // eslint-disable-next-line no-await-in-loop
             await sleep(120);
           }
           throw new Error(`identity contract timeout (last=${JSON.stringify(lastPair)})`);
@@ -3248,13 +3220,13 @@ async function run() {
             const dis = document.getElementById('disconnect');
             const create = document.getElementById('create-room');
             const status = (document.getElementById('status') || {}).textContent || '';
-            return !!(dis && create && dis.disabled === true && create.disabled === false && status.includes('Room closed by owner'));
+            return !!(dis && create && dis.disabled === true && create.disabled === false && status.includes('The owner closed the room'));
           }, null, { timeout: e2eTimeout(12_000) }),
           receiver.waitForFunction(() => {
             const dis = document.getElementById('disconnect');
             const create = document.getElementById('create-room');
             const status = (document.getElementById('status') || {}).textContent || '';
-            return !!(dis && create && dis.disabled === true && create.disabled === false && status.includes('Room closed by owner'));
+            return !!(dis && create && dis.disabled === true && create.disabled === false && status.includes('The owner closed the room'));
           }, null, { timeout: e2eTimeout(12_000) }),
         ]);
 
@@ -3431,200 +3403,200 @@ async function run() {
 
         console.log(`--- E2E (${label}) PASS: ownership transferred on disconnect and owner controls remained correct ---`);
       } finally {
-	        try { await ownerCtx.close(); } catch {}
-	        try { await peerCtx.close(); } catch {}
-	      }
-	    }
+        try { await ownerCtx.close(); } catch {}
+        try { await peerCtx.close(); } catch {}
+      }
+    }
 
-	    async function installFakeFolderPicker(page) {
-	      await page.evaluate(() => {
-	        const files = Object.create(null); // relative path -> { chunks, size, data, sum, first16, last16 }
+    async function installFakeFolderPicker(page) {
+      await page.evaluate(() => {
+        const files = Object.create(null); // relative path -> { chunks, size, data, sum, first16, last16 }
 
-	        function normalizeChunk(v) {
-	          if (v instanceof Uint8Array) return v;
-	          if (v instanceof ArrayBuffer) return new Uint8Array(v);
-	          if (ArrayBuffer.isView(v)) return new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
-	          throw new Error('unsupported writable chunk type');
-	        }
+        function normalizeChunk(v) {
+          if (v instanceof Uint8Array) return v;
+          if (v instanceof ArrayBuffer) return new Uint8Array(v);
+          if (ArrayBuffer.isView(v)) return new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+          throw new Error('unsupported writable chunk type');
+        }
 
-	        function computeDigest(u8) {
-	          const size = u8.byteLength >>> 0;
-	          let sum = 0;
-	          for (let i = 0; i < u8.byteLength; i++) sum = (sum + u8[i]) >>> 0;
-	          const first16 = Array.from(u8.slice(0, 16));
-	          const last16 = Array.from(u8.slice(Math.max(0, u8.byteLength - 16)));
-	          return { size, sum, first16, last16 };
-	        }
+        function computeDigest(u8) {
+          const size = u8.byteLength >>> 0;
+          let sum = 0;
+          for (let i = 0; i < u8.byteLength; i++) sum = (sum + u8[i]) >>> 0;
+          const first16 = Array.from(u8.slice(0, 16));
+          const last16 = Array.from(u8.slice(Math.max(0, u8.byteLength - 16)));
+          return { size, sum, first16, last16 };
+        }
 
-	        function joinPath(prefix, name) {
-	          const safeName = String(name || '').trim();
-	          if (!safeName) throw new Error('Invalid path segment');
-	          return prefix ? `${prefix}/${safeName}` : safeName;
-	        }
+        function joinPath(prefix, name) {
+          const safeName = String(name || '').trim();
+          if (!safeName) throw new Error('Invalid path segment');
+          return prefix ? `${prefix}/${safeName}` : safeName;
+        }
 
-	        function createDirHandle(prefix = '') {
-	          return {
-	            name: prefix ? prefix.split('/').slice(-1)[0] : 'atonashi-e2e',
-	            async requestPermission() { return 'granted'; },
-	            async getDirectoryHandle(name) {
-	              return createDirHandle(joinPath(prefix, name));
-	            },
-	            async removeEntry(name) {
-	              const key = joinPath(prefix, name);
-	              if (!files[key]) {
-	                const err = new Error('NotFoundError');
-	                err.name = 'NotFoundError';
-	                throw err;
-	              }
-	              delete files[key];
-	            },
-	            async getFileHandle(name, opts) {
-	              // A real folder answers after a moment, not within the same tick. Without
-	              // that, two transfers could never be caught looking up one name together.
-	              await new Promise((resolve) => setTimeout(resolve, 5));
-	              const key = joinPath(prefix, name);
-	              const create = !!(opts && opts.create);
-	              if (!files[key]) {
-	                if (!create) {
-	                  const err = new Error('NotFoundError');
-	                  err.name = 'NotFoundError';
-	                  throw err;
-	                }
-	                files[key] = { chunks: [], size: 0, data: null, sum: 0, first16: [], last16: [] };
-	              }
-	              const entry = files[key];
-	              return {
-	                // As a real handle does: the file as it was last closed.
-	                async getFile() {
-	                  return new File(entry.data ? [entry.data] : [], name);
-	                },
-	                async createWritable() {
-	                  entry.chunks = [];
-	                  entry.size = 0;
-	                  entry.data = null;
-	                  entry.sum = 0;
-	                  entry.first16 = [];
-	                  entry.last16 = [];
+        function createDirHandle(prefix = '') {
+          return {
+            name: prefix ? prefix.split('/').slice(-1)[0] : 'atonashi-e2e',
+            async requestPermission() { return 'granted'; },
+            async getDirectoryHandle(name) {
+              return createDirHandle(joinPath(prefix, name));
+            },
+            async removeEntry(name) {
+              const key = joinPath(prefix, name);
+              if (!files[key]) {
+                const err = new Error('NotFoundError');
+                err.name = 'NotFoundError';
+                throw err;
+              }
+              delete files[key];
+            },
+            async getFileHandle(name, opts) {
+              // A real folder answers after a moment, not within the same tick. Without
+              // that, two transfers could never be caught looking up one name together.
+              await new Promise((resolve) => setTimeout(resolve, 5));
+              const key = joinPath(prefix, name);
+              const create = !!(opts && opts.create);
+              if (!files[key]) {
+                if (!create) {
+                  const err = new Error('NotFoundError');
+                  err.name = 'NotFoundError';
+                  throw err;
+                }
+                files[key] = { chunks: [], size: 0, data: null, sum: 0, first16: [], last16: [] };
+              }
+              const entry = files[key];
+              return {
+                // As a real handle does: the file as it was last closed.
+                async getFile() {
+                  return new File(entry.data ? [entry.data] : [], name);
+                },
+                async createWritable() {
+                  entry.chunks = [];
+                  entry.size = 0;
+                  entry.data = null;
+                  entry.sum = 0;
+                  entry.first16 = [];
+                  entry.last16 = [];
 
-	                  entry.seeks = 0;
+                  entry.seeks = 0;
 
-	                  let aborted = false;
-	                  let closed = false;
-	                  // Where the next write goes; null means at the end. Like the real
-	                  // stream, a write behind the end overwrites what is there.
-	                  let cursor = null;
+                  let aborted = false;
+                  let closed = false;
+                  // Where the next write goes; null means at the end. Like the real
+                  // stream, a write behind the end overwrites what is there.
+                  let cursor = null;
 
-	                  const flatten = () => {
-	                    if (entry.chunks.length === 1) return entry.chunks[0];
-	                    const flat = new Uint8Array(entry.size);
-	                    let off = 0;
-	                    for (const c of entry.chunks) {
-	                      flat.set(c, off);
-	                      off += c.byteLength;
-	                    }
-	                    entry.chunks = [flat];
-	                    return flat;
-	                  };
+                  const flatten = () => {
+                    if (entry.chunks.length === 1) return entry.chunks[0];
+                    const flat = new Uint8Array(entry.size);
+                    let off = 0;
+                    for (const c of entry.chunks) {
+                      flat.set(c, off);
+                      off += c.byteLength;
+                    }
+                    entry.chunks = [flat];
+                    return flat;
+                  };
 
-	                  return {
-	                    async write(v) {
-	                      if (aborted) throw new Error('writable aborted');
-	                      if (closed) throw new Error('writable closed');
-	                      const u8 = normalizeChunk(v);
-	                      const copy = new Uint8Array(u8.byteLength);
-	                      copy.set(u8);
-	                      if (cursor === null || cursor === entry.size) {
-	                        entry.chunks.push(copy);
-	                        entry.size += copy.byteLength;
-	                        if (cursor !== null) cursor = entry.size;
-	                        return;
-	                      }
-	                      if (cursor > entry.size) throw new Error('fake folder: write past the end of the file');
-	                      const end = cursor + copy.byteLength;
-	                      let flat = flatten();
-	                      if (end > flat.byteLength) {
-	                        const grown = new Uint8Array(end);
-	                        grown.set(flat, 0);
-	                        flat = grown;
-	                      }
-	                      flat.set(copy, cursor);
-	                      entry.chunks = [flat];
-	                      entry.size = flat.byteLength;
-	                      cursor = end;
-	                    },
-	                    async seek(position) {
-	                      if (aborted) throw new Error('writable aborted');
-	                      if (closed) throw new Error('writable closed');
-	                      if (!Number.isSafeInteger(position) || position < 0) throw new TypeError('invalid seek position');
-	                      cursor = position;
-	                      entry.seeks += 1;
-	                    },
-	                    async close() {
-	                      if (aborted) throw new Error('writable aborted');
-	                      if (closed) return;
-	                      closed = true;
-	                      // A disk that takes its time to finish a file.
-	                      const finishing = window.__atonashiFakeFs.closeDelayMs;
-	                      if (finishing) await new Promise((resolve) => setTimeout(resolve, finishing));
+                  return {
+                    async write(v) {
+                      if (aborted) throw new Error('writable aborted');
+                      if (closed) throw new Error('writable closed');
+                      const u8 = normalizeChunk(v);
+                      const copy = new Uint8Array(u8.byteLength);
+                      copy.set(u8);
+                      if (cursor === null || cursor === entry.size) {
+                        entry.chunks.push(copy);
+                        entry.size += copy.byteLength;
+                        if (cursor !== null) cursor = entry.size;
+                        return;
+                      }
+                      if (cursor > entry.size) throw new Error('fake folder: write past the end of the file');
+                      const end = cursor + copy.byteLength;
+                      let flat = flatten();
+                      if (end > flat.byteLength) {
+                        const grown = new Uint8Array(end);
+                        grown.set(flat, 0);
+                        flat = grown;
+                      }
+                      flat.set(copy, cursor);
+                      entry.chunks = [flat];
+                      entry.size = flat.byteLength;
+                      cursor = end;
+                    },
+                    async seek(position) {
+                      if (aborted) throw new Error('writable aborted');
+                      if (closed) throw new Error('writable closed');
+                      if (!Number.isSafeInteger(position) || position < 0) throw new TypeError('invalid seek position');
+                      cursor = position;
+                      entry.seeks += 1;
+                    },
+                    async close() {
+                      if (aborted) throw new Error('writable aborted');
+                      if (closed) return;
+                      closed = true;
+                      // A disk that takes its time to finish a file.
+                      const finishing = window.__atonashiFakeFs.closeDelayMs;
+                      if (finishing) await new Promise((resolve) => setTimeout(resolve, finishing));
 
-	                      const out = new Uint8Array(entry.size);
-	                      let off = 0;
-	                      for (const c of entry.chunks) {
-	                        out.set(c, off);
-	                        off += c.byteLength;
-	                      }
-	                      entry.data = out;
-	                      const d = computeDigest(out);
-	                      entry.size = d.size >>> 0;
-	                      entry.sum = d.sum >>> 0;
-	                      entry.first16 = d.first16;
-	                      entry.last16 = d.last16;
-	                    },
-	                    abort() { aborted = true; },
-	                  };
-	                },
-	              };
-	            },
-	          };
-	        }
+                      const out = new Uint8Array(entry.size);
+                      let off = 0;
+                      for (const c of entry.chunks) {
+                        out.set(c, off);
+                        off += c.byteLength;
+                      }
+                      entry.data = out;
+                      const d = computeDigest(out);
+                      entry.size = d.size >>> 0;
+                      entry.sum = d.sum >>> 0;
+                      entry.first16 = d.first16;
+                      entry.last16 = d.last16;
+                    },
+                    abort() { aborted = true; },
+                  };
+                },
+              };
+            },
+          };
+        }
 
-	        window.__atonashiFakeFs = {
-	          list() { return Object.keys(files).sort(); },
-	          digest(name) {
-	            const e = files[name];
-	            if (!e || !e.data) return null;
-	            return { name, size: e.size >>> 0, sum: e.sum >>> 0, first16: e.first16, last16: e.last16 };
-	          },
-	          // Finished files only. The sum above does not depend on byte order; this does.
-	          async sha256(name) {
-	            const e = files[name];
-	            if (!e || !e.data) return null;
-	            const d = await crypto.subtle.digest('SHA-256', e.data);
-	            return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
-	          },
-	          seeks(name) {
-	            const e = files[name];
-	            return e ? (e.seeks || 0) : 0;
-	          },
-	        };
+        window.__atonashiFakeFs = {
+          list() { return Object.keys(files).sort(); },
+          digest(name) {
+            const e = files[name];
+            if (!e || !e.data) return null;
+            return { name, size: e.size >>> 0, sum: e.sum >>> 0, first16: e.first16, last16: e.last16 };
+          },
+          // Finished files only. The sum above does not depend on byte order; this does.
+          async sha256(name) {
+            const e = files[name];
+            if (!e || !e.data) return null;
+            const d = await crypto.subtle.digest('SHA-256', e.data);
+            return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
+          },
+          seeks(name) {
+            const e = files[name];
+            return e ? (e.seeks || 0) : 0;
+          },
+        };
 
-	        window.showDirectoryPicker = async () => createDirHandle('');
-	      });
+        window.showDirectoryPicker = async () => createDirHandle('');
+      });
 
-	      await page.evaluate(() => {
-	        const s = window.__atonashiE2E;
-	        if (s && typeof s.refreshPreflight === 'function') s.refreshPreflight();
-	      });
+      await page.evaluate(() => {
+        const s = window.__atonashiE2E;
+        if (s && typeof s.refreshPreflight === 'function') s.refreshPreflight();
+      });
 
-	      await page.waitForFunction(() => {
-	        const s = window.__atonashiE2E;
-	        const btn = document.getElementById('pick-receive-folder');
-	        if (!s || !btn) return false;
-	        return s.preflightFolderSaveCapable === true && btn.disabled === false;
-	      }, null, { timeout: 10_000 });
-	    }
+      await page.waitForFunction(() => {
+        const s = window.__atonashiE2E;
+        const btn = document.getElementById('pick-receive-folder');
+        if (!s || !btn) return false;
+        return s.preflightFolderSaveCapable === true && btn.disabled === false;
+      }, null, { timeout: 10_000 });
+    }
 
-	    async function runFolderSavePolyfillScenario() {
+    async function runFolderSavePolyfillScenario() {
       const label = 'folder-save-polyfill';
       const roomId = `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}-${label}`;
       const roomJoinKey = generateRoomJoinKey(label);
@@ -3662,8 +3634,8 @@ async function run() {
           input.dispatchEvent(new Event('input', { bubbles: true }));
         }, senderPass);
 
-	        console.log(`--- E2E (${label}): installing in-memory folder picker polyfill ---`);
-	        await installFakeFolderPicker(receiver);
+        console.log(`--- E2E (${label}): installing in-memory folder picker polyfill ---`);
+        await installFakeFolderPicker(receiver);
 
         console.log(`--- E2E (${label}): picking receive folder (polyfilled) ---`);
         await receiver.evaluate(() => {
@@ -3721,130 +3693,130 @@ async function run() {
           throw new Error(`Expected saved destination mode, got ${receiverState.receiveDestinationMode}`);
         }
         const inboundOutcome = String(receiverState.lastInboundOutcome || '').toLowerCase();
-        if (!inboundOutcome.includes('saved -> atonashi-e2e/e2e.bin')) {
+        if (!inboundOutcome.includes('saved to atonashi-e2e/e2e.bin')) {
           throw new Error(`Expected saved inbound outcome, got ${JSON.stringify(receiverState.lastInboundOutcome)}`);
         }
 
-	        console.log(`--- E2E (${label}) PASS: saved receipt + saved bytes verified (polyfill) ---`);
-	      } finally {
-	        try { await senderCtx.close(); } catch {}
-	        try { await receiverCtx.close(); } catch {}
-	      }
-	    }
+        console.log(`--- E2E (${label}) PASS: saved receipt + saved bytes verified (polyfill) ---`);
+      } finally {
+        try { await senderCtx.close(); } catch {}
+        try { await receiverCtx.close(); } catch {}
+      }
+    }
 
-	    async function runFolderSendPolyfillScenario() {
-	      const label = 'folder-send-polyfill';
-	      const roomId = `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}-${label}`;
-	      const roomJoinKey = generateRoomJoinKey(label);
-	      const secretHash = `#roomJoinKey=${encodeURIComponent(roomJoinKey)}`;
+    async function runFolderSendPolyfillScenario() {
+      const label = 'folder-send-polyfill';
+      const roomId = `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}-${label}`;
+      const roomJoinKey = generateRoomJoinKey(label);
+      const secretHash = `#roomJoinKey=${encodeURIComponent(roomJoinKey)}`;
 
-	      const senderUrl = `${appBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${secretHash}`;
-	      const receiverUrl = `${appBaseUrl}/index.html?e2e=1&role=join&roomId=${encodeURIComponent(roomId)}${secretHash}`;
+      const senderUrl = `${appBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}${secretHash}`;
+      const receiverUrl = `${appBaseUrl}/index.html?e2e=1&role=join&roomId=${encodeURIComponent(roomId)}${secretHash}`;
 
-	      const senderCtx = await newContext();
-	      const receiverCtx = await newContext();
-	      const sender = await senderCtx.newPage();
-	      const receiver = await receiverCtx.newPage();
+      const senderCtx = await newContext();
+      const receiverCtx = await newContext();
+      const sender = await senderCtx.newPage();
+      const receiver = await receiverCtx.newPage();
 
-	      try {
-	        console.log(`--- E2E (${label}): launching pages ---`);
-	        await sender.goto(senderUrl, { waitUntil: 'domcontentloaded' });
-	        await receiver.goto(receiverUrl, { waitUntil: 'domcontentloaded' });
+      try {
+        console.log(`--- E2E (${label}): launching pages ---`);
+        await sender.goto(senderUrl, { waitUntil: 'domcontentloaded' });
+        await receiver.goto(receiverUrl, { waitUntil: 'domcontentloaded' });
 
-	        await Promise.all([
-	          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
-	          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
-	        ]);
+        await Promise.all([
+          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.transportOpen === true, null, { timeout: 20_000 }),
+        ]);
 
-	        console.log(`--- E2E (${label}): syncing auto-generated passphrase ---`);
-	        const senderPass = await sender.evaluate(() => (document.getElementById('passphrase') || {}).value || '');
-	        if (!senderPass) throw new Error('Expected sender passphrase to be populated');
+        console.log(`--- E2E (${label}): syncing auto-generated passphrase ---`);
+        const senderPass = await sender.evaluate(() => (document.getElementById('passphrase') || {}).value || '');
+        if (!senderPass) throw new Error('Expected sender passphrase to be populated');
 
-	        await receiver.evaluate((p) => {
-	          const input = document.getElementById('passphrase');
-	          if (!input) throw new Error('passphrase input not found');
-	          input.value = p;
-	          input.dispatchEvent(new Event('input', { bubbles: true }));
-	        }, senderPass);
+        await receiver.evaluate((p) => {
+          const input = document.getElementById('passphrase');
+          if (!input) throw new Error('passphrase input not found');
+          input.value = p;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }, senderPass);
 
-	        console.log(`--- E2E (${label}): installing nested fake folder picker ---`);
-	        await installFakeFolderPicker(receiver);
+        console.log(`--- E2E (${label}): installing nested fake folder picker ---`);
+        await installFakeFolderPicker(receiver);
 
-	        await receiver.evaluate(() => {
-	          const btn = document.getElementById('pick-receive-folder');
-	          if (!btn) throw new Error('pick-receive-folder button not found');
-	          btn.click();
-	        });
+        await receiver.evaluate(() => {
+          const btn = document.getElementById('pick-receive-folder');
+          if (!btn) throw new Error('pick-receive-folder button not found');
+          btn.click();
+        });
 
-	        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.peerReady === true, null, { timeout: 15_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.peerReady === true, null, { timeout: 15_000 });
 
-	        console.log(`--- E2E (${label}): selecting sender folder + sending ---`);
-	        await sender.setInputFiles('#folder-input', folderBatchRoot);
-	        await sender.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 20_000 });
-	        await sender.evaluate(() => document.getElementById('send-file').click());
+        console.log(`--- E2E (${label}): selecting sender folder + sending ---`);
+        await sender.setInputFiles('#folder-input', folderBatchRoot);
+        await sender.waitForFunction(() => !document.getElementById('send-file').disabled, null, { timeout: 20_000 });
+        await sender.evaluate(() => document.getElementById('send-file').click());
 
-	        await Promise.all([
-	          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.sentDoneCount >= 2, null, { timeout: 60_000 }),
-	          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.recvDoneCount >= 2, null, { timeout: 60_000 }),
-	        ]);
+        await Promise.all([
+          sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.sentDoneCount >= 2, null, { timeout: 60_000 }),
+          receiver.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.recvDoneCount >= 2, null, { timeout: 60_000 }),
+        ]);
 
-	        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.deliveredSavedCount >= 2, null, { timeout: 20_000 });
+        await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.deliveredSavedCount >= 2, null, { timeout: 20_000 });
 
-	        const fsState = await receiver.evaluate(() => {
-	          const fs = window.__atonashiFakeFs;
-	          if (!fs || typeof fs.list !== 'function' || typeof fs.digest !== 'function') return null;
-	          const names = fs.list();
-	          return {
-	            names,
-	            docs: fs.digest('payload-folder/docs/guide.bin'),
-	            media: fs.digest('payload-folder/media/clip.bin'),
-	          };
-	        });
+        const fsState = await receiver.evaluate(() => {
+          const fs = window.__atonashiFakeFs;
+          if (!fs || typeof fs.list !== 'function' || typeof fs.digest !== 'function') return null;
+          const names = fs.list();
+          return {
+            names,
+            docs: fs.digest('payload-folder/docs/guide.bin'),
+            media: fs.digest('payload-folder/media/clip.bin'),
+          };
+        });
 
-	        if (!fsState || !Array.isArray(fsState.names)) {
-	          throw new Error(`Expected fake FS state, got ${JSON.stringify(fsState)}`);
-	        }
+        if (!fsState || !Array.isArray(fsState.names)) {
+          throw new Error(`Expected fake FS state, got ${JSON.stringify(fsState)}`);
+        }
 
-	        for (const expected of [folderBatchRelA, folderBatchRelB]) {
-	          if (!fsState.names.includes(expected)) {
-	            throw new Error(`Saved folder listing missing ${expected}: ${JSON.stringify(fsState.names)}`);
-	          }
-	        }
+        for (const expected of [folderBatchRelA, folderBatchRelB]) {
+          if (!fsState.names.includes(expected)) {
+            throw new Error(`Saved folder listing missing ${expected}: ${JSON.stringify(fsState.names)}`);
+          }
+        }
 
-	        const docs = fsState.docs;
-	        const media = fsState.media;
-	        if (!docs || docs.name !== folderBatchRelA) throw new Error(`Bad docs digest: ${JSON.stringify(docs)}`);
-	        if (!media || media.name !== folderBatchRelB) throw new Error(`Bad media digest: ${JSON.stringify(media)}`);
+        const docs = fsState.docs;
+        const media = fsState.media;
+        if (!docs || docs.name !== folderBatchRelA) throw new Error(`Bad docs digest: ${JSON.stringify(docs)}`);
+        if (!media || media.name !== folderBatchRelB) throw new Error(`Bad media digest: ${JSON.stringify(media)}`);
 
-	        for (const [actual, expected, labelPart] of [
-	          [docs, folderBatchDigestA, 'docs'],
-	          [media, folderBatchDigestB, 'media'],
-	        ]) {
-	          if (actual.size !== expected.size) throw new Error(`${labelPart} size mismatch: expected ${expected.size}, got ${actual.size}`);
-	          if (actual.sum !== expected.sum) throw new Error(`${labelPart} checksum mismatch: expected ${expected.sum}, got ${actual.sum}`);
-	          if (JSON.stringify(actual.first16) !== JSON.stringify(expected.first16)) {
-	            throw new Error(`${labelPart} first16 mismatch: ${JSON.stringify(actual.first16)}`);
-	          }
-	          if (JSON.stringify(actual.last16) !== JSON.stringify(expected.last16)) {
-	            throw new Error(`${labelPart} last16 mismatch: ${JSON.stringify(actual.last16)}`);
-	          }
-	        }
+        for (const [actual, expected, labelPart] of [
+          [docs, folderBatchDigestA, 'docs'],
+          [media, folderBatchDigestB, 'media'],
+        ]) {
+          if (actual.size !== expected.size) throw new Error(`${labelPart} size mismatch: expected ${expected.size}, got ${actual.size}`);
+          if (actual.sum !== expected.sum) throw new Error(`${labelPart} checksum mismatch: expected ${expected.sum}, got ${actual.sum}`);
+          if (JSON.stringify(actual.first16) !== JSON.stringify(expected.first16)) {
+            throw new Error(`${labelPart} first16 mismatch: ${JSON.stringify(actual.first16)}`);
+          }
+          if (JSON.stringify(actual.last16) !== JSON.stringify(expected.last16)) {
+            throw new Error(`${labelPart} last16 mismatch: ${JSON.stringify(actual.last16)}`);
+          }
+        }
 
-	        const receiverState = await receiver.evaluate(() => window.__atonashiE2E);
-	        if (!receiverState) throw new Error('Missing receiver __atonashiE2E state');
-	        const recvTitles = Array.isArray(receiverState.recvTitles) ? receiverState.recvTitles : [];
-	        for (const expected of [folderBatchRelA, folderBatchRelB]) {
-	          if (!recvTitles.includes(expected)) {
-	            throw new Error(`Expected recvTitles to include ${expected}, got ${JSON.stringify(recvTitles)}`);
-	          }
-	        }
+        const receiverState = await receiver.evaluate(() => window.__atonashiE2E);
+        if (!receiverState) throw new Error('Missing receiver __atonashiE2E state');
+        const recvTitles = Array.isArray(receiverState.recvTitles) ? receiverState.recvTitles : [];
+        for (const expected of [folderBatchRelA, folderBatchRelB]) {
+          if (!recvTitles.includes(expected)) {
+            throw new Error(`Expected recvTitles to include ${expected}, got ${JSON.stringify(recvTitles)}`);
+          }
+        }
 
-	        console.log(`--- E2E (${label}) PASS: folder hierarchy preserved across sender metadata + receiver save path ---`);
-	      } finally {
-	        try { await senderCtx.close(); } catch {}
-	        try { await receiverCtx.close(); } catch {}
-	      }
-	    }
+        console.log(`--- E2E (${label}) PASS: folder hierarchy preserved across sender metadata + receiver save path ---`);
+      } finally {
+        try { await senderCtx.close(); } catch {}
+        try { await receiverCtx.close(); } catch {}
+      }
+    }
 
     async function runFolderInputFallbackScenario() {
       const label = 'folder-input-fallback';
@@ -4030,7 +4002,7 @@ async function run() {
     }
 
     // A receiver that is slower than the sender must slow the sender down
-    // (Stage 22 flow control) instead of overflowing and aborting.
+    // (flow control) instead of overflowing and aborting.
     async function runSlowReceiverFlowControlScenario() {
       const label = 'slow-receiver-flow-control';
       await runScenario({
@@ -4450,7 +4422,7 @@ async function run() {
 
         const copy = frame.slice();
         if (window.__e2eRecord) window.__e2eSentFrames.push(copy.slice());
-        // Stage 33: an offer goes ahead of every batch. The tampering is meant for the files.
+        // An offer goes ahead of every batch. The tampering is meant for the files.
         const offerIds = window.__atonashiE2E && window.__atonashiE2E.offerTransferIds;
         const offerFrame = Array.isArray(offerIds) && copy.length >= 9
           && offerIds.includes(Array.from(copy.subarray(1, 9), (b) => b.toString(16).padStart(2, '0')).join(''));
@@ -4929,7 +4901,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: no overwrite, no lost twin, portable names, no leftovers ---`);
     }
 
-    /* ---------- Stage 26: resume after a dropped connection, screen wake lock ---------- */
+    /* ---------- Resume after a dropped connection, screen wake lock ---------- */
 
     const sha256Hex = (buffer) => crypto.createHash('sha256').update(buffer).digest('hex');
     const MIB = 1024 * 1024;
@@ -5249,17 +5221,16 @@ async function run() {
       // Every check below still applies to such a run; it is then run again, up to five
       // times, until one has tested the wait.
       const cases = [
-        // A device from before Stage 51 is handed a file this small at once, so nothing of it is
+        // An older Atonashi is handed a file this small at once, so nothing of it is
         // confirmed when the link drops. (Megabytes at once make Chrome lose packets by the hundred,
         // and a busy computer may then wait for them for a minute.)
-        { name: 'nothing confirmed', guestExtra: `&recvDelayMs=1000&protoFeatures=${BEFORE_STAGE_51}`, chunks: [4, 5] },
+        { name: 'nothing confirmed', guestExtra: `&recvDelayMs=1000&protoFeatures=${BEFORE_SHARED_FLOW}`, chunks: [4, 5] },
         // A current one confirms chunk by chunk, and two of them go out before the first is confirmed.
         { name: 'half of one confirmed', guestExtra: '&recvDelayMs=3000', chunks: [2, 1] },
       ];
       for (const one of cases) {
         let waited = false;
         for (let attempt = 1; attempt <= 5 && !waited; attempt += 1) {
-          // eslint-disable-next-line no-await-in-loop
           waited = await runResumeSlowReceiverAttempt(label, one);
           if (!waited) console.log(`--- E2E (${label}): attempt ${attempt} did not test the wait (the machine was too busy); running it again ---`);
         }
@@ -5454,15 +5425,12 @@ async function run() {
         // more than that, and it moves. The row says so in the same words as the line.
         let shown = -1;
         for (const least of [20, 50, 80]) {
-          // eslint-disable-next-line no-await-in-loop
           await sender.waitForFunction((n) => window.__atonashiE2E.overallOut.percent >= n, least, { timeout: 30_000 });
-          // eslint-disable-next-line no-await-in-loop
           const out = await sender.evaluate(() => ({
             line: window.__atonashiE2E.overallOut.percent,
             row: document.querySelector('#transfers .transfer-out .transfer-status').textContent,
             delivered: window.__atonashiE2E.deliveredSavedCount || 0,
           }));
-          // eslint-disable-next-line no-await-in-loop
           const has = await receiver.evaluate((all) => (100 * window.__atonashiE2E.recvBytes) / all, 6 * MIB);
           const row = Number((/^Sending · (\d+)%$/.exec(out.row) || [])[1]);
           if (out.delivered !== 0 || !(out.line > shown) || !(out.line <= has) || !(row <= has) || Math.abs(row - out.line) > 5) {
@@ -5693,7 +5661,6 @@ async function run() {
         await waitLinkVerified(sender, receiver);
         await sender.waitForFunction(() => (window.__atonashiE2E.deliveredDownloadCount || 0) === 1, null, { timeout: 60_000 });
         for (let i = 0; i < 100 && downloads.length === 0; i++) {
-          // eslint-disable-next-line no-await-in-loop
           await new Promise((r) => setTimeout(r, 100));
         }
         if (downloads.length !== 1) throw new Error(`Expected one download, got ${downloads.length}`);
@@ -5715,7 +5682,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: a file held in memory continued after a drop and downloaded intact, same fingerprint on both ---`);
     }
 
-    // Stage 37: both devices show the file's SHA-256, the same on each, as the same.
+    // Both devices show the file's SHA-256, the same on each, as the same.
     async function expectFingerprintsMatch(label, pages, body, timeout = 30_000) {
       const want = crypto.createHash('sha256').update(body).digest('hex');
       const short = want.slice(0, 16).toUpperCase().match(/.{4}/g).join(' ');
@@ -5739,10 +5706,10 @@ async function run() {
       }
     }
 
-    // What an Atonashi from before Stage 37 says it does: no quantum-safe keys, no fingerprints.
-    const BEFORE_STAGE_37 = 'capabilities-v1,ready-v1,meaning-v1,receipt-v1,receipt-v2,secure-passphrase-v1,flow-v1,link-binding-v1,resume-v1,text-v1,offer-v1,alive-v1,code-v1';
+    // What an older Atonashi says it does: no quantum-safe keys, no fingerprints.
+    const BEFORE_QUANTUM_KEYS = 'capabilities-v1,ready-v1,meaning-v1,receipt-v1,receipt-v2,secure-passphrase-v1,flow-v1,link-binding-v1,resume-v1,text-v1,offer-v1,alive-v1,code-v1';
 
-    // Stage 37: two current devices agree quantum-safe keys and say so, and both show one
+    // Two current devices agree quantum-safe keys and say so, and both show one
     // fingerprint for a file. With an older Atonashi there is neither, and files still go.
     async function runQuantumSafeScenario() {
       const label = 'quantum-safe';
@@ -5816,7 +5783,7 @@ async function run() {
       }
       console.log(`--- E2E (${label}) PASS: a copy that is not the sent file is shown as different on both devices ---`);
 
-      const old = await connectPair({ label: `${label}-old`, hostExtra: `&protoFeatures=${BEFORE_STAGE_37}`, guestCtxOptions: { acceptDownloads: true } });
+      const old = await connectPair({ label: `${label}-old`, hostExtra: `&protoFeatures=${BEFORE_QUANTUM_KEYS}`, guestCtxOptions: { acceptDownloads: true } });
       try {
         await old.guest.evaluate(() => document.getElementById('ready-download').click());
         await old.host.waitForFunction(() => window.__atonashiE2E.peerReady === true, null, { timeout: 10_000 });
@@ -5840,7 +5807,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: with an older Atonashi, the passphrase alone, no claim of either ---`);
     }
 
-    // Stage 37: with Hide my address on and no relay, nothing is started, so no direct
+    // With Hide my address on and no relay, nothing is started, so no direct
     // connection gives the address away; without internet it is refused the same way.
     async function runHideAddressWithoutRelayScenario() {
       const label = 'hide-address-no-relay';
@@ -5878,7 +5845,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: no relay, no room and no connection ---`);
     }
 
-    // Stage 43: what a device sends the other one through the rooms, by kind, so a test can
+    // What a device sends the other one through the rooms, by kind, so a test can
     // tell whether it ever gave out a description or an address.
     function watchRouteSignals(page) {
       const sent = [];
@@ -5909,7 +5876,7 @@ async function run() {
       return codes[0];
     }
 
-    // Stage 43: two devices with no direct route meet on Atonashi's relay, show the same code
+    // Two devices with no direct route meet on Atonashi's relay, show the same code
     // and send a file sealed end to end. The link drops partway; the room brings them back,
     // again on the relay, and the file continues from where the receiver had got to.
     async function runRelayFallbackScenario() {
@@ -5923,7 +5890,7 @@ async function run() {
         const first = await sameSecurityCode(label, [sender, receiver]);
         const asked = await sender.evaluate(() => window.__atonashiE2E.relayRequests || 0);
         if (asked !== 1) throw new Error(`${label}: the device that made the room asked for the relay ${asked} times`);
-        // Stage 53: the line between the two shows that it goes through a relay.
+        // The line between the two shows that it goes through a relay.
         const shown = await Promise.all([sender, receiver].map((page) => page.evaluate(() => window.__atonashiE2E.thread.relayed && document.querySelector('.thread-relay').checkVisibility({ opacityProperty: true }))));
         if (shown.join() !== 'true,true') throw new Error(`${label}: the relay on the line: ${shown}`);
 
@@ -5950,7 +5917,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: on the relay with one code, through a drop and back ---`);
     }
 
-    // Stage 43: hiding an address with no TURN server goes through Atonashi's relay, and the
+    // Hiding an address with no TURN server goes through Atonashi's relay, and the
     // hiding device never sends the other one a description or an address: once as the
     // device that made the room, once as the one that joined.
     async function runHideAddressOnAtonashiRelayScenario() {
@@ -6017,7 +5984,7 @@ async function run() {
       }
     }
 
-    // Stage 43: when the day's allowance is spent, an attempt that needs the relay ends on
+    // When the day's allowance is spent, an attempt that needs the relay ends on
     // both devices at once, and both say why and when it is back.
     async function runRelayLimitScenario() {
       const label = 'relay-limit';
@@ -6055,7 +6022,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: both devices told the relay is spent until midnight UTC ---`);
     }
 
-    // Stage 37: the hiding device uses only the relay, and the other device is never told
+    // The hiding device uses only the relay, and the other device is never told
     // any address of it but the relay's.
     async function runHideAddressScenario() {
       const label = 'hide-address';
@@ -6142,7 +6109,6 @@ async function run() {
             // what the press clears away in the same moment ("Promise was collected").
             return turn(0);
           }
-          // eslint-disable-next-line no-await-in-loop
           await turn(5);
         }
         throw new Error('The paused file never offered Discard');
@@ -6426,7 +6392,7 @@ async function run() {
 
     async function runTextMessageScenario() {
       const label = 'text-message';
-      // Stage 32: a message reaches the other device before it has chosen anything for
+      // A message reaches the other device before it has chosen anything for
       // files, is shown there and never saved, and goes the other way too. One that is a web
       // address can be opened. Pasted files are chosen as if dropped; pasted text goes into
       // the message box.
@@ -6542,7 +6508,7 @@ async function run() {
 
     async function runPreviewScenario() {
       const label = 'previews';
-      // Stage 32: a picture has a thumbnail on both devices: the sender's own file, and on
+      // A picture has a thumbnail on both devices: the sender's own file, and on
       // the receiver the copy it already holds for the download. Nothing else has one, a
       // file that only claims to be a picture loses it, and Remove takes it away.
       const { host: sender, guest: receiver, hostCtx, guestCtx } = await connectPair({ label });
@@ -6592,7 +6558,7 @@ async function run() {
 
     async function runLocationScenario() {
       const label = 'location';
-      // Stage 35: a photo goes without where it was taken, unless that is kept. The page's own
+      // A photo goes without where it was taken, unless that is kept. The page's own
       // encoder makes a real JPEG, and an EXIF block with a GPS position goes in after its
       // first two bytes.
       const { host: sender, guest: receiver, hostCtx, guestCtx } = await connectPair({ label, guestCtxOptions: { acceptDownloads: true } });
@@ -6661,7 +6627,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: a photo's position is removed before sending unless kept ---`);
     }
 
-    // Stage 37: a PDF goes without who made it and when, unless that is kept.
+    // A PDF goes without who made it and when, unless that is kept.
     async function runCleanEveryFileScenario() {
       const label = 'clean-every-file';
       const objects = [
@@ -6716,7 +6682,7 @@ async function run() {
 
     async function runAlertsScenario() {
       const label = 'alerts';
-      // Stage 35: while nobody looks at the receiving device, what arrives is counted in its
+      // While nobody looks at the receiving device, what arrives is counted in its
       // tab's title and shown in a pop-up that names nothing; coming back clears both.
       const { host: sender, guest: receiver, hostCtx, guestCtx } = await connectPair({ label, guestCtxOptions: { permissions: ['notifications'] } });
       const look = (away) => receiver.evaluate((hidden) => {
@@ -6729,7 +6695,7 @@ async function run() {
       try {
         const offered = await receiver.evaluate(() => !document.getElementById('alert-popups-row').hidden && document.getElementById('alert-popups').checked);
         if (!offered) throw new Error('Pop-ups the browser already allows are not on');
-        // Stage 51: an audio element plays the chime. Making an audio context can hold the page.
+        // An audio element plays the chime. Making an audio context can hold the page.
         await receiver.evaluate(() => {
           window.__sound = { contexts: 0, played: 0 };
           window.AudioContext = class extends window.AudioContext {
@@ -6792,7 +6758,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: arrivals are told while away, without names, and cleared on return ---`);
     }
 
-    // Stage 33: the rows of offered batches on one device, as the person sees them.
+    // The rows of offered batches on one device, as the person sees them.
     function offerRows(page, direction) {
       return page.evaluate((d) => Array.from(document.querySelectorAll(`#transfers .transfer-${d}`))
         .filter((r) => !r.hidden && r.querySelector('.offer'))
@@ -6860,7 +6826,7 @@ async function run() {
 
     async function runOfferScenario() {
       const label = 'offers';
-      // Stage 33: the receiving device sees each batch first (names, sizes and pictures of
+      // The receiving device sees each batch first (names, sizes and pictures of
       // the images) and accepts or declines it. It can choose where the files go right
       // there, answer with one press once it has chosen, or stop being asked. Nothing is
       // sent before the answer, a batch can be withdrawn, and only a few wait at once.
@@ -6976,7 +6942,7 @@ async function run() {
 
     async function runForgedOfferScenario() {
       const label = 'forged-offer';
-      // Stage 33: a device that asks first takes only what it accepted. A file sent without
+      // A device that asks first takes only what it accepted. A file sent without
       // an offer, under one never made, or swapped for another after the answer is refused,
       // and so is every file from an older Atonashi, which cannot offer, until the receiver
       // stops asking.
@@ -7105,7 +7071,7 @@ async function run() {
 
     async function runVanishedPeerScenario() {
       const label = 'vanished';
-      // Stage 33: a device that vanishes without closing anything is noticed in seconds.
+      // A device that vanishes without closing anything is noticed in seconds.
       // Here its page crashes: its connections die with it and not a byte more comes, the
       // way a shut lid or a lost network looks from the other side.
       const { host, guest, hostCtx, guestCtx } = await connectPair({ label, guestExtra: '&autoReady=1&recvDelayMs=20', initScript: recordLonePackets });
@@ -7154,7 +7120,7 @@ async function run() {
 
     async function runRefusedDescriptionScenario() {
       const label = 'refused-description';
-      // Stage 33: Chrome 159 on a CI runner once refused a description it had just made.
+      // Chrome 159 on a CI runner once refused a description it had just made.
       // Here each page's first one is refused the same way, and the two connect anyway, each
       // on a new peer connection.
       const initScript = () => {
@@ -7182,7 +7148,7 @@ async function run() {
       }
     }
 
-    // Stage 33: join codes. The host page makes its room and shows a code; a guest page
+    // Join codes. The host page makes its room and shows a code; a guest page
     // opened with no invite at all types it.
     // Every message a page sends the signaling server, in window.__wsSent.
     function recordSocketSends() {
@@ -7311,7 +7277,7 @@ async function run() {
       }
     }
 
-    // Stage 34: several devices at once. The host adds one seat at a time, and a device takes
+    // Several devices at once. The host adds one seat at a time, and a device takes
     // it with the invite or with a code. Files go to the ticked devices, each device answers
     // its own offer, a guest sends back, and a device leaving or being removed leaves the
     // others alone.
@@ -7366,7 +7332,7 @@ async function run() {
         await typeJoinCode(third, code);
         await waitLinkVerified(third);
         await waitDevices(host, 3, 'Three devices');
-        // Stage 53: and all of them at the other end of the line.
+        // And all of them at the other end of the line.
         const ends = await host.evaluate(() => [window.__atonashiE2E.thread.there, document.querySelectorAll('#thread-there .drawn-device').length]);
         if (ends.join() !== '3 devices,3') throw new Error(`${label}: at the other end of the line: ${ends}`);
 
@@ -7457,7 +7423,7 @@ async function run() {
         await host.evaluate(() => window.__e2eChangeNetwork({ stayAway: true }));
         await host.waitForFunction(() => window.__atonashiE2E.devices.every((d) => d.recovering), null, { timeout: 10_000 });
         // The fourth pause is two seconds long.
-        await host.waitForFunction(() => /reconnect scheduled \(attempt 4\)/.test(document.getElementById('activity-timeline').textContent), null, { timeout: 10_000 });
+        await host.waitForFunction(() => /Reconnecting to the server in [\d.]+ s \(attempt 4\)/.test(document.getElementById('activity-timeline').textContent), null, { timeout: 10_000 });
         const waited = await host.evaluate(async () => {
           const from = performance.now();
           window.__e2eDialledAt = 0;
@@ -7535,7 +7501,7 @@ async function run() {
 
     async function runOfferReconnectScenario() {
       const label = 'offer-reconnect';
-      // Stage 33: an offer outlives a dropped connection. Answered while the connection is
+      // An offer outlives a dropped connection. Answered while the connection is
       // down, the answer goes once it is back; one the sender withdrew meanwhile is marked
       // withdrawn when it is not offered again.
       const { host: sender, guest: receiver, hostCtx, guestCtx } = await connectPair({ label, guestExtra: '&askEachBatch=1', hostInit: LOSE_LINK_SCRIPT });
@@ -7587,11 +7553,11 @@ async function run() {
 
     async function runForgedMessageScenario() {
       const label = 'forged-message';
-      // Stage 32: a message is held in memory until it is shown, so the receiver refuses
+      // A message is held in memory until it is shown, so the receiver refuses
       // one that says it is over 64 KB before taking any of it in, and stops one that says
       // it is short but keeps coming. Without a passphrase the metadata can be read, so
       // the sending page rewrites a file's into a message's. Only with a device from before
-      // Stage 37: between two current ones it is encrypted all the same.
+      // Between two current ones it is encrypted all the same.
       const roomId = `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}-${label}`;
       const secretHash = `#roomJoinKey=${encodeURIComponent(generateRoomJoinKey(label))}`;
       const senderCtx = await newContext();
@@ -7603,7 +7569,7 @@ async function run() {
       receiver.on('download', () => { downloads += 1; });
 
       try {
-        await sender.goto(`${appBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}&protoFeatures=${BEFORE_STAGE_37}${secretHash}`, { waitUntil: 'domcontentloaded' });
+        await sender.goto(`${appBaseUrl}/index.html?e2e=1&role=create&roomId=${encodeURIComponent(roomId)}&protoFeatures=${BEFORE_QUANTUM_KEYS}${secretHash}`, { waitUntil: 'domcontentloaded' });
         await sender.waitForFunction(() => window.__atonashiE2E && window.__atonashiE2E.signaling === 'room-created', null, { timeout: 10_000 });
         await sender.evaluate(() => document.getElementById('clear-passphrase').click());
         await receiver.goto(`${appBaseUrl}/index.html?e2e=1&role=join&roomId=${encodeURIComponent(roomId)}${secretHash}`, { waitUntil: 'domcontentloaded' });
@@ -7652,7 +7618,7 @@ async function run() {
         if (!(await receiver.evaluate(() => window.__atonashiE2E.transportOpen))) throw new Error('The refusals tore the connection down');
 
         console.log(`--- E2E (${label}): in a room, what only a connection without the server carries is ignored ---`);
-        // Stage 36: an app frame (META, reserved domain, flag 0x08) stands in for the server's
+        // An app frame (META, reserved domain, flag 0x08) stands in for the server's
         // messages only between two devices connected without it. Here it would undo the
         // capabilities the server carried.
         await sender.evaluate(() => {
@@ -7679,7 +7645,7 @@ async function run() {
 
     async function runNearbyScenario() {
       const label = 'nearby';
-      // Stage 32: two devices on one network see each other on the first screen. One asks,
+      // Two devices on one network see each other on the first screen. One asks,
       // the other declines or accepts; accepted, they are connected with nothing typed or
       // scanned, and both screens show the same security code. Hidden, a device is not seen.
       const ctxA = await newContext({});
@@ -7746,7 +7712,7 @@ async function run() {
         await b.waitForFunction((t) => document.getElementById('status').textContent === t, `${nameA} stopped asking.`, { timeout: 5_000 });
 
         console.log(`--- E2E (${label}): asked, the other says no ---`);
-        // Stage 50: its page is further down, and a button there says who is asking, and goes up.
+        // Its page is further down, and a button there says who is asking, and goes up.
         await b.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
         await a.click('#nearby-list button[data-id]');
         await asked(b);
@@ -7795,7 +7761,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: nearby devices find each other and connect when one accepts ---`);
     }
 
-    // Stage 38: an invite link's own secret, the security codes compared by camera, photos and
+    // An invite link's own secret, the security codes compared by camera, photos and
     // messages to see once, a page that clears itself, and files that are not what their
     // names say.
     const PNG_1PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -7891,7 +7857,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: checked by the link's own secret, which never reached the server; a changed link and an old device refused ---`);
     }
 
-    // Stage 56: whoever delivers the site writes down every address it is asked for, with the IP
+    // Whoever delivers the site writes down every address it is asked for, with the IP
     // address that asked. So no room, no key and no ticket for the relay stands in one of them.
     async function runNothingInAnAddressScenario() {
       const label = 'nothing-in-an-address';
@@ -7901,7 +7867,7 @@ async function run() {
         text,
         { timeout: 25_000 }
       );
-      for (const made of ['now', 'before Stage 56']) {
+      for (const made of ['now', 'before 2027']) {
         console.log(`--- E2E (${label}): an invite link as it is made ${made} ---`);
         const contexts = [await newContext(), await newContext()];
         const asked = [];
@@ -8178,8 +8144,8 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: a photo and a message seen once, nothing of either kept, and what did not go says so ---`);
     }
 
-    // Stage 45: the features a device advertised before this stage.
-    const BEFORE_STAGE_45 = `${BEFORE_STAGE_37},pq-v1,fingerprint-v1,link-key-v1,view-once-v1`;
+    // The features a device advertised before this stage.
+    const BEFORE_SCREENS = `${BEFORE_QUANTUM_KEYS},pq-v1,fingerprint-v1,link-key-v1,view-once-v1`;
 
     // A short WebM made in the page, as a phone's recording would be: a second of colour.
     async function makeWebm(page) {
@@ -8228,7 +8194,7 @@ async function run() {
 
     async function runSeenOnceMediaScenario() {
       const label = 'seen-once-media';
-      // Stage 45: a video, a recording and a text file to see once. Each plays or shows from
+      // A video, a recording and a text file to see once. Each plays or shows from
       // the page's memory when asked, once, with nothing to download, and nothing stays.
       const pair = await connectPair({ label, guestCtxOptions: { acceptDownloads: true } });
       const { host, guest } = pair;
@@ -8352,7 +8318,7 @@ async function run() {
       }
 
       console.log(`--- E2E (${label}): an older Atonashi is sent photos to see once, nothing else ---`);
-      const old = await connectPair({ label: `${label}-old`, guestExtra: `&protoFeatures=${BEFORE_STAGE_45}` });
+      const old = await connectPair({ label: `${label}-old`, guestExtra: `&protoFeatures=${BEFORE_SCREENS}` });
       try {
         await old.host.setInputFiles('#file-input', [{ name: 'voice.wav', mimeType: 'audio/wav', buffer: makeWav() }]);
         await old.host.waitForFunction(() => !document.getElementById('seen-once-row').hidden, null, { timeout: 10_000 });
@@ -8369,7 +8335,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: a video, a recording and a text seen once, nothing of them kept ---`);
     }
 
-    // Stage 48: a browser that cannot show its screen live, as a phone's cannot. Before any
+    // A browser that cannot show its screen live, as a phone's cannot. Before any
     // device the Live card waits, greyed out, with what this browser will offer; once one is
     // connected it sends a recording of the screen to be seen once, and what is chosen under
     // Send stays chosen.
@@ -8443,7 +8409,7 @@ async function run() {
           throw new Error(`${label}: after the recording: ${JSON.stringify({ after, waiting })}`);
         }
 
-        // Stage 48's motion: the cards of a screen rise in one after another, the dot rings once
+        // The motion: the cards of a screen rise in one after another, the dot rings once
         // a device is connected, and what arrived has a tick; a device set to less motion gets
         // none of it.
         console.log(`--- E2E (${label}): the motion, and none of it when less is asked for ---`);
@@ -8513,7 +8479,7 @@ async function run() {
         const timer = setInterval(draw, 66);
         stream.getVideoTracks()[0].addEventListener('ended', () => clearInterval(timer));
         window.__e2eScreenTrack = stream.getVideoTracks()[0];
-        // Stage 49: its sound, another tone in each ear.
+        // Its sound, another tone in each ear.
         if (window.__e2eScreenSound) {
           const audio = new AudioContext({ sinkId: { type: 'none' } });
           const both = audio.createChannelMerger(2);
@@ -8532,7 +8498,7 @@ async function run() {
       };
     };
 
-    // Stage 46: a device slow to take in a request for a new description of its connection
+    // A device slow to take in a request for a new description of its connection
     // (a Watch, or a call answered), so that the other can stop or hang up at that very moment.
     // `__e2eSlowing` counts the requests held up.
     const SLOW_REMOTE = () => {
@@ -8552,7 +8518,7 @@ async function run() {
 
     async function runScreenScenario() {
       const label = 'screen';
-      // Stage 45: one device shows its screen; the other is asked first, and the picture
+      // One device shows its screen; the other is asked first, and the picture
       // comes only once it presses Watch, over the connection the two already have. Stopping
       // on either side ends it on both, and nothing of it stays.
       const pair = await connectPair({ label, initScript: FAKE_SCREEN, hostInit: SLOW_REMOTE });
@@ -8609,7 +8575,7 @@ async function run() {
         if (row.title !== 'A screen to watch' || row.actions.join() !== 'Watch,No thanks' || !(await guest.evaluate(() => document.getElementById('screen-view').hidden))) {
           throw new Error(`The invitation: ${JSON.stringify(row)}`);
         }
-        // Stage 50: it is further down than the page shows, and the button to it names it.
+        // It is further down than the page shows, and the button to it names it.
         await guest.waitForFunction(() => { const b = document.getElementById('way-there'); return !b.hidden && b.textContent === 'A screen to watch'; }, null, { timeout: 5_000 });
         // Offered one, a device does not ask the other to watch its own: a connection carries
         // one screen at a time.
@@ -8622,7 +8588,7 @@ async function run() {
         await host.waitForTimeout(500);
         const sentBefore = await host.evaluate(() => window.__atonashiE2E.screenBytesSent());
         if (sentBefore !== 0) throw new Error(`${sentBefore} bytes of picture went before Watch`);
-        // Stage 48: what a request of its own that was taken back leaves on the showing side, a
+        // What a request of its own that was taken back leaves on the showing side, a
         // line the other device knows nothing of. The picture must not go on that one.
         await host.evaluate(() => { window.__e2ePc.addTransceiver('video', { direction: 'recvonly' }); });
 
@@ -8670,7 +8636,7 @@ async function run() {
         await host.waitForFunction(() => document.getElementById('screen-view').hidden, null, { timeout: 5_000 });
         await guest.waitForFunction(() => window.__atonashiE2E.screenShowing === false, null, { timeout: 5_000 });
 
-        // Stage 49: a screen with its sound, in both ears, which the watching side can turn off.
+        // A screen with its sound, in both ears, which the watching side can turn off.
         console.log(`--- E2E (${label}): with its sound ---`);
         await host.evaluate(() => { window.__e2eScreenSound = true; });
         const silent = await guest.evaluate(() => window.__atonashiE2E.screenInvited);
@@ -8696,7 +8662,7 @@ async function run() {
         if (await guest.evaluate(() => !!document.getElementById('screen-audio').srcObject)) throw new Error('The sound of a screen is still there after it');
         await host.evaluate(() => { window.__e2eScreenSound = false; });
 
-        // Stage 48: frames come and none is drawn, as a decoder that begins at a whole frame only
+        // Frames come and none is drawn, as a decoder that begins at a whole frame only
         // leaves a second picture on one connection. The watching side asks for a whole frame, and
         // again after a longer wait, the showing side's encoder starts anew each time, and once it
         // is drawn nobody asks.
@@ -8748,7 +8714,7 @@ async function run() {
         await guest.click('#screen-stop-watching');
         await host.waitForFunction(() => window.__atonashiE2E.screenShowing === false, null, { timeout: 5_000 });
 
-        // Stage 46: stopped while the showing side was still taking in the request for the
+        // Stopped while the showing side was still taking in the request for the
         // picture. Both devices must still describe their connection alike, or the next
         // request would be refused: so the next screen shows, either way round.
         for (const quitter of ['watching', 'showing']) {
@@ -8793,7 +8759,7 @@ async function run() {
       }
 
       console.log(`--- E2E (${label}): an older Atonashi is never asked ---`);
-      const old = await connectPair({ label: `${label}-old`, guestExtra: `&protoFeatures=${BEFORE_STAGE_45}`, initScript: FAKE_SCREEN });
+      const old = await connectPair({ label: `${label}-old`, guestExtra: `&protoFeatures=${BEFORE_SCREENS}`, initScript: FAKE_SCREEN });
       try {
         await old.host.waitForFunction(() => {
           const b = document.getElementById('show-screen');
@@ -8805,8 +8771,8 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: asked first, watched live, stopped from either side, nothing kept ---`);
     }
 
-    // Stage 46: the features a device advertised before this stage.
-    const BEFORE_STAGE_46 = `${BEFORE_STAGE_45},view-media-v1,screen-v1`;
+    // The features a device advertised before this stage.
+    const BEFORE_CALLS = `${BEFORE_SCREENS},view-media-v1,screen-v1`;
 
     // A microphone and a camera for calls, as the browser's own cannot be answered in a test:
     // a tone, and a moving picture. Every track made is kept, to see that it was stopped, and
@@ -8826,13 +8792,13 @@ async function run() {
       };
       window.__e2eMic = async () => {
         if (window.__e2eMicDelayMs) await new Promise((resolve) => setTimeout(resolve, window.__e2eMicDelayMs));
-        // The name of what the browser would say instead (Stage 52).
+        // The name of what the browser would say instead.
         if (window.__e2eNoMic) throw new DOMException('No microphone', window.__e2eNoMic);
         const audio = new AudioContext({ sinkId: { type: 'none' } });
         const tone = audio.createOscillator();
         const quieter = audio.createGain();
         const out = audio.createMediaStreamDestination();
-        // A tone of this device's own, where a test tells who hears whom (Stage 49).
+        // A tone of this device's own, where a test tells who hears whom.
         tone.frequency.value = window.__e2eTone || 440;
         // It sways a little, as a voice does: one that keeps quite still is taken for a howl at first.
         for (const [frequency, gain] of [[5.3, 10], [3.1, 8.4]]) {
@@ -8875,9 +8841,9 @@ async function run() {
       }
     };
 
-    // Stage 52: a device whose sound output is refused (`__e2eOutputRefused`), or breaks off
+    // A device whose sound output is refused (`__e2eOutputRefused`), or breaks off
     // (`__e2eLoseOutput`). A sound that a page plays to it stands still for good, and Chrome tells
-    // the page. Stage 53: or stands still for a while (`__e2eOutputStandsStill`), which nobody tells.
+    // the page. Or stands still for a while (`__e2eOutputStandsStill`), which nobody tells.
     const LOSES_OUTPUT = () => {
       const Sound = window.AudioContext;
       const sounds = [];
@@ -8972,7 +8938,7 @@ async function run() {
       return { state, waitRow, ready, role, over };
     }
 
-    // Stage 49: waits until the cameras a page shows in a call, one apart or several in one picture,
+    // Waits until the cameras a page shows in a call, one apart or several in one picture,
     // are those of these colours (`__e2eColour`) and no other, each moving.
     async function sees(what, page, colours) {
       const seen = await page.evaluate(async (wanted) => {
@@ -9008,7 +8974,7 @@ async function run() {
 
     async function runCallScenario() {
       const label = 'call';
-      // Stage 46: a call between two connected devices. The other device is asked first, and
+      // A call between two connected devices. The other device is asked first, and
       // nothing is sent before it answers; then the voice goes both ways over the connection
       // the two already have. A camera is turned on, switched and off, a screen is shown
       // alongside, and the call ends from either side with the microphone and the camera let
@@ -9280,7 +9246,7 @@ async function run() {
       }
 
       console.log(`--- E2E (${label}): an older Atonashi is never called ---`);
-      const old = await connectPair({ label: `${label}-old`, guestExtra: `&protoFeatures=${BEFORE_STAGE_46}`, initScript: FAKE_CALL });
+      const old = await connectPair({ label: `${label}-old`, guestExtra: `&protoFeatures=${BEFORE_CALLS}`, initScript: FAKE_CALL });
       try {
         await old.host.waitForFunction(() => {
           const b = document.getElementById('talk-live');
@@ -9292,7 +9258,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: asked first, live both ways, camera, screen alongside, ended from either side, nothing kept ---`);
     }
 
-    // Stage 52: what keeps a person from being heard or seen in a call is said in the call itself,
+    // What keeps a person from being heard or seen in a call is said in the call itself,
     // and what they can do about it, for as long as it is so; and the call goes on with what there
     // is. A microphone or a camera that is not allowed, not there, in use or pulled out; one that
     // is muted or turned down in the device's own settings; and a voice the browser holds back.
@@ -9491,7 +9457,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: every trouble said in the call, and the call goes on with what there is ---`);
     }
 
-    // Stage 52: the browser's own microphone and camera, which every person's call takes and which
+    // The browser's own microphone and camera, which every person's call takes and which
     // are stood in for everywhere else here. The microphone brings a low voice: it goes on loud all
     // the same, though the browser is not asked for that, which would turn the device's own
     // microphone down for good. And the first picture that comes is the whole one, not a small one
@@ -9594,13 +9560,13 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: a low voice comes loud with the device's settings left alone, and the first picture is whole ---`);
     }
 
-    // Stage 49: the features a device advertised before this stage.
-    const BEFORE_STAGE_49 = `${BEFORE_STAGE_46},call-v1`;
-    // Stage 51: and before this one.
-    const BEFORE_STAGE_51 = `${BEFORE_STAGE_49},live-relay-v1,group-call-v1`;
-    const BEFORE_STAGE_52 = `${BEFORE_STAGE_51},flow-v2`;
-    const BEFORE_STAGE_53 = `${BEFORE_STAGE_52},board-v1,howl-v1`;
-    const BEFORE_STAGE_55 = `${BEFORE_STAGE_53},print-v1,print-pdf-v1,call-ways-v1,circle-v1`;
+    // The features a device advertised before this stage.
+    const BEFORE_LIVE_RELAY = `${BEFORE_CALLS},call-v1`;
+    // And before this one.
+    const BEFORE_SHARED_FLOW = `${BEFORE_LIVE_RELAY},live-relay-v1,group-call-v1`;
+    const BEFORE_BOARDS = `${BEFORE_SHARED_FLOW},flow-v2`;
+    const BEFORE_CALL_WAYS = `${BEFORE_BOARDS},board-v1,howl-v1`;
+    const BEFORE_CALLS_GO_ON = `${BEFORE_CALL_WAYS},print-v1,print-pdf-v1,call-ways-v1,circle-v1`;
 
     // A tone and a camera's colour of each page's own.
     async function ownMedia(pages) {
@@ -9615,7 +9581,7 @@ async function run() {
 
     const says = (page, text) => page.waitForFunction((t) => document.getElementById('call-state').textContent === t, text, { timeout: 10_000 });
 
-    // Stage 49: a call and a screen through Atonashi's own relay, which carries sealed messages and
+    // A call and a screen through Atonashi's own relay, which carries sealed messages and
     // nothing else: the page packs the sound and the pictures, sends them and plays them. A person
     // sees what they see over a direct connection (runCallScenario), so this checks what is other
     // code there: that nothing goes before Answer, or while a microphone is off; the voices, the
@@ -9785,7 +9751,7 @@ async function run() {
       } finally {
         await closePair(plain);
       }
-      const old = await connect(`${label}-old`, { guestExtra: `&protoFeatures=${BEFORE_STAGE_49}` });
+      const old = await connect(`${label}-old`, { guestExtra: `&protoFeatures=${BEFORE_LIVE_RELAY}` });
       try {
         await old.host.waitForFunction(() => ['talk-live', 'show-screen'].every((id) => {
           const button = document.getElementById(id);
@@ -9797,7 +9763,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: voices, a camera, a screen with its sound and a file, sealed through the relay ---`);
     }
 
-    // Stage 49: a call of several devices. The one that made the room, which alone is connected to
+    // A call of several devices. The one that made the room, which alone is connected to
     // all, rings those it ticked and joins them. Each is told how many others hear it: before it
     // answers, and whenever that changes. Each hears and sees all the others and never itself. One
     // leaves, is taken out or drops while the others go on; one that calls meanwhile is brought in;
@@ -9846,7 +9812,7 @@ async function run() {
       const act = (n) => host.click(`#call-people .call-person:nth-child(${n}) button`);
       try {
         const second = await joinRoom(host, contexts, 3, { hide: true, init: FAKE_CALL });
-        await joinRoom(host, contexts, 4, { extra: `&protoFeatures=${BEFORE_STAGE_49}`, init: FAKE_CALL });
+        await joinRoom(host, contexts, 4, { extra: `&protoFeatures=${BEFORE_LIVE_RELAY}`, init: FAKE_CALL });
         const all = [host, first, second];
         await ownMedia(all);
         const OLD = 'Runs an older Atonashi: reload it there to talk / Bring in (off)';
@@ -9974,7 +9940,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: asked first, each told of the others, heard and seen by all, in and out while the others go on ---`);
     }
 
-    /* ---------- Stage 53: the new ways to call, and what a call can do besides ---------- */
+    /* ---------- The other ways to call, and what a call can do besides ---------- */
 
     // What a person sees of a call: '' for what is not on the screen.
     const callSight = (page) => page.evaluate(() => {
@@ -10016,7 +9982,7 @@ async function run() {
       };
     };
 
-    // Stage 55: a call goes on by itself when its connection breaks and comes back, with nobody asked
+    // A call goes on by itself when its connection breaks and comes back, with nobody asked
     // again: as it was, a microphone that was off included. Until then nothing of anybody is taken down
     // or sent, for a minute at most, and both can hang up. It goes on with the page it was held with and
     // with no other, and never with one that does not know how to.
@@ -10260,7 +10226,7 @@ async function run() {
       }
 
       console.log(`--- E2E (${label}): with an older Atonashi a call ends with its connection, as before ---`);
-      const old = await connectPair({ label: `${label}-old`, guestExtra: `&protoFeatures=${BEFORE_STAGE_55}`, initScript: FAKE_CALL });
+      const old = await connectPair({ label: `${label}-old`, guestExtra: `&protoFeatures=${BEFORE_CALLS_GO_ON}`, initScript: FAKE_CALL });
       try {
         const pages = [old.host, old.guest];
         await ready(old.host);
@@ -10277,7 +10243,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: goes on by itself with the same page, silent until then, and for a minute at most ---`);
     }
 
-    // Stage 55: the first request on a connection, an Answer or a Watch, crosses on its way with the other
+    // The first request on a connection, an Answer or a Watch, crosses on its way with the other
     // device ending what it was for, and is taken back. The next one goes all the same, whichever of the
     // two it is, with the lines that the first left on the connection.
     async function runTakenBackScenario() {
@@ -10631,12 +10597,12 @@ async function run() {
       window.documentPictureInPicture = { requestWindow: async ({ width, height }) => window.open('', '', `popup,width=${width},height=${height}`) };
     };
 
-    // Stage 53: a call is seen and answered whatever lies over the page, a window or a screen on the whole
+    // A call is seen and answered whatever lies over the page, a window or a screen on the whole
     // display, and goes on beside it. What had the camera or the microphone lets go of it. And one that ends
     // says why in its place, to whoever did not end it.
     async function runCallOverScenario() {
       const label = 'call-over';
-      const { state, ready, role, over } = callHelpers(label);
+      const { ready, role, over } = callHelpers(label);
       const pair = await connectPair({ label, initScript: FAKE_CALL, guestInit: FAKE_SCREEN });
       const { host, guest } = pair;
       const both = [host, guest];
@@ -11049,7 +11015,7 @@ async function run() {
       }
 
       console.log(`--- E2E (${label}): an older Atonashi is called as before, and in no new way ---`);
-      const old = await connectPair({ label: `${label}-old`, guestExtra: `&protoFeatures=${BEFORE_STAGE_53}`, initScript: FAKE_CALL });
+      const old = await connectPair({ label: `${label}-old`, guestExtra: `&protoFeatures=${BEFORE_CALL_WAYS}`, initScript: FAKE_CALL });
       try {
         await ready(old.host);
         for (const id of ['hold-talk', 'watch-room']) {
@@ -11068,7 +11034,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: calls that cross become one, and an older device is called as before ---`);
     }
 
-    /* ---------- Stage 53: everyone sends to everyone ---------- */
+    /* ---------- Everyone sends to everyone ---------- */
 
     // The device that opened a room of several turns it on. Each guest is asked, and those that join
     // in are connected with each other: directly, or, where one of them hides its address, through
@@ -11210,7 +11176,7 @@ async function run() {
 
       if (!through) {
         console.log(`--- E2E (${label}): with an older Atonashi there it cannot be turned on ---`);
-        const old = await connectPair({ label: `${label}-old`, guestExtra: `&protoFeatures=${BEFORE_STAGE_53}` });
+        const old = await connectPair({ label: `${label}-old`, guestExtra: `&protoFeatures=${BEFORE_CALL_WAYS}` });
         const others = [old.hostCtx, old.guestCtx];
         try {
           await joinRoom(old.host, others, 3);
@@ -11222,7 +11188,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: guests ${through ? 'reach each other through the host, which reads nothing of it' : 'connected with each other, each by its own choice'} ---`);
     }
 
-    /* ---------- Stage 52: one page that all of them write and draw on ---------- */
+    /* ---------- One page that all of them write and draw on ---------- */
 
     function boardHelpers(label) {
       const board = (page) => page.evaluate(() => window.__atonashiE2E.board());
@@ -11655,7 +11621,7 @@ async function run() {
       const SEEN = 'The other device wants to write and draw with you on one page. 1 more device sees it too. Nothing is sent until you open it, and nothing of it is kept.';
       try {
         const second = await joinRoom(host, contexts, 3, { hide: true });
-        const old = await joinRoom(host, contexts, 4, { extra: `&protoFeatures=${BEFORE_STAGE_52}` });
+        const old = await joinRoom(host, contexts, 4, { extra: `&protoFeatures=${BEFORE_BOARDS}` });
         const all = [host, first, second];
 
         console.log(`--- E2E (${label}): both are asked, and the one still asked hears of the other ---`);
@@ -11847,7 +11813,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: beside a call that goes on, and over a shared screen, pointed at without a trace ---`);
     }
 
-    // Stage 46: Tor Browser turns WebRTC off, as a few other browsers can. Such a page has no
+    // Tor Browser turns WebRTC off, as a few other browsers can. Such a page has no
     // RTCPeerConnection at all.
     const NO_WEBRTC = () => {
       for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCSessionDescription', 'RTCIceCandidate',
@@ -11856,10 +11822,10 @@ async function run() {
       }
     };
 
-    // Stage 46: a browser with WebRTC turned off connects through Atonashi's relay without being
+    // A browser with WebRTC turned off connects through Atonashi's relay without being
     // asked, sealed end to end like any other connection: with an ordinary browser, either way
     // round, and with one like itself. It talks live and shows its screen through it like any
-    // other (Stage 49). Only connecting without internet, which needs WebRTC, is not offered to it.
+    // other. Only connecting without internet, which needs WebRTC, is not offered to it.
     async function runNoWebRtcScenario() {
       // What keeps the pace of live media is lost on its way, as many times as this says.
       const LOSES_CLOCKS = () => {
@@ -11963,10 +11929,10 @@ async function run() {
       console.log('--- E2E (no-webrtc) PASS: on its own, it says it connects through the relay ---');
     }
 
-    // Stage 46: a note sealed with seven words into a link, and opened from that link on
+    // A note sealed with seven words into a link, and opened from that link on
     // another page. The note travels in the part of a link that browsers never send, so no
-    // server sees it, and the page that opens it takes it out of its address at once. Since
-    // Stage 54 it can be opened for a day, a week or a month, and a link that has ended, or is no
+    // server sees it, and the page that opens it takes it out of its address at once. It
+    // can be opened for a day, a week or a month, and a link that has ended, or is no
     // good, says so before anybody types words for it.
     async function runSealedNoteScenario() {
       const label = 'sealed-note';
@@ -12041,7 +12007,7 @@ async function run() {
         if ((await page.evaluate(() => navigator.clipboard.readText())) !== link) throw new Error(`${label}: the link was not copied`);
         await page.click('#note-copy-words');
         if ((await page.evaluate(() => navigator.clipboard.readText())) !== words) throw new Error(`${label}: the words were not copied`);
-        // Stage 52: the same words split among three people, any two of whom can open it.
+        // The same words split among three people, any two of whom can open it.
         await page.check('#note-split');
         const { shares, words: whole } = await state(page);
         if (whole !== '' || shares.length !== 3 || shares.some((share) => share.split(' ').length !== 8)) throw new Error(`${label}: split among three: ${JSON.stringify({ whole, shares })}`);
@@ -12159,7 +12125,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: sealed into a link, opened only with its words and until it ends, never sent anywhere ---`);
     }
 
-    // Stage 46: a device that comes through Tor is not shown nearby, as Tor's few exits are
+    // A device that comes through Tor is not shown nearby, as Tor's few exits are
     // shared with strangers far away. The rooms say so; the page says why, offers the other
     // ways in, and does not ask again.
     async function runTorNearbyScenario() {
@@ -12196,7 +12162,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: not shown nearby through Tor, told why, not asked again ---`);
     }
 
-    // Stage 46: Tor Browser gives a page a blank picture for whatever it draws. The page then
+    // Tor Browser gives a page a blank picture for whatever it draws. The page then
     // keeps a photo as it is rather than send a blank one: no editing and no photo from the
     // camera, each said, and the photo itself still goes byte for byte.
     const BLANK_PICTURES = () => {
@@ -12267,7 +12233,7 @@ async function run() {
 
     async function runSealedScenario() {
       const label = 'sealed';
-      // Stage 45: files sealed with seven words on one page and opened on another, with no
+      // Files sealed with seven words on one page and opened on another, with no
       // room and no server: in memory and downloaded, or written straight to a picked file.
       // Wrong words, a damaged file and one that is not sealed are each refused.
       const ctx = await newContext({ acceptDownloads: true });
@@ -12504,7 +12470,7 @@ async function run() {
       };
     };
 
-    // Stage 53: every seat of a room taken, by the device that opened it and eight others. One more is turned
+    // Every seat of a room taken, by the device that opened it and eight others. One more is turned
     // away. A file and a message reach all eight, all nine talk and each hears the others and not itself, and,
     // connected with each other, one of the eight writes to everybody.
     async function runFullRoomScenario() {
@@ -12609,7 +12575,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: nine devices, one more turned away, a file, messages both ways, a call of nine, and everyone connected with everyone ---`);
     }
 
-    // Stage 53: calls where everyone is connected with everyone. One brings somebody into a call that is
+    // Calls where everyone is connected with everyone. One brings somebody into a call that is
     // another's, and each of them is told how many hear it, however they came in; two call everybody at the
     // same moment, and it becomes one call; and one that is watching a room is told who called meanwhile.
     async function runCallCircleScenario() {
@@ -12772,7 +12738,7 @@ async function run() {
 
     async function runPrintOnlyScenario() {
       const label = 'print-only';
-      // Stage 53: a photo, a text and a PDF sent to be printed. The other device prints each as
+      // A photo, a text and a PDF sent to be printed. The other device prints each as
       // often as it wants, saves none, and has nothing left of it after Done or once they part.
       const WAITING = { title: 'Something to print, not to keep', status: 'Received', outcome: 'It can be printed here and is not saved. It is gone when you press Done, or when the devices disconnect.', actions: 'Print' };
       const DONE = { title: 'Printed, and let go', status: 'Received', outcome: 'Nothing of it was kept here.', actions: '' };
@@ -12871,8 +12837,8 @@ async function run() {
 
       console.log(`--- E2E (${label}): an older Atonashi, and a phone that prints no other PDF ---`);
       for (const [features, name, body, reason] of [
-        [BEFORE_STAGE_53, 'beach.png', PNG_1PX, 'The other device runs an older Atonashi: reload it there to print things without keeping them'],
-        [`${BEFORE_STAGE_53},print-v1`, 'other.pdf', Buffer.from('%PDF-1.4\n%%EOF\n'), 'That device can print photos, texts and scans made here, but not this PDF without saving it. A computer with Chrome, Edge or Firefox can'],
+        [BEFORE_CALL_WAYS, 'beach.png', PNG_1PX, 'The other device runs an older Atonashi: reload it there to print things without keeping them'],
+        [`${BEFORE_CALL_WAYS},print-v1`, 'other.pdf', Buffer.from('%PDF-1.4\n%%EOF\n'), 'That device can print photos, texts and scans made here, but not this PDF without saving it. A computer with Chrome, Edge or Firefox can'],
       ]) {
         const other = await connectPair({ label: `${label}-other`, guestExtra: `&protoFeatures=${features}` });
         try {
@@ -12929,7 +12895,7 @@ async function run() {
 
     async function runScanScenario() {
       const label = 'scan';
-      // Stage 53: papers laid before the camera become one PDF, made in the page: each page is found
+      // Papers laid before the camera become one PDF, made in the page: each page is found
       // and taken by itself, once; it can be made black and white, turned, cut by hand, written
       // across and blacked out; and the other device can print it without keeping it.
       const pair = await connectPair({ label, hostInit: PAPER_CAMERA, guestInit: CATCH_PRINTS });
@@ -13126,7 +13092,7 @@ async function run() {
 
     async function runLightScenario() {
       const label = 'light';
-      // Stage 53: a text, and a sealed file, from one page to another by nothing but what its screen
+      // A text, and a sealed file, from one page to another by nothing but what its screen
       // shows. No room is opened and nothing of it goes over the network.
       const contexts = [await newContext(), await newContext({ acceptDownloads: true })];
       await contexts[1].addInitScript(CODE_CAMERA);
@@ -13249,7 +13215,7 @@ async function run() {
 
     async function runWayThereScenario() {
       const label = 'way-there';
-      // Stage 50: what arrives out of sight is named by a button at the foot of the screen, which
+      // What arrives out of sight is named by a button at the foot of the screen, which
       // goes to it: first what needs an answer. It accepts nothing by itself, and is gone once
       // the offer is answered, or the message has been in view.
       const pair = await connectPair({ label, guestCtxOptions: { viewport: { width: 390, height: 640 }, reducedMotion: 'reduce' } });
@@ -13320,7 +13286,7 @@ async function run() {
 
     async function runThreadScenario() {
       const label = 'thread';
-      // Stage 53: the line between the devices at the head of the page. It grows as the two come together, and it
+      // The line between the devices at the head of the page. It grows as the two come together, and it
       // moves while something goes across or somebody speaks: with nothing on its way it is still.
       const KEEPS_STATES = () => {
         window.__threadStates = [];
@@ -13632,7 +13598,7 @@ async function run() {
           if (row.outcome !== outcome || !(row.actions || []).includes('Save anyway')) throw new Error(`${title}: ${JSON.stringify(row)}`);
         }
         if (s.held !== 3 || s.offered !== 1 || (rowOf('notes.txt').outcome || '').startsWith('Careful')) throw new Error(`Downloads: ${JSON.stringify(s)}`);
-        // Stage 50: they are further down than the page shows, and the button to them says so.
+        // They are further down than the page shows, and the button to them says so.
         await guest.waitForFunction(() => { const b = document.getElementById('way-there'); return !b.hidden && b.textContent === 'A file to check'; }, null, { timeout: 5_000 });
         const [download] = await Promise.all([
           guest.waitForEvent('download', { timeout: 10_000 }),
@@ -13648,7 +13614,7 @@ async function run() {
       console.log(`--- E2E (${label}) PASS: disguised names told before accepting, all three disguised files held until Save anyway ---`);
     }
 
-    // Stage 40: the code as four words, camera and voice, black out and crop, plain names,
+    // The code as four words, camera and voice, black out and crop, plain names,
     // a file's fingerprint checked on its own, and the quick exit.
     async function installFakeMedia(page) {
       await page.evaluate(() => {
@@ -13981,7 +13947,7 @@ async function run() {
 
     async function runAdvancedPanelScenario() {
       const label = 'advanced-panel';
-      // Stage 42: every control under "Advanced settings and diagnostics", used as a person
+      // Every control under "Advanced settings and diagnostics", used as a person
       // would, and each readout held against what the connection really is. What is copied is
       // read back from the clipboard, and what is saved from the download.
       const pair = await connectPair({
@@ -14119,7 +14085,7 @@ async function run() {
         await host.click('#copy-activity');
         await waitText(host, 'status', /^Copied 1 activity line$/);
         const copiedLine = await copied(host);
-        if (!/^\[[^\]]+\] \[conn\] Route: (?:direct|through a relay)$/.test(copiedLine)) throw new Error(`Copied activity: ${JSON.stringify(copiedLine)}`);
+        if (!/^\[[^\]]+\] \[connection\] Route: (?:direct|through a relay)$/.test(copiedLine)) throw new Error(`Copied activity: ${JSON.stringify(copiedLine)}`);
         await host.fill('#activity-search', '');
         await host.click('#activity-kinds-none');
         shown = await activity();
@@ -14128,10 +14094,10 @@ async function run() {
         await waitText(host, 'status', /^No visible activity to copy$/);
         await host.check('#activity-kind-conn');
         shown = await activity();
-        if (!shown.rows.length || shown.rows.some(([kind]) => kind !== 'conn')) throw new Error(`Connection activity only: ${JSON.stringify(shown)}`);
+        if (!shown.rows.length || shown.rows.some(([kind]) => kind !== 'connection')) throw new Error(`Connection activity only: ${JSON.stringify(shown)}`);
         const text = await saved('#download-activity-txt');
         const textLines = text.text.trimEnd().split('\n');
-        if (!/^atonashi-activity-\d{8}-\d{6}\.txt$/.test(text.name) || textLines.some((l) => !/^\[[^\]]+\] \[conn\] \S/.test(l))) {
+        if (!/^atonashi-activity-\d{8}-\d{6}\.txt$/.test(text.name) || textLines.some((l) => !/^\[[^\]]+\] \[connection\] \S/.test(l))) {
           throw new Error(`Saved as text: ${JSON.stringify(text)}`);
         }
         await waitText(host, 'status', exactly(`Downloaded ${lineCount(textLines.length, ' as TXT')}`));
@@ -14148,13 +14114,13 @@ async function run() {
         await host.click('#activity-kinds-all');
         await host.click('#clear-activity');
         shown = await activity();
-        if (!shown.rows.length || shown.rows[0][1] !== 'Activity timeline cleared' || shown.rows.some(([, msg]) => msg.startsWith('Route:'))) {
+        if (!shown.rows.length || shown.rows[0][1] !== 'Activity list cleared' || shown.rows.some(([, msg]) => msg.startsWith('Route:'))) {
           throw new Error(`Activity after Clear: ${JSON.stringify(shown)}`);
         }
 
         console.log(`--- E2E (${label}): network settings, and what the line under them says ---`);
         // Without a TURN server, the line names what is left when there is no direct route:
-        // Atonashi's relay where the server runs one (Stage 43), and otherwise nothing.
+        // Atonashi's relay where the server runs one, and otherwise nothing.
         const atonashiRelay = await host.evaluate(async () => (await (await fetch('/runtime-config', { cache: 'no-store' })).json()).relay === true);
         const noTurn = atonashiRelay ? 'Atonashi’s relay when there is no direct route' : 'STUN only, no TURN relay';
         const iceBefore = await read(host, 'ice-state');
@@ -14169,13 +14135,13 @@ async function run() {
           throw new Error(`Invite link with the network setup: ${JSON.stringify(parts)}`);
         }
         await host.check('#ice-relay-only');
-        await waitText(host, 'ice-state', exactly(atonashiRelay ? 'No TURN server: connections go through Atonashi’s relay' : 'Relay-only policy requires a configured TURN server'));
-        await waitText(host, 'status', /^ICE policy updated \(reconnect to apply\)$/);
+        await waitText(host, 'ice-state', exactly(atonashiRelay ? 'No TURN server: connections go through Atonashi’s relay' : 'Connecting only through a relay needs a TURN server, and none is set'));
+        await waitText(host, 'status', /^Network setting changed\. It applies from the next connection\.$/);
         if ((await joinLinkParts()).hash.icePolicy !== 'relay') throw new Error('The invite link does not ask for the relay only');
         await setIce('[{"urls":"turn:turn.example.test:3478","username":"u","credential":"p"}]');
         await waitText(host, 'ice-state', /^ICE servers: 1 · custom · TURN relay available · relay only$/);
         await setIce('[{');
-        await waitText(host, 'ice-state', /^Invalid ICE servers JSON$/);
+        await waitText(host, 'ice-state', /^The list of ICE servers is not valid JSON$/);
         await host.uncheck('#ice-relay-only');
         await host.uncheck('#include-ice-link');
         await setIce('');
@@ -14276,7 +14242,7 @@ async function run() {
           };
         });
         const summary = check.real[1] === 'No' ? 'Ready (files arrive as downloads)'
-          : (check.real[3] === 'No' ? 'Core ok (clipboard limited)' : 'All core capabilities available');
+          : (check.real[3] === 'No' ? 'Ready (copying may need your hand)' : 'Everything the app needs is here');
         if (check.shown.join() !== check.real.join() || check.summary !== summary) throw new Error(`Browser check: ${JSON.stringify(check)}`);
 
         console.log(`--- E2E (${label}): the readouts in Hindi, and back ---`);
@@ -14310,7 +14276,7 @@ async function run() {
 
     async function runHindiScenario() {
       const label = 'hindi';
-      // Stage 42: the page in Hindi. The sender asks for it in the address; the receiver's
+      // The page in Hindi. The sender asks for it in the address; the receiver's
       // browser is set to Hindi and gets it by itself. What people named and typed is never
       // translated: a file called "Send" and a message "Send" arrive as they were. Changing
       // the language in the middle of a session leaves the connection and the rows alone.
@@ -14527,7 +14493,7 @@ async function run() {
         await selectAndSend(sender, [{ name: 'small.bin', mimeType: 'application/octet-stream', buffer: small }]);
         // All of it has left the sender, which now only waits: for the last of it to be taken in,
         // and for the receipt.
-        await sender.waitForFunction(() => document.getElementById('activity-timeline').textContent.includes('Outbound sent: small.bin'), null, { timeout: 15_000 });
+        await sender.waitForFunction(() => document.getElementById('activity-timeline').textContent.includes('Sent: small.bin'), null, { timeout: 15_000 });
         await receiver.click('#pause-transfers');
         const smallTaken = await takenIn() - smallFrom;
         if (smallTaken >= small.length) throw new Error('The receiver had taken in all of the file before it was paused; nothing was tested');
@@ -14658,7 +14624,7 @@ async function run() {
         // for good; now it ends, waits out the pause and tries again.
         await host.waitForFunction(() => window.__atonashiE2E.signalingConnected === true && window.__atonashiE2E.signalingReconnects >= 1, null, { timeout: 20_000 });
         const refused = await host.evaluate(() => Array.from(document.querySelectorAll('#activity-timeline .activity-item'))
-          .some((row) => row.textContent.includes('Signaling reconnect refused: Too many room operations')));
+          .some((row) => row.textContent.includes('The server refused: Too many room operations')));
         if (!refused) throw new Error('The reconnect was never refused, so this run did not exercise the case');
         const link = await host.evaluate(() => document.getElementById('join-link').value || '');
         if (!link.includes(encodeURIComponent(roomId))) throw new Error('The invite did not survive the refused reconnect');
@@ -14976,7 +14942,7 @@ async function run() {
       await runSenderCloseMidTransferScenario();
       await runReceiverCancelMidTransferScenario();
       await runConnectDisconnectCyclesScenario({ cycles: 5 });
-      // Stages 32 to 34: they need nothing of the server but its address.
+      // They need nothing of the server but its address.
       await runResumeAfterDropScenario();
       await runOverallProgressScenario();
       await runTextMessageScenario();
@@ -15215,11 +15181,11 @@ async function run() {
       receiverExtraQuery: 'qrScanMode=jsqr',
     });
     await runQrOnDemandScenario();
-	    await runInvitePackageInvalidScenario();
-	    await runOwnerAuthorityScenario();
-	    await runOwnerDisconnectTransferScenario();
-	    await runFolderSavePolyfillScenario();
-	    await runFolderSendPolyfillScenario();
+    await runInvitePackageInvalidScenario();
+    await runOwnerAuthorityScenario();
+    await runOwnerDisconnectTransferScenario();
+    await runFolderSavePolyfillScenario();
+    await runFolderSendPolyfillScenario();
     await runLedgerClearActiveScenario();
     await runLedgerOverflowRetentionScenario();
     await runFailedJoinRecoversScenario();
@@ -15394,13 +15360,13 @@ async function run() {
 
     // Best-effort temp cleanup
     try { fs.unlinkSync(filePathSingle); } catch {}
-	    try { fs.unlinkSync(filePathA); } catch {}
-	    try { fs.unlinkSync(filePathB); } catch {}
-	    try { fs.unlinkSync(filePathCrash); } catch {}
-	    try { fs.unlinkSync(filePathPerfLarge); } catch {}
-	    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
-	  }
-	}
+    try { fs.unlinkSync(filePathA); } catch {}
+    try { fs.unlinkSync(filePathB); } catch {}
+    try { fs.unlinkSync(filePathCrash); } catch {}
+    try { fs.unlinkSync(filePathPerfLarge); } catch {}
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+  }
+    }
 
 run().then(() => {
   if (socketsThatTell.length) throw new Error(`The address of a socket says something, and hosts write addresses down: ${socketsThatTell[0]}`);

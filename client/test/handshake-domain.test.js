@@ -1,9 +1,8 @@
 /**
- * ATONASHI — Reserved Transfer Domain Test (Stage 9)
+ * Ids that belong to no transfer
  *
- * GOAL:
- * - Reserved-domain transferIds (high bit set) must never create or mutate sessions.
- * - Sender-generated transferIds must always stay in regular transfer domain.
+ * What two devices tell each other about the connection has ids with the high bit set. Such an id
+ * never makes or changes a session, and the sender never draws one for a file.
  */
 
 import { AtonashiReceiver, MSG_START, MSG_CHUNK, MSG_END, MSG_ABORT, MSG_META } from '../receiver.js';
@@ -133,7 +132,7 @@ async function assertSenderIdsStayInRegularDomain(iterations = 64) {
 }
 
 export async function runHandshakeDomainTest() {
-  console.log('--- STARTING RESERVED DOMAIN TEST (STAGE 9) ---');
+  console.log('--- STARTING RESERVED DOMAIN TEST ---');
 
   const transport = new MockTransport();
   const receiver = new AtonashiReceiver(transport);
@@ -180,7 +179,7 @@ export async function runHandshakeDomainTest() {
   receiver.destroy();
   sessionManager.destroy();
 
-  console.log('--- RESERVED DOMAIN TEST (STAGE 9) PASSED ---');
+  console.log('--- RESERVED DOMAIN TEST PASSED ---');
 }
 
 if (typeof window !== 'undefined') {

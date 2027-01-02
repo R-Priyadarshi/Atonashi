@@ -1,19 +1,13 @@
 /**
- * ATONASHI — In-Memory Room Lifecycle (Room Store)
- *
- * ZERO-MEMORY GUARANTEES:
- * - All state exists only in RAM
- * - No persistence
- * - No diagnostics
- * - No metrics
- * - Process death = total amnesia
+ * The rooms: who is in which, how long one waits for a guest, and the short numbers that join codes
+ * begin with. In memory only, and gone with the process.
  */
 
 const { randomInt } = require('crypto');
 
 const DEFAULT_WAITING_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
-// Stage 33: a room still waiting for its guest can have a short number, the first digits
+// A room still waiting for its guest can have a short number, the first digits
 // of a join code read out loud. The rest of the code never reaches the server. Numbers get
 // a digit longer while half of the shorter ones are taken, so a random pick is rarely in use.
 const NAMEPLATE_MIN_DIGITS = 3;
@@ -64,7 +58,7 @@ function createRoomStore({ waitingTtlMs = DEFAULT_WAITING_TTL_MS } = {}) {
     const ownerPeerId = (options && typeof options.ownerPeerId === 'string' && options.ownerPeerId)
       ? options.ownerPeerId
       : null;
-    // Stage 34: a secret only the device that made the room holds. With it, a host that has
+    // A secret only the device that made the room holds. With it, a host that has
     // added seats stays the owner when it drops out, and is the owner again when it comes back.
     const hostKey = (options && typeof options.hostKey === 'string' && options.hostKey) ? options.hostKey : null;
     const room = {
@@ -72,7 +66,7 @@ function createRoomStore({ waitingTtlMs = DEFAULT_WAITING_TTL_MS } = {}) {
       joinKey,
       ownerPeerId,
       hostKey,
-      // How many devices the owner lets in, itself included (Stage 34); null: the server's
+      // How many devices the owner lets in, itself included; null: the server's
       // default.
       seats: null,
       peers: new Set(),
@@ -258,6 +252,5 @@ function createRoomStore({ waitingTtlMs = DEFAULT_WAITING_TTL_MS } = {}) {
 }
 
 module.exports = {
-  DEFAULT_WAITING_TTL_MS,
   createRoomStore,
 };

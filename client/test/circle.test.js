@@ -1,7 +1,6 @@
 /**
- * ATONASHI — Everyone sends to everyone (Stage 53, client/circle.js)
+ * Everyone sends to everyone (client/circle.js)
  *
- * COVERS:
  * 1. Two guests are introduced once the host has it on and both have joined in: each pair has an id
  *    and a secret of its own, the same on both sides, one of the two leads, and the host tells
  *    nobody of a guest that did not join in.

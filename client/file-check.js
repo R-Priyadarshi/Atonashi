@@ -1,12 +1,12 @@
 /**
- * ATONASHI — What a file really is (Stage 38)
+ * What a file really is
  *
  * A file's name is chosen by whoever sends it, and a name can lie. "invoice.pdf" can be a
  * program; "invoice.pdf.exe" reads "invoice.pdf" on a computer that hides endings; and
  * characters that turn text around make "invoice<U+202E>fdp.exe" read "invoiceexe.pdf".
  * The device that receives a file checks its name and its first bytes, and says when it
  * is a program dressed up as something else. The same first bytes tell a photo that can
- * be shown on the page (Show only, Stage 38), and since Stage 45 a video or a recording that
+ * be shown on the page (Show only), and a video or a recording that
  * can be played there, from anything else; a text to show is told by all of its bytes.
  *
  * Everything here works on what it is given and keeps nothing.

@@ -1,5 +1,8 @@
 {
   "name": "atonashi",
+  "description": "Files, messages, calls and screens, straight from one browser to another, with nothing kept",
+  "homepage": "https://atonashi.pages.dev",
+  "author": "R Priyadarshi",
   "private": true,
   "license": "UNLICENSED",
   "devDependencies": {
@@ -14,8 +17,6 @@
     "scan": "node scripts/zero-memory-scan.cjs",
     "verify:live": "node scripts/verify-live.cjs",
     "build:app-images": "node scripts/app-images.cjs",
-    "test:server:fuzz": "node server/test/signaling.fuzz.test.js",
-    "test:server:fuzz-heavy": "SIGNALING_FUZZ_PROFILE=heavy node server/test/signaling.fuzz.test.js",
     "test:server": "node server/test/run-all.js",
     "test:server:stress-heavy": "SIGNALING_STRESS_PROFILE=heavy SIGNALING_FUZZ_PROFILE=heavy node server/test/run-all.js",
     "test": "node --expose-gc client/test/run-all.js && npm run test:server",
@@ -32,9 +33,6 @@
     "e2e:relay:required": "E2E_RELAY_RUNTIME=1 E2E_RELAY_REQUIRED=1 node e2e/webrtc-app.e2e.cjs",
     "e2e:perf": "E2E_PERF=1 node e2e/webrtc-app.e2e.cjs",
     "e2e:soak": "E2E_SOAK=1 node e2e/webrtc-app.e2e.cjs",
-    "perf": "npm test && npm run e2e:perf",
-    "gates": "npm run scan && npm run perf && npm run e2e:soak",
-    "gates:full": "npm run gates && npm run e2e:relay:required",
     "gates:relay-local": "node scripts/relay-gate-local.cjs"
   }
 }

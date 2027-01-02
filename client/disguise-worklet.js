@@ -1,4 +1,4 @@
-// Stage 53: makes another voice of the one that comes in (client/disguise.js), on the browser's
+// Makes another voice of the one that comes in (client/disguise.js), on the browser's
 // audio thread, so a busy page leaves no gaps in it.
 
 import { Disguise } from './disguise.js';

@@ -1,6 +1,6 @@
 /**
- * ATONASHI — What /runtime-config tells the page: the STUN and TURN servers to use, and
- * whether the server runs Atonashi's own relay (Stage 43).
+ * What /runtime-config tells the page: the STUN and TURN servers to use, and
+ * whether the server runs Atonashi's own relay.
  *
  * Shared by the app server (server/serve.js) and the Cloudflare Worker (cloudflare/worker/worker.js),
  * which read the same settings: ICE_SERVERS_JSON, TURN_URLS_JSON with TURN_AUTH_SECRET and

@@ -1,7 +1,6 @@
 /**
- * ATONASHI — A batch of downloads as one zip (Stage 41)
+ * A batch of downloads as one zip
  *
- * COVERS:
  * 1. CRC-32 gives the standard check value, also when fed in pieces.
  * 2. A zip read back record by record: every name, size, CRC, offset and byte is where the
  *    format says, and the bytes are the files' own.
@@ -97,11 +96,11 @@ async function testZipReadsBack() {
 }
 
 export async function runZipTest() {
-  console.log('--- STARTING ZIP TEST (STAGE 41) ---');
+  console.log('--- STARTING ZIP TEST ---');
 
   testCrc();
   testNames();
   await testZipReadsBack();
 
-  console.log('--- ZIP TEST (STAGE 41) PASSED ---');
+  console.log('--- ZIP TEST PASSED ---');
 }

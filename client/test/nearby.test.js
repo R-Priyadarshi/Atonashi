@@ -1,4 +1,4 @@
-// Stage 32: the nearby-devices client against a stand-in for the server connection.
+// The nearby-devices client against a stand-in for the server connection.
 
 import { NearbyClient, detectDeviceKind } from '../nearby.js';
 
@@ -134,7 +134,7 @@ function testDeviceKinds() {
   eq(kind('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0'), 'computer', 'Windows');
 }
 
-// The Cloudflare copy pings with a message (Stage 35): answered at once, and nothing else
+// The Cloudflare copy pings with a message: answered at once, and nothing else
 // about the list changes.
 function testAnswersPing() {
   const { nearby, socket } = client();

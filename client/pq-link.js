@@ -1,4 +1,4 @@
-// Stage 37: a secret two devices agree on that a recording of their connection does not
+// A secret two devices agree on that a recording of their connection does not
 // give away, even to someone who can later break X25519 with a quantum computer.
 //
 // ML-KEM-768 (FIPS 203, client/mlkem.js) and X25519 run side by side and both results

@@ -1,13 +1,16 @@
-import { sanitizePassphrase } from './crypto.js';
-import { sanitizeRoomJoinKey } from './invite-package.js';
-
 /**
- * The invite QR holds a plain join link, so a phone's camera app or Google Lens can open
+ * The QR code of an invite
+ *
+ * It holds a plain join link, so a phone's camera app or Google Lens can open
  * it and the page joins the room on its own. All it says goes in the fragment, which browsers
  * never send to a server, and the page removes the join key and the passphrase from the address
  * bar as soon as it has read them.
  * Atonashi's own scanner reads the same link (parseInvitePackageText).
  */
+
+import { sanitizePassphrase } from './crypto.js';
+import { sanitizeRoomJoinKey } from './invite-package.js';
+
 function buildInviteQrPayload({ roomId = '', roomJoinKey = '', joinLink = '', passphrase = '' } = {}) {
   const rid = typeof roomId === 'string' ? roomId.trim() : '';
   const key = sanitizeRoomJoinKey(roomJoinKey);

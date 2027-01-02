@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Fingerprints files away from the page, so a big file never slows it (Stage 37).
+ * Fingerprints files away from the page, so a big file never slows it.
  *
  * Each message is { id, blob }; the answer is { id, digest } or { id, error }. Nothing
  * is kept once a file's answer is sent.

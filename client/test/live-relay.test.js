@@ -1,7 +1,6 @@
 /**
- * ATONASHI — Calls and screens through the relay (Stage 49)
+ * Calls and screens through the relay
  *
- * GOAL:
  * Two ends of client/live-relay.js joined by a line that is played here, in played time: it
  * takes only so many bytes a second, and delivers each message a while later, in order.
  *
@@ -17,8 +16,8 @@
  *   answer is lost goes on;
  * - a message that is not one of these is refused.
  *
- * Also: the page's sound, which needs no output of the device, and the watch over that one (Stage 53);
- * the clock of the beat, fetched before it is wanted (Stage 53); how pictures are laid out side
+ * Also: the page's sound, which needs no output of the device, and the watch over that one;
+ * the clock of the beat, fetched before it is wanted; how pictures are laid out side
  * by side (client/group-call.js).
  */
 
@@ -443,7 +442,7 @@ function testArranged() {
   }
 }
 
-// Stage 53: the page's sound does without the output of the device where the browser can, in steps that
+// The page's sound does without the output of the device where the browser can, in steps that
 // the coarsest timer keeps. What is heard, sent and recorded goes on whatever becomes of the output. In a
 // call that is watched, and the page is told when nothing comes out of it and when something does again.
 async function testWithoutOutput() {
@@ -586,8 +585,8 @@ async function testWithoutOutput() {
   }
 }
 
-// Stage 53: the page's sound in WebKit stands still when it is given a first file for its audio thread,
-// for as long as it has been on before, and (Stage 55) when the first thing that is not silence goes to
+// The page's sound in WebKit stands still when it is given a first file for its audio thread,
+// for as long as it has been on before, and when the first thing that is not silence goes to
 // its output. There it gets both the moment it is made, and nobody can hear the second.
 async function testFirstFile() {
   const kept = ['navigator', 'AudioContext', 'ConstantSourceNode'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
@@ -698,7 +697,7 @@ async function testClock() {
 }
 
 export async function runLiveRelayTest() {
-  console.log('\n=== ATONASHI LIVE RELAY TEST (Stage 49) ===\n');
+  console.log('\n=== ATONASHI LIVE RELAY TEST ===\n');
   played(() => {
     testWhole();
     testVoiceFirst();

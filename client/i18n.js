@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Languages (Stage 42)
+ * Languages
  *
  * The page is written in English. In another language, what it shows is translated where it
  * meets the screen: each text, label and title as it is put in the page, from one catalogue
@@ -8,8 +8,7 @@
  *
  * A browser may translate a page by itself too, and some send its text to their maker for that,
  * Chrome to Google for one. They leave out what is marked translate="no", and a sentence of the
- * class `notranslate`: one that names a file or a folder, which is still translated here
- * (Stage 54).
+ * class `notranslate`: one that names a file or a folder, which is still translated here.
  *
  * A catalogue maps the English to the translation. An entry may hold numbered places, as in
  * "Paused by {0}", for the parts that change; what fills a place is translated too when it is
@@ -343,7 +342,7 @@ const written = () => [...(navigator.languages || []), navigator.language]
 const dateText = (when) => when.toLocaleDateString(written(), { day: 'numeric', month: 'long', year: 'numeric' });
 const timeText = (when) => when.toLocaleTimeString(written(), { hour: 'numeric', minute: '2-digit' }).replace(/([ap])\.\s?m\./i, '$1m');
 
-// Stage 44: a link to another of Atonashi's pages (data-keep-language) takes the language along
+// A link to another of Atonashi's pages (data-keep-language) takes the language along
 // (?lang=, read by preloader-boot.js) when it is not the one that page would choose anyway.
 const deviceLanguage = () => [...(navigator.languages || []), navigator.language]
   .map((tag) => String(tag || '').toLowerCase().split('-')[0])
@@ -358,7 +357,6 @@ function keepLanguage(event) {
   link.setAttribute('href', url.pathname + url.search + url.hash);
 }
 
-let ready = Promise.resolve();
 if (typeof document !== 'undefined') {
   // The landing page, a separate bundle, asks with an event.
   window.addEventListener('atonashi:set-language', (event) => { setLanguage(event.detail); });
@@ -368,7 +366,7 @@ if (typeof document !== 'undefined') {
   document.addEventListener('click', keepLanguage, true);
   document.addEventListener('auxclick', keepLanguage, true);
   showSwitch();
-  ready = setLanguage(document.documentElement.lang);
+  setLanguage(document.documentElement.lang);
 }
 
 const language = () => lang;
@@ -378,8 +376,6 @@ export {
   dateText,
   englishText,
   language,
-  ready,
-  setLanguage,
   timeText,
   translate,
   translateIn,

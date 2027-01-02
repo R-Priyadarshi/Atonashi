@@ -1,9 +1,7 @@
 /**
- * ATONASHI — Metadata Test (Stage 7)
+ * What is said about a file
  *
- * GOAL:
- * Prove META is delivered once per transfer and can carry
- * filename/type/size, in both plaintext and passphrase-encrypted modes.
+ * It arrives once for each transfer, with the name, the type and the size, sealed and open alike.
  *
  * Also: the totals of the run a file belongs to (client/tally.js) travel with it, are
  * left out when they make no sense, and are the first thing dropped when the metadata
@@ -14,7 +12,8 @@ import { AtonashiTransport } from '../transport.js';
 import { AtonashiSender } from '../sender.js';
 import { AtonashiReceiver } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
-import { deriveAesGcmKey, decryptMeta } from '../crypto.js';
+import { decryptMeta } from '../crypto.js';
+import { linkKeys } from './link-keys.js';
 
 const _dec = new TextDecoder();
 
@@ -116,9 +115,9 @@ async function runScenario({ passphrase, extraMeta = null, check = null }) {
     drains.push(drainStream(s.getStream()));
   };
 
+  const link = passphrase ? await linkKeys(passphrase) : null;
   const sender = new AtonashiSender(transportA, {
-    weight: 1,
-    passphrase: passphrase || null,
+    deriveKey: link && link.a.outbound,
     meta: metaIn,
   });
 
@@ -140,7 +139,7 @@ async function runScenario({ passphrase, extraMeta = null, check = null }) {
     if ((flags & 0x01) === 0) {
       throw new Error(`FAIL: expected encrypted META flag, got ${flags}`);
     }
-    const key = await deriveAesGcmKey(passphrase, session.transferId);
+    const key = await link.b.inbound(session.transferId);
     const pt = await decryptMeta(key, session.transferId, flags, metaEvent.meta);
     metaObj = parseJsonMeta(pt);
   } else {
@@ -202,7 +201,7 @@ function metaThatLeavesNoRoom() {
   throw new Error('FAIL: could not build metadata near its limit');
 }
 
-// Stage 53: how long a word about the connection or a call may be, and what one guest of a room
+// How long a word about the connection or a call may be, and what one guest of a room
 // sends another through the device that opened it: neither is a transfer, and neither ends the rest.
 async function testFrameLimits() {
   const APP = 0x08;
@@ -272,7 +271,7 @@ export async function runMetadataTest() {
   await runScenario({ passphrase: null, extraMeta: { run: RUN_ID, runFiles: 2 }, check: expectNoRun('the byte count is missing') });
   await runScenario({ passphrase: null, extraMeta: { runFiles: 2, runBytes: 10 }, check: expectNoRun('there is no run id') });
 
-  // Stage 32: a message is marked as one, in the clear and encrypted; nothing else is.
+  // A message is marked as one, in the clear and encrypted; nothing else is.
   for (const passphrase of [null, 'meta-passphrase']) {
     await runScenario({
       passphrase,
@@ -282,7 +281,7 @@ export async function runMetadataTest() {
       },
     });
   }
-  // Stage 38: a photo to see once, and a message to read once; `once` belongs to messages.
+  // A photo to see once, and a message to read once; `once` belongs to messages.
   for (const passphrase of [null, 'meta-passphrase']) {
     await runScenario({
       passphrase,
@@ -306,7 +305,7 @@ export async function runMetadataTest() {
       if ('once' in metaObj) throw new Error('FAIL: once was sent on something that is not a message');
     },
   });
-  // Stage 53: with what it is, so that it can be named and measured before it is there.
+  // With what it is, so that it can be named and measured before it is there.
   for (const show of ['photo', 'video', 'recording', 'text', 'print']) {
     await runScenario({
       passphrase: null,

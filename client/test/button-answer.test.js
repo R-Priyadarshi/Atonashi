@@ -1,7 +1,6 @@
 /**
- * ATONASHI — A press is answered on its button (Stage 53, client/button-answer.js)
+ * A press is answered on its button (client/button-answer.js)
  *
- * COVERS:
  * 1. The button reads what came of the press for two seconds, gets no narrower, and has its own
  *    words again afterwards.
  * 2. Pressed again within that time it answers again, for two seconds from then, and the answer
@@ -23,7 +22,7 @@ function assert(condition, message) {
 const button = (label) => ({ textContent: label, style: {}, dataset: {}, getBoundingClientRect: () => ({ width: 71.5 }) });
 
 export async function runButtonAnswerTest() {
-  console.log('--- TEST: a press is answered on its button (Stage 53) ---');
+  console.log('--- TEST: a press is answered on its button ---');
 
   const { setTimeout: realSet, clearTimeout: realClear } = globalThis;
   const realNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');

@@ -1,9 +1,8 @@
 /**
- * ATONASHI — Link Binding Test (Stage 25)
+ * A key belongs to its connection
  *
- * GOAL:
  * A passphrase key belongs to one connection, one direction and one transfer, and a
- * transfer id is accepted once. This proves the things that used to work and must not:
+ * transfer id is accepted once. What once worked and must not:
  *
  * - a frame sent back to the device that made it does not open (echo / reflection);
  * - a frame recorded on an earlier connection does not open (replay);
@@ -29,13 +28,10 @@ import {
   encryptReceipt,
   decryptReceipt,
 } from '../crypto.js';
+import { FAST, linkKeys } from './link-keys.js';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
-
-// Fewer iterations than production: these tests are about which keys match, not about
-// how slow the derivation is.
-const FAST = { iterations: 10_000 };
 
 function assert(condition, message) {
   if (!condition) throw new Error(`FAIL: ${message}`);
@@ -59,26 +55,8 @@ function makeTransferId(lastByte = null) {
   return id;
 }
 
-/** Both ends of one connection, each seeing the nonces from its own side. */
-async function connect(passphraseA, passphraseB = passphraseA) {
-  const nonceA = createLinkNonce();
-  const nonceB = createLinkNonce();
-  const secretA = await deriveLinkSecret(passphraseA, nonceA, nonceB, FAST);
-  const secretB = await deriveLinkSecret(passphraseB, nonceB, nonceA, FAST);
-  return {
-    a: {
-      outbound: (id) => deriveTransferKey(secretA, nonceA, nonceB, id),
-      inbound: (id) => deriveTransferKey(secretA, nonceB, nonceA, id),
-    },
-    b: {
-      outbound: (id) => deriveTransferKey(secretB, nonceB, nonceA, id),
-      inbound: (id) => deriveTransferKey(secretB, nonceA, nonceB, id),
-    },
-  };
-}
-
 async function testKeysMatchAcrossTheConnection() {
-  const link = await connect('correct horse battery staple');
+  const link = await linkKeys('correct horse battery staple');
   const id = makeTransferId();
   const plain = enc.encode('the quick brown fox');
 
@@ -96,7 +74,7 @@ async function testKeysMatchAcrossTheConnection() {
 }
 
 async function testEchoDoesNotOpen() {
-  const link = await connect('correct horse battery staple');
+  const link = await linkKeys('correct horse battery staple');
   const id = makeTransferId();
   const sealed = await encryptChunk(await link.a.outbound(id), id, 0, enc.encode('for B only'));
 
@@ -115,12 +93,12 @@ async function testReplayFromAnEarlierConnectionDoesNotOpen() {
   const passphrase = 'correct horse battery staple';
   const id = makeTransferId();
 
-  const first = await connect(passphrase);
+  const first = await linkKeys(passphrase);
   const recorded = await encryptChunk(await first.a.outbound(id), id, 0, enc.encode('yesterday'));
   const recordedReceipt = await encryptReceipt(await first.b.inbound(id), id, 0x01, enc.encode('{"status":"ok"}'));
 
   // Same two people, same passphrase, same transfer id, a new connection.
-  const second = await connect(passphrase);
+  const second = await linkKeys(passphrase);
   await rejects(async () => decryptChunk(await second.b.inbound(id), id, 0, recorded), 'a chunk from an earlier connection');
   await rejects(async () => decryptReceipt(await second.a.outbound(id), id, 0x01, recordedReceipt), 'a receipt from an earlier connection');
 
@@ -138,11 +116,11 @@ async function testWrongPassphraseAndWrongTransferDoNotOpen() {
   const id = makeTransferId();
   const other = makeTransferId();
 
-  const mismatched = await connect('correct horse battery staple', 'incorrect horse');
+  const mismatched = await linkKeys('correct horse battery staple', 'incorrect horse');
   const sealed = await encryptChunk(await mismatched.a.outbound(id), id, 0, enc.encode('secret'));
   await rejects(async () => decryptChunk(await mismatched.b.inbound(id), id, 0, sealed), 'a chunk under another passphrase');
 
-  const link = await connect('correct horse battery staple');
+  const link = await linkKeys('correct horse battery staple');
   const chunk = await encryptChunk(await link.a.outbound(id), id, 0, enc.encode('secret'));
   await rejects(async () => decryptChunk(await link.b.inbound(other), id, 0, chunk), 'a chunk under another transfer key');
 }
@@ -177,7 +155,7 @@ function streamOf(text) {
 }
 
 async function testSenderUsesTheSuppliedKey() {
-  const link = await connect('correct horse battery staple');
+  const link = await linkKeys('correct horse battery staple');
   const { transportA, transportB } = await loopback();
 
   const receiver = new AtonashiReceiver(transportB);
@@ -331,7 +309,7 @@ async function testInvalidFrameIsReported() {
 }
 
 export async function runLinkBindingTest() {
-  console.log('--- STARTING LINK BINDING TEST (STAGE 25) ---');
+  console.log('--- STARTING LINK BINDING TEST ---');
 
   await testKeysMatchAcrossTheConnection();
   await testEchoDoesNotOpen();
@@ -344,5 +322,5 @@ export async function runLinkBindingTest() {
   await testTinyChunksCannotPileUp();
   await testInvalidFrameIsReported();
 
-  console.log('--- LINK BINDING TEST (STAGE 25) PASSED ---');
+  console.log('--- LINK BINDING TEST PASSED ---');
 }

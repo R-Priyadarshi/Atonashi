@@ -1,14 +1,11 @@
 /**
- * ATONASHI — App wiring
+ * The page and everything it does: the rooms, the connections, what is sent and received, calls, and
+ * all that is shown of it. The work itself is done by the files next to this one; here they are
+ * brought together.
  *
- * Connects the transfer engine (transport / sender / receiver / sessions /
- * crypto) to signaling and to the page.
- *
- * ZERO-MEMORY GUARANTEES:
- * - No persistence: nothing here touches browser storage.
- * - No accumulation in the engine. The only place bytes are held is the
- *   opt-in, bounded download sink (see download-sink.js).
- * - Deterministic teardown: cleanup() releases every session resource.
+ * Nothing is kept. No storage of the browser is touched, files pass through in pieces, and the one
+ * place that holds any is the download mode a person chooses, within a budget (download-sink.js).
+ * cleanup() lets go of all that a session had.
  */
 
 import { answerOn, copyFrom, copyText, guardSecondPress, wordsFor } from './button-answer.js';
@@ -31,7 +28,6 @@ import {
 } from './receiver.js';
 import { CircleHost, CircleGuest, inPieces } from './circle.js';
 import { SessionManager } from './session/SessionManager.js';
-import { MeaningReceiver } from './meaning.js';
 import {
   sanitizePassphrase,
   LINK_NONCE_BYTES,
@@ -82,6 +78,7 @@ import {
   FEATURE_WAYS,
   FEATURE_GOES_ON,
   FEATURE_CIRCLE,
+  NOT_COMPARED,
 } from './capabilities.js';
 import { makePqOffer, answerPqOffer, finishPqOffer, PQ_OFFER_BYTES, PQ_ANSWER_BYTES } from './pq-link.js';
 import { Sha256, digestBlob } from './sha256.js';
@@ -154,10 +151,10 @@ const _dec = new TextDecoder();
 const _enc = new TextEncoder();
 
 const PARAMS = new URLSearchParams(location.search);
-// Stage 46: Tor Browser has no WebRTC, nor has a browser set up the same way: every
-// connection then goes through Atonashi's relay, calls and screens too (Stage 49).
+// Tor Browser has no WebRTC, nor has a browser set up the same way: every
+// connection then goes through Atonashi's relay, calls and screens too.
 const HAS_WEBRTC = typeof RTCPeerConnection === 'function';
-// Stage 46: a sealed note that came in this page's own link (client/sealed-note.js). It is
+// A sealed note that came in this page's own link (client/sealed-note.js). It is
 // read here and taken out of the address bar at once (stripNoteFromUrl).
 const PAGE_NOTE = readNoteLink(location.hash);
 const HASH_PARAMS = (() => {
@@ -171,7 +168,7 @@ const HASH_PARAMS = (() => {
 })();
 // What an invite link says travels in its fragment, which browsers never send to a server: its
 // relay (STUN/TURN) settings can include TURN credentials, and whoever delivers this site keeps a
-// list of the addresses it was asked for, in which no room is to be named (Stage 56). The query
+// list of the addresses it was asked for, in which no room is to be named. The query
 // string is still read, for links made by older builds and for local test set-ups.
 const ROOM_LINK_KEYS = Object.freeze(['roomId', 'autojoin', 'signalUrl', 'signalPort', 'signal']);
 const ICE_LINK_KEYS = Object.freeze([
@@ -193,7 +190,7 @@ const IS_E2E = PARAMS.get('e2e') === '1' || PARAMS.has('e2e');
 const E2E_ROLE = PARAMS.get('role'); // 'create' | 'join'
 const E2E_AUTO_READY = PARAMS.get('autoReady') === '1' || PARAMS.has('autoReady');
 const FORCE_NO_FOLDER_UPLOAD = PARAMS.get('noFolderUpload') === '1' || PARAMS.has('noFolderUpload');
-// Stage 33: the harness takes offered files without asking unless a scenario asks for it,
+// The harness takes offered files without asking unless a scenario asks for it,
 // so the scenarios written before offers run as they always have.
 const E2E_ASK_EACH_BATCH = PARAMS.get('askEachBatch') === '1';
 const E2E_RECV_DELAY_MS = (() => {
@@ -215,6 +212,8 @@ const QR_SCAN_MODE = (() => {
   if (raw === 'detector' || raw === 'jsqr') return raw;
   return 'auto';
 })();
+
+/* ---------- What this version can do ---------- */
 
 function parseProtocolParam(name, fallback) {
   const raw = PARAMS.get(name);
@@ -245,12 +244,12 @@ if (PARAMS.has('protoRequired')) localCapabilityOverrides.requiredFeatures = par
 const BASE_CAPABILITIES = buildLocalCapabilities(localCapabilityOverrides);
 let localCapabilitiesUsed = null;
 
-// Stage 37: quantum-safe keys need X25519 in WebCrypto, as join codes do, and so do the
-// invite link checks of Stage 38 and the page of Stage 52, which is always sealed with such
+// Quantum-safe keys need X25519 in WebCrypto, as join codes do, and so do the
+// checks of an invite link and the shared page, which is always sealed with such
 // keys. Decided once, when there is first another device to tell, long after the browser has
 // answered: a browser without it does not offer them, so the two devices never disagree about
 // using them. A browser that cannot carry sound and pictures through the relay does not offer
-// that either (Stage 49), nor one that cannot turn down what it plays (howl.js), nor one what it
+// that either, nor one that cannot turn down what it plays (howl.js), nor one what it
 // cannot print (print-only.js).
 function localCapabilities() {
   if (!localCapabilitiesUsed) {
@@ -278,14 +277,11 @@ const E2E_STATE = IS_E2E ? (window.__atonashiE2E = {
   transportOpen: false,
   peerReady: false,
   capabilitiesCompatible: false,
-  compatibilityReason: 'Protocol negotiation pending',
-  localProtocolVersion: BASE_CAPABILITIES.protocolVersion,
   peerProtocolVersion: null,
   passphraseVerified: false,
   iceConnectionState: null,
   sentBytes: 0,
   sentTotalBytes: 0,
-  sentDone: false,
   sentDoneCount: 0,
   sentAbortCount: 0,
   deliveredCount: 0,
@@ -310,35 +306,19 @@ const E2E_STATE = IS_E2E ? (window.__atonashiE2E = {
   roomOwnerPeerId: null,
   localRole: 'none',
   roomKeyRotatedCount: 0,
-  roomOwnerChangedCount: 0,
-  roomClosedCount: 0,
-  flowStep: 1,
-  flowReady: false,
-  quickSummary: '',
-  transferAdvancedOpen: false,
-  onboardingHint: '',
-  onboardingRole: 'none',
   receiveDestinationMode: 'discard',
   receiveDestinationLabel: '',
-  receiveDestinationPath: '',
   lastInboundOutcome: '',
   lastOutboundOutcome: '',
-  preflightSecureContext: false,
-  preflightDirectoryPicker: false,
   preflightFolderSaveCapable: false,
   preflightSenderFolderUploadCapable: false,
   preflightWebRTC: false,
-  preflightClipboard: false,
   preflightSummary: '',
-  preflightFix: '',
   preflightOverall: false,
-  launchpadState: '',
-  launchpadHint: '',
   invitePackageReady: false,
   invitePackageAppliedCount: 0,
   invitePackageParseState: '',
   qrPayload: '',
-  qrVisible: false,
   qrScanSupported: false,
   qrScanMode: '',
   qrScanEngine: '',
@@ -368,7 +348,7 @@ const SIGNALING_URL = (() => {
   return `${proto}://${host}/signal`;
 })();
 
-// Stage 43: Atonashi's relay is on the same server as the rooms that hand out its tickets.
+// Atonashi's relay is on the same server as the rooms that hand out its tickets.
 const RELAY_URL = (() => {
   try {
     const url = new URL(SIGNALING_URL);
@@ -388,6 +368,8 @@ function answerServerPing(socket, msg) {
   try { socket.send(JSON.stringify({ type: 'pong' })); } catch {}
   return true;
 }
+
+/* ---------- What the link said, taken out of the address ---------- */
 
 function stripPassphraseFromUrl() {
   // If a share link contained a passphrase, remove it from the address bar and
@@ -424,7 +406,7 @@ function stripRoomJoinKeyFromUrl() {
   } catch {}
 }
 
-// Stage 46: a sealed note's link, gone from the address bar as soon as it is read, so that
+// A sealed note's link, gone from the address bar as soon as it is read, so that
 // neither a reload nor a look at the screen finds it there. Read from the page itself, as a
 // note may also come after the page has opened (a link followed on the same page).
 function stripNoteFromUrl() {
@@ -440,7 +422,7 @@ function stripNoteFromUrl() {
 }
 stripNoteFromUrl();
 
-// Stage 38: an invite link's own secret, read from the fragment only. A test page that makes
+// An invite link's own secret, read from the fragment only. A test page that makes
 // the room (role=create) makes its links with the one it was given; any other page checks
 // its connection with it.
 function readInviteLinkKey() {
@@ -589,7 +571,7 @@ const ICE_POLICY = (() => {
   return null;
 })();
 
-/* ---------- DOM ---------- */
+/* ---------- Everything on the page this file touches ---------- */
 
 const appRootEl = document.querySelector('.app');
 const landingShellEl = document.getElementById('landing-shell');
@@ -639,7 +621,7 @@ const startQrCameraBtn = document.getElementById('start-qr-camera');
 const stopQrCameraBtn = document.getElementById('stop-qr-camera');
 const inviteQrCanvas = document.getElementById('invite-qr-canvas');
 const qrCameraPreview = document.getElementById('qr-camera-preview');
-// Stage 36: connecting without internet.
+// Connecting without internet.
 const offlineShowBtn = document.getElementById('offline-show');
 const offlineScanBtn = document.getElementById('offline-scan');
 const offlinePairCardEl = document.getElementById('offline-pair-card');
@@ -743,7 +725,7 @@ const preflightWebrtcStateEl = document.getElementById('preflight-webrtc-state')
 const preflightClipboardStateEl = document.getElementById('preflight-clipboard-state');
 const preflightFixEl = document.getElementById('preflight-fix');
 const transferAdvancedDetailsEl = document.getElementById('transfer-advanced');
-const roleOnboardingHintEl = document.getElementById('role-onboarding-hint');
+const roomHintEl = document.getElementById('room-hint');
 
 // Guided layout
 const connPillEl = document.getElementById('conn-pill');
@@ -770,13 +752,13 @@ const nearbyAcceptBtn = document.getElementById('nearby-accept');
 const nearbyDeclineBtn = document.getElementById('nearby-decline');
 const nearbyWithdrawBtn = document.getElementById('nearby-withdraw');
 const nearbyVisibleEl = document.getElementById('nearby-visible');
-// Stage 32: nearby devices (client/nearby.js); the functions it calls are further down.
+// Nearby devices (client/nearby.js); the functions it calls are further down.
 // Nobody nearby is looked for until the end of this file: by then a page opened from an
 // invite link has begun to join, where it would have been listed, and its socket cut, first.
 let nearbyHeldForStartUp = true;
 const nearby = new NearbyClient({
   url: SIGNALING_URL,
-  // Its connection is also how the page notices that the server is out of reach (Stage 36).
+  // Its connection is also how the page notices that the server is out of reach.
   onChange: (state) => {
     renderNearby(state);
     renderExperience();
@@ -809,7 +791,7 @@ const seenOnceRowEl = document.getElementById('seen-once-row');
 const seenOnceInput = document.getElementById('seen-once');
 const printOnlyRowEl = document.getElementById('print-only-row');
 const printOnlyInput = document.getElementById('print-only');
-// The two ways to send a file that is not kept there (Stages 38 and 53): its tick box, what a file
+// The two ways to send a file that is not kept there: its tick box, what a file
 // is to it, and the most one of that kind may weigh.
 const HELD_WAYS = Object.freeze({
   once: { row: seenOnceRowEl, input: seenOnceInput, kindOf: (file) => viewKindOfFile(file), most: (kind) => VIEW_LIMITS[kind] },
@@ -822,7 +804,7 @@ const seenOnceTextEl = document.getElementById('seen-once-text');
 const seenOnceCloseBtn = document.getElementById('seen-once-close');
 const seenOnceMediaEl = document.getElementById('seen-once-media');
 const seenOnceStateEl = document.getElementById('seen-once-state');
-// Stage 45: showing this screen, and watching another's ("Show my screen" below).
+// Showing this screen, and watching another's ("Show my screen" below).
 const screenBtn = document.getElementById('show-screen');
 const screenViewEl = document.getElementById('screen-view');
 const screenVideoEl = document.getElementById('screen-video');
@@ -837,9 +819,9 @@ const canShowScreen = window.isSecureContext && (HAS_WEBRTC || canCarryLive) && 
 let screenStream = null;
 const screenLinks = new Map(); // link -> { transport, role, row, picture, sound }
 let screenViewLink = null;
-// Stage 46: a live call ("Talk live" below), one at a time, of several devices since Stage 49.
+// A live call ("Talk live" below), one at a time, with one device or several.
 const talkBtn = document.getElementById('talk-live');
-// Stage 53: the two other ways to call, and whether this device's voice goes out as another one
+// The two other ways to call, and whether this device's voice goes out as another one
 // (disguise.js), for as long as the page is open.
 const holdBtn = document.getElementById('hold-talk');
 const watchBtn = document.getElementById('watch-room');
@@ -885,7 +867,7 @@ const roomViewEl = document.getElementById('room-view');
 const canTalk = window.isSecureContext && (HAS_WEBRTC || canCarryLive) && captureSupported();
 const canDisguise = window.isSecureContext && captureSupported() && typeof AudioWorkletNode === 'function';
 // The Live card: messages, Talk live, and Show my screen or, where this browser cannot show its
-// screen live, a recording of it (Stage 48). Before a device is connected it waits, greyed out.
+// screen live, a recording of it. Before a device is connected it waits, greyed out.
 const liveWhyEl = document.getElementById('live-why');
 const recordingBtn = document.getElementById('send-recording');
 const recordingInput = document.getElementById('recording-input');
@@ -906,7 +888,7 @@ let liveTrouble = '';
 let callWanted = null;
 // The device whose room this one watched when the connection broke: it goes on by itself.
 let roomWatched = null;
-// Stage 52: the page the devices write and draw on together ("Write and draw" below), and each
+// The page the devices write and draw on together ("Write and draw" below), and each
 // device's row about it. How it is shown is made when one is first opened.
 const boardBtn = document.getElementById('write-draw');
 const boardViewEl = document.getElementById('board-view');
@@ -928,7 +910,7 @@ const board = new BoardSession({
   },
   render: renderBoard,
 });
-// Stage 53: guests that send to each other as well ("Everyone sends to everyone" below): the part
+// Guests that send to each other as well ("Everyone sends to everyone" below): the part
 // of the device that made the room, that of a guest, and a guest's row with the question.
 const circleRowEl = document.getElementById('circle-row');
 const circleOnEl = document.getElementById('circle-on');
@@ -950,7 +932,7 @@ const circleGuest = new CircleGuest({
 const circleEarly = new WeakMap(); // transport -> what came over it before it was checked here
 const passing = new WeakMap(); // transport -> the bytes that wait to be passed on over it
 let circleRow = null;
-// Stage 46: a sealed note opened from this page's link keeps the page off the network
+// A sealed note opened from this page's link keeps the page off the network
 // (nearby devices) until its sheet closes.
 let noteFromLink = !!PAGE_NOTE;
 const idleWarningEl = document.getElementById('idle-warning');
@@ -997,11 +979,11 @@ const withdrawSeatBtn = document.getElementById('withdraw-seat');
 const inviteEyebrowEl = document.getElementById('invite-eyebrow');
 const sendEyebrowEl = document.getElementById('send-eyebrow');
 
-/* ---------- State ---------- */
+/* ---------- What the page knows at the moment ---------- */
 
 let ws = null;
 
-// Stage 34: the device that made a room can let more devices in, one seat at a time, and
+// The device that made a room can let more devices in, one seat at a time, and
 // holds a connection (createPeerLink below) to each; a guest has one, to the host.
 const DEFAULT_ROOM_SEATS = 2;
 const MAX_ROOM_SEATS = 9;
@@ -1045,10 +1027,10 @@ let receiveDirHandle = null; // FileSystemDirectoryHandle (optional)
 // 'download' collects in bounded memory and hands the browser a download,
 // 'discard' verifies and keeps nothing.
 let receiveSinkMode = 'discard';
-// Stage 33: ask before each batch of files is sent here (the Receive box's checkbox).
+// Ask before each batch of files is sent here (the Receive box's checkbox).
 let askEachBatch = !IS_E2E || E2E_ASK_EACH_BATCH;
 
-// Download mode (Stage 23): one byte budget for everything held in memory.
+// Download mode: one byte budget for everything held in memory.
 // The test-only override can make the budget smaller, never larger: it comes from the
 // address bar, and a link somebody else wrote must not be able to raise a memory limit.
 const DEVICE_DOWNLOAD_BUDGET_BYTES = pickDownloadBudgetBytes(typeof navigator !== 'undefined' ? navigator : null);
@@ -1057,7 +1039,7 @@ const downloadBudget = new DownloadBudget(
 );
 const heldDownloads = new Set(); // { release(), url }
 
-// Stage 41: the speed limit, one timeline for each direction (client/pace.js); whether this
+// The speed limit, one timeline for each direction (client/pace.js); whether this
 // device holds its transfers, and the transfers waiting for it not to; and the files of the
 // batch coming in that wait to go into one zip (client/zip.js). None of it outlives the page.
 const sendPace = new Pace();
@@ -1066,12 +1048,12 @@ let transfersPaused = false;
 const pauseWaiters = new Set();
 let zipBatch = null;
 
-// Stage 33 join codes (see "Join codes" below). The code this device shows, as { code },
+// Join codes (see "Join codes" below). The code this device shows, as { code },
 // until a device comes into the room with it; that device's connection then holds it.
 let hostJoinCode = null;
 // The code typed on this device, until it is checked.
 let typedJoinCode = null;
-// Stage 38: the secret an invite link carries in its fragment, which never reaches the
+// The secret an invite link carries in its fragment, which never reaches the
 // server. On the device that made the room, the one its links carry; on a device that came
 // by a link, the one that link carried. The connection is checked with it, the way a join
 // code checks it, before anything else goes over it.
@@ -1091,9 +1073,9 @@ let iceServersOverride = null;
 let iceServersInvalid = false;
 let runtimeIceServers = null;
 let iceRelayOnly = false;
-// Stage 37: this device's address is kept from the other one (each device decides for itself).
+// This device's address is kept from the other one (each device decides for itself).
 let hideAddress = false;
-// Stage 43: the server has a relay of Atonashi's own (runtime-config), for devices that cannot
+// The server has a relay of Atonashi's own (runtime-config), for devices that cannot
 // reach each other directly (client/relay.js).
 let relayAvailable = false;
 
@@ -1123,7 +1105,7 @@ let inviteQrRequest = 0;
 let qrCameraStream = null;
 let qrScanTimer = null;
 let qrScanInFlight = false;
-// Stage 36: two devices connecting by swapping QR codes, without the server. Null, or
+// Two devices connecting by swapping QR codes, without the server. Null, or
 // { first, step, camera, code, offer, answeredAt }. `first`: this device shows the first
 // code. `step`: 'preparing' while its code is made, 'code' while it is on screen, 'scan'
 // while the other one is looked for, 'connecting' once the first device has read both.
@@ -1145,13 +1127,7 @@ let dropzoneNote = '';
 let localSessionToken = createFileId();
 
 // Keep the screen on while a transfer runs or waits to resume (client/wake-lock.js).
-const transferWakeLock = new TransferWakeLock({
-  onChange: (lock) => {
-    if (!E2E_STATE) return;
-    E2E_STATE.wakeLockRequests = lock.requests;
-    E2E_STATE.wakeLockHeld = lock.held;
-  },
-});
+const transferWakeLock = new TransferWakeLock();
 
 // How far the whole batch has got, one tally per direction (client/tally.js). The sender
 // counts its own run; the receiver is told the totals in each file's metadata. The
@@ -1170,15 +1146,11 @@ let inboundRunGraceTimer = null;
 let inboundRunGraceOver = false;
 
 function syncTransferWakeLock() {
-  // Stage 46: and while a call is live. Stage 53: and while codes are shown or read, or something is recorded.
+  // And while a call is live. And while codes are shown or read, or something is recorded.
   const busy = hasLiveTransfers() || links.some((l) => l.outboundResumables.size > 0 || l.inboundPartials.size > 0)
     || callIsLive() || callWaits() || !!call?.lost.size || !!lightSheet?.awake || !!capture?.records;
   transferWakeLock.setActive(busy);
-  if (E2E_STATE) {
-    E2E_STATE.wakeLockWanted = busy;
-    E2E_STATE.wakeLockRequests = transferWakeLock.requests;
-    E2E_STATE.wakeLockHeld = transferWakeLock.held;
-  }
+  if (E2E_STATE) E2E_STATE.wakeLockWanted = busy;
 }
 
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
@@ -1190,7 +1162,6 @@ let activitySeq = 0;
 let lastStatusText = '';
 const TRANSFER_LEDGER_LIMIT = 40;
 const transferLedgerEntries = [];
-let transferLedgerSeq = 0;
 const QR_DETECTOR_SUPPORTED = typeof BarcodeDetector === 'function';
 // Scanning is always on offer: where the browser has no detector of its own, or the
 // detector finds nothing, jsQR reads the code, and jsQR is fetched when it is first needed
@@ -1200,7 +1171,7 @@ if (E2E_STATE) {
   E2E_STATE.qrScanMode = QR_SCAN_MODE;
 }
 
-/* ---------- Runtime Config ---------- */
+/* ---------- What the server tells the page at the start ---------- */
 
 async function loadRuntimeConfig() {
   if (typeof fetch !== 'function') return;
@@ -1250,14 +1221,14 @@ async function loadRuntimeConfig() {
   }
 
   renderIceState();
-  // Stage 46: whether there is a relay decides if a browser without WebRTC can connect at all.
+  // Whether there is a relay decides if a browser without WebRTC can connect at all.
   renderPreflight();
   if (loaded) updateJoinLink();
 }
 
 const RUNTIME_CONFIG_READY = loadRuntimeConfig().catch(() => {});
 
-/* ---------- UI helpers ---------- */
+/* ---------- The activity list ---------- */
 
 const CAN_SHARE = !!(navigator.share && typeof navigator.share === 'function');
 if (shareJoinLinkBtn) shareJoinLinkBtn.hidden = !CAN_SHARE;
@@ -1290,13 +1261,17 @@ function mapActivityKind(kind) {
   return 'status';
 }
 
+// What a kind is called where somebody reads it: as on the tick boxes above the list.
+const KIND_WORDS = { conn: 'connection', warn: 'warning' };
+const kindWord = (kind) => KIND_WORDS[kind] || kind;
+
 function inferActivityKindFromStatus(text) {
   const t = String(text || '').toLowerCase();
   if (!t) return 'status';
   if (t.includes('error') || t.includes('failed') || t.includes('abort') || t.includes('cancel')) return 'warn';
   if (t.includes('delivery') || t.includes('delivered') || t.includes('receipt')) return 'receipt';
   if (t.includes('send') || t.includes('receive') || t.includes('transfer')) return 'transfer';
-  if (t.includes('signaling') || t.includes('p2p') || t.includes('ice') || t.includes('connect') || t.includes('server') || t.includes('joined the room') || t.includes('waiting for peer')) return 'conn';
+  if (t.includes('device') || t.includes('connect') || t.includes('server') || t.includes('joined the room')) return 'conn';
   return 'status';
 }
 
@@ -1342,7 +1317,7 @@ function buildActivityRow(entry) {
 
   const tag = document.createElement('span');
   tag.className = `activity-kind activity-kind-${entry.kind}`;
-  tag.textContent = entry.kind;
+  tag.textContent = kindWord(entry.kind);
 
   const body = document.createElement('span');
   body.className = 'activity-msg notranslate';
@@ -1380,6 +1355,8 @@ function clearActivityTimeline() {
   activityEntries.length = 0;
   renderActivityTimeline();
 }
+
+/* ---------- The list of transfers ---------- */
 
 function isLedgerTransferFinalOk(state) {
   return (
@@ -1477,16 +1454,8 @@ function getLedgerStatusLabel(status) {
   return 'Live';
 }
 
-function formatLedgerSource(source) {
-  if (source === 'folder') return 'folder batch';
-  if (source === 'incoming') return 'inbound';
-  if (source === 'text') return 'message';
-  return 'file batch';
-}
-
 function getLedgerTimeLabel(entry) {
-  const ts = Number(entry && entry.updatedAt) || Number(entry && entry.startedAt) || Date.now();
-  return formatActivityTime(ts);
+  return formatActivityTime(entry.updatedAt);
 }
 
 // The first titles, and of each whether it is Atonashi's own words and not a file's name.
@@ -1546,29 +1515,24 @@ function renderTransferLedger() {
     head.className = 'ledger-entry-head';
 
     const dir = document.createElement('span');
-    dir.className = `ledger-chip ledger-chip-${entry.direction === 'in' ? 'in' : 'out'}`;
-    dir.textContent = entry.direction === 'in' ? 'Inbound' : 'Outbound';
-
-    const source = document.createElement('span');
-    source.className = 'ledger-chip';
-    source.textContent = formatLedgerSource(entry.source);
+    dir.className = 'ledger-chip';
+    dir.textContent = entry.direction === 'in' ? 'Incoming' : 'Outgoing';
 
     const count = document.createElement('span');
     count.className = 'ledger-chip';
-    count.textContent = `${snap.payloadCount} file${snap.payloadCount === 1 ? '' : 's'}`;
+    count.textContent = entry.source === 'text' ? 'message' : countOf(snap.payloadCount, 'file');
 
     const status = document.createElement('span');
     status.className = `ledger-status ledger-status-${snap.status}`;
     status.textContent = getLedgerStatusLabel(snap.status);
 
     head.appendChild(dir);
-    head.appendChild(source);
     head.appendChild(count);
     head.appendChild(status);
 
     const title = document.createElement('h4');
     title.className = 'ledger-entry-title notranslate';
-    title.textContent = String(entry.title || (entry.direction === 'in' ? 'Inbound transfer' : 'Outbound transfer batch'));
+    title.textContent = entry.title;
 
     const detail = document.createElement('p');
     detail.className = 'ledger-entry-detail notranslate';
@@ -1639,9 +1603,7 @@ function createTransferLedgerEntry({
   title = '',
   detail = '',
 } = {}) {
-  transferLedgerSeq++;
   const entry = {
-    id: transferLedgerSeq,
     direction: direction === 'in' ? 'in' : 'out',
     source,
     count: Math.max(1, Math.floor(Number(count) || 1)),
@@ -1649,7 +1611,6 @@ function createTransferLedgerEntry({
     title: String(title || '').trim() || 'Transfer batch',
     detail: String(detail || '').trim(),
     transfers: [],
-    startedAt: Date.now(),
     updatedAt: Date.now(),
   };
 
@@ -1669,17 +1630,13 @@ function createTransferLedgerTransfer(entry, {
   if (!entry || typeof entry !== 'object') return null;
   const transfer = {
     entry,
-    id: `${entry.id}:${entry.transfers.length + 1}`,
-    title: String(title || '').trim() || 'payload',
+    title,
     ours,
     totalBytes: Math.max(0, Number(totalBytes) || 0),
     bytes: 0,
     // Outbound: how much of it the receiver has confirmed (flow-control ACKs).
     confirmedBytes: 0,
     state: String(state || 'queued'),
-    sink: '',
-    outcome: '',
-    updatedAt: Date.now(),
   };
   entry.transfers.push(transfer);
   touchTransferLedgerEntry(entry);
@@ -1695,18 +1652,13 @@ function updateTransferLedgerTransfer(transfer, patch = {}) {
   if (Number.isFinite(patch.bytes) && patch.bytes >= 0) transfer.bytes = Math.floor(patch.bytes);
   if (Number.isFinite(patch.confirmedBytes) && patch.confirmedBytes >= 0) transfer.confirmedBytes = Math.floor(patch.confirmedBytes);
   if (typeof patch.state === 'string' && patch.state.trim()) transfer.state = patch.state.trim();
-  if (typeof patch.sink === 'string') transfer.sink = patch.sink.trim();
-  if (typeof patch.outcome === 'string') transfer.outcome = patch.outcome.trim();
-  transfer.updatedAt = Date.now();
 
-  // A state change, title, detail or outcome is shown immediately; a bare
-  // byte-count tick is not worth a full re-render.
+  // A new state, title or detail is shown at once; a few more bytes are not worth drawing
+  // the whole list again.
   const progressOnly = (
     transfer.state === previousState
     && typeof patch.title !== 'string'
     && typeof patch.detail !== 'string'
-    && typeof patch.outcome !== 'string'
-    && typeof patch.sink !== 'string'
     && !Number.isFinite(patch.totalBytes)
   );
   touchTransferLedgerEntry(
@@ -1843,7 +1795,7 @@ function renderOverallProgress() {
   thread.flow('out', goes(outView, outboundRate.rate()));
   thread.flow('in', goes(inView, inboundRate.rate()));
   thread.hold([outView, inView].some((view) => view.visible && view.tone === 'paused'));
-  // Stage 41: Pause while something is on its way, and Continue while paused.
+  // Pause while something is on its way, and Continue while paused.
   if (pauseTransfersBtn) {
     pauseTransfersBtn.hidden = !transfersPaused
       && ![outView, inView].some((view) => view.visible && (view.tone === 'live' || view.tone === 'paused'));
@@ -1866,7 +1818,7 @@ function scheduleOverallRender({ now = false } = {}) {
   }, OVERALL_RENDER_INTERVAL_MS);
 }
 
-/* ---------- Pause and speed limit (Stage 41) ---------- */
+/* ---------- Pause and speed limit ---------- */
 
 // Everything this device sends or takes in waits while paused, and the devices it is
 // connected to are told, over the connection, so that their screens say why nothing moves.
@@ -1944,6 +1896,8 @@ function joinInboundRun(transfer, run, fileId = '') {
   scheduleOverallRender({ now: true });
 }
 
+/* ---------- Both lists: cleared, and saved as a file ---------- */
+
 function clearTransferLedger() {
   const kept = [];
   let removed = 0;
@@ -1968,7 +1922,7 @@ function buildActivityExportText(entries) {
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i];
     if (!entry || typeof entry !== 'object') continue;
-    const kind = mapActivityKind(entry.kind);
+    const kind = kindWord(mapActivityKind(entry.kind));
     const msg = normalizeActivityMessage(entry.msg);
     if (!msg) continue;
     lines.push(`[${formatActivityTime(entry.ts)}] [${kind}] ${msg}`);
@@ -2057,6 +2011,8 @@ function downloadTextFile(filename, text, mimeType = 'text/plain;charset=utf-8')
   }
 }
 
+/* ---------- Saying what happens ---------- */
+
 function addActivity(kind, message) {
   const msg = normalizeActivityMessage(message);
   if (!msg) return;
@@ -2101,7 +2057,7 @@ function setIceState(text) {
 // the address hidden).
 function renderIceState() {
   if (iceServersInvalid) {
-    setIceState('Invalid ICE servers JSON');
+    setIceState('The list of ICE servers is not valid JSON');
     return;
   }
   if (!HAS_WEBRTC) {
@@ -2115,7 +2071,7 @@ function renderIceState() {
   if ((iceRelayOnly || hideAddress) && !relay) {
     setIceState(relayAvailable
       ? 'No TURN server: connections go through Atonashi’s relay'
-      : 'Relay-only policy requires a configured TURN server');
+      : 'Connecting only through a relay needs a TURN server, and none is set');
     return;
   }
   const source = iceServersOverride ? 'custom'
@@ -2127,6 +2083,8 @@ function renderIceState() {
   if (hideAddress) parts.push('address hidden');
   setIceState(parts.join(' · '));
 }
+
+/* ---------- Numbers and keys ---------- */
 
 function generateRoomId() {
   const bytes = new Uint8Array(16);
@@ -2147,7 +2105,7 @@ function sanitizePeerId(value) {
   return s;
 }
 
-// Stage 38: what an invite link checks the connection with: 16 random bytes, base64url.
+// What an invite link checks the connection with: 16 random bytes, base64url.
 function base64Url(bytes) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -2179,6 +2137,8 @@ function isLocalRoomOwner() {
   return !!(localPeerId && roomOwnerPeerId && localPeerId === roomOwnerPeerId);
 }
 
+/* ---------- Servers a connection may use ---------- */
+
 function getIceServers() {
   return iceServersOverride || ICE_SERVERS || runtimeIceServers || DEFAULT_ICE_SERVERS;
 }
@@ -2205,8 +2165,8 @@ function connectionIceServers() {
   return hideAddress ? relaysOnly(getIceServers()) : getIceServers();
 }
 
-// Stage 43: a device that hides its address, or takes only relays, and has no TURN server
-// connects through Atonashi's relay from the start; so does one without WebRTC (Stage 46).
+// A device that hides its address, or takes only relays, and has no TURN server
+// connects through Atonashi's relay from the start; so does one without WebRTC.
 function startsOnAtonashiRelay() {
   return relayAvailable && needsAtonashiRelay();
 }
@@ -2241,6 +2201,8 @@ function hidingNeedsRelay() {
   return true;
 }
 
+/* ---------- The invite: link, text and QR code ---------- */
+
 function buildJoinLink({ includePassphrase = false, includeIce = false } = {}) {
   const roomId = roomIdInput.value.trim();
   if (!roomId) return '';
@@ -2261,7 +2223,7 @@ function buildJoinLink({ includePassphrase = false, includeIce = false } = {}) {
   // UX: opening a join link should immediately join the room (no extra clicks).
   secret.set('autojoin', '1');
   secret.set('roomJoinKey', roomJoinKey);
-  // Stage 38: the secret the two devices check their connection with. Only where this
+  // The secret the two devices check their connection with. Only where this
   // browser can do the check.
   if (hostLinkKey && joinCodesUsable === true) secret.set('linkKey', hostLinkKey);
 
@@ -2328,7 +2290,7 @@ function buildInvitePackageText() {
     `Room Auth Key: ${roomJoinKey}`,
     `Join Link: ${joinLink}`,
     `Passphrase: ${passphrase || 'none'}`,
-    'Note: verify passphrase out-of-band before transfer.',
+    'Once connected, compare the security code on both screens.',
   ];
   return lines.join('\n');
 }
@@ -2347,7 +2309,7 @@ function resetInvitePackageState() {
 }
 
 function applyInvitePackage(rawText, { join = false } = {}) {
-  // A join code typed or pasted here is taken as one (Stage 33), a mistyped one too.
+  // A join code typed or pasted here is taken as one, a mistyped one too.
   const asCode = readJoinCode(rawText);
   if (join && (asCode.ok || asCode.reason === 'typo')) {
     joinWithCode(rawText, setInvitePackageState);
@@ -2418,7 +2380,6 @@ function setQrPairingState(text, ok = null) {
 function updateQrE2EState({ source = '', status = '', engine = '' } = {}) {
   if (!E2E_STATE) return;
   E2E_STATE.qrPayload = lastInviteQrPayload || '';
-  E2E_STATE.qrVisible = !!(inviteQrCanvas && !inviteQrCanvas.hidden);
   if (engine) E2E_STATE.qrScanEngine = engine;
   if (source) E2E_STATE.qrLastScanSource = source;
   if (status) E2E_STATE.qrLastScanStatus = status;
@@ -2600,6 +2561,8 @@ function drawQr(canvas, text) {
   return true;
 }
 
+/* ---------- Reading a QR code ---------- */
+
 let qrWorkCanvas = null;
 
 function getSourceDimensions(source) {
@@ -2698,6 +2661,9 @@ async function decodeQrFromSource(source, options) {
 }
 
 // What is said when two pages cannot work together; the activity log has the versions.
+const SERVER_UNREACHABLE = 'Could not reach the server';
+// What a send is called off with when the other device stopped it.
+const STOPPED_THERE = 'The other device stopped it';
 const VERSIONS_DIFFER = 'The two devices run different versions of Atonashi: reload the page on both';
 const QR_READER_UNAVAILABLE_TEXT = 'Could not load the QR code reader. Check the connection and try again, or paste the invite instead.';
 
@@ -2751,7 +2717,7 @@ function applyScannedQrRaw(rawValue, source, engine = '') {
 }
 
 // Where the camera's picture is shown and what a code read by it, or from a picture, is
-// for: joining a room from the Join card, or connecting without internet (Stage 36).
+// for: joining a room from the Join card, or connecting without internet.
 const JOIN_SCAN = {
   video: qrCameraPreview,
   apply: applyScannedQrRaw,
@@ -2766,7 +2732,7 @@ const JOIN_SCAN = {
 // The target of the camera while it is on.
 let qrScan = JOIN_SCAN;
 
-/* ---------- Checking a connection by scanning (Stage 38) ----------
+/* ---------- Checking a connection by scanning ----------
  *
  * Each device works its security code out from the two certificates of its own connection,
  * so a device in the middle, which has a connection to each, makes the two screens show
@@ -3061,7 +3027,7 @@ async function shareAndSay(button, { copied, ...what }) {
   }
 }
 
-/* ---------- Diagnostics (Local Only) ---------- */
+/* ---------- Connection details, for this screen only ---------- */
 
 let diagnosticsInFlight = false;
 
@@ -3072,7 +3038,7 @@ function setDiagnosticsText(text) {
 }
 
 function sanitizeCandidateStats(c) {
-  // MUST NOT expose IP addresses / ports / ICE server URLs.
+  // Never an IP address, a port or the address of a server.
   if (!c || typeof c !== 'object') return null;
   const out = {};
   if (typeof c.candidateType === 'string') out.candidateType = c.candidateType;
@@ -3261,6 +3227,8 @@ function stopDiagnostics() {
   setDiagnosticsText('');
 }
 
+/* ---------- The expert panel, and whose room it is ---------- */
+
 function getLocalPassphrase() {
   if (!passphraseInput) return null;
   return sanitizePassphrase(passphraseInput.value);
@@ -3270,17 +3238,11 @@ function getLocalCryptoMode() {
   return getLocalPassphrase() ? 'passphrase' : 'none';
 }
 
-function sendLocalCapabilities(reason = '', to = null) {
+function sendLocalCapabilities(to = null) {
   try {
-    const capabilities = localCapabilities();
-    sendApp('capabilities', capabilities, to);
-    if (reason) {
-      addActivity('conn', `Sent capabilities (${reason}) v${capabilities.protocolVersion}`);
-    } else {
-      addActivity('conn', `Sent capabilities v${capabilities.protocolVersion}`);
-    }
+    sendApp('capabilities', localCapabilities(), to);
   } catch {
-    // Signaling may be down; caller handles reconnect path.
+    // The server may be out of reach; the caller sees to reconnecting.
   }
 }
 
@@ -3331,7 +3293,7 @@ function getPreflightState() {
   let fix = '';
 
   if (!hasWebRTC && relayAvailable) {
-    // Stage 46: Tor Browser, and any browser with WebRTC turned off.
+    // Tor Browser, and any browser with WebRTC turned off.
     summary = 'Ready through Atonashi’s relay (WebRTC is off here)';
     fix = 'This browser has WebRTC turned off, as Tor Browser does: every connection goes through Atonashi’s relay, sealed end to end, and your address is never sent to the other device.';
   } else if (!hasWebRTC) {
@@ -3345,10 +3307,10 @@ function getPreflightState() {
       fix = 'This browser cannot save into a folder. Use Download when finished, or Chrome or Edge on a computer.';
     }
   } else if (!hasClipboard) {
-    summary = 'Core ok (clipboard limited)';
-    fix = 'Clipboard API unavailable. Copy actions may require manual selection.';
+    summary = 'Ready (copying may need your hand)';
+    fix = 'This browser does not let a page copy for you. Select the text and copy it yourself.';
   } else {
-    summary = 'All core capabilities available';
+    summary = 'Everything the app needs is here';
     fix = 'No action needed.';
   }
 
@@ -3365,8 +3327,8 @@ function getPreflightState() {
     folderSaveHint: folderSaveCapable
       ? ''
       : (!secureContext
-        ? 'Folder-save requires HTTPS secure context'
-        : 'Folder-save API unavailable in this browser'),
+        ? 'Saving into a folder needs a secure page (HTTPS)'
+        : 'This browser cannot save into a folder'),
   };
 }
 
@@ -3387,95 +3349,27 @@ function renderPreflight() {
 
   if (pickReceiveFolderBtn) {
     pickReceiveFolderBtn.disabled = !pf.folderSaveCapable;
-    pickReceiveFolderBtn.title = pf.folderSaveCapable ? '' : (pf.folderSaveHint || 'Folder-save unavailable');
+    pickReceiveFolderBtn.title = pf.folderSaveHint;
   }
   if (pickSendFolderBtn) {
     pickSendFolderBtn.disabled = !pf.senderFolderUploadCapable;
     pickSendFolderBtn.title = pf.senderFolderUploadCapable
       ? ''
-      : 'Folder upload metadata is unavailable in this browser. Use Choose Files or drag-drop.';
+      : 'This browser cannot choose a whole folder. Choose the files in it instead.';
   }
 
   if (E2E_STATE) {
-    E2E_STATE.preflightSecureContext = pf.secureContext;
-    E2E_STATE.preflightDirectoryPicker = pf.hasDirectoryPicker;
     E2E_STATE.preflightFolderSaveCapable = pf.folderSaveCapable;
     E2E_STATE.preflightSenderFolderUploadCapable = pf.senderFolderUploadCapable;
     E2E_STATE.preflightWebRTC = pf.hasWebRTC;
-    E2E_STATE.preflightClipboard = pf.hasClipboard;
     E2E_STATE.preflightSummary = pf.summary;
-    E2E_STATE.preflightFix = pf.fix;
     E2E_STATE.preflightOverall = pf.overallOk;
   }
 }
 
-/**
- * Sender-side readiness ladder (room, P2P, peer ready, verified, send).
- * The visible stepper is drawn by renderExperience(); this keeps the
- * automation contract that the E2E suites assert on.
- */
-function renderFlowGuide(gate) {
-  if (!E2E_STATE) return;
-  const g = gate || getPageSendGate();
-
-  const stepDone = [
-    !!activeRoomId,
-    !!activeRoomId && !!link.transportOpen,
-    !!activeRoomId && !!link.transportOpen && link.peerAcceptsFiles(),
-    !!activeRoomId
-      && !!link.transportOpen
-      && link.peerAcceptsFiles()
-      && !!link.peerCapabilities
-      && !!link.capabilitiesCompatible
-      && !!(g && g.modeOk)
-      && !!(g && g.passOk),
-    !!(g && g.enabled),
-  ];
-
-  let activeIndex = stepDone.findIndex((v) => !v);
-  if (activeIndex < 0) activeIndex = stepDone.length - 1;
-  const allDone = stepDone.every(Boolean);
-
-  E2E_STATE.flowStep = allDone ? 5 : (activeIndex + 1);
-  E2E_STATE.flowReady = !!stepDone[4];
-}
-
-function renderQuickSummary(gate) {
-  if (!E2E_STATE) return;
-  const g = gate || getPageSendGate();
-
-  let text = 'Create or join a room to start.';
-  if (activeRoomId && !link.transportOpen) {
-    text = 'Waiting for P2P connection.';
-  } else if (activeRoomId && link.transportOpen && !link.peerAcceptsFiles()) {
-    text = 'Waiting for peer ready signal.';
-  } else if (activeRoomId && link.transportOpen && (!link.peerCapabilities || !link.capabilitiesCompatible)) {
-    text = link.compatibilityReason && link.compatibilityReason !== 'Protocol negotiation pending'
-      ? link.compatibilityReason
-      : 'Waiting for protocol negotiation.';
-  } else if (activeRoomId && link.transportOpen && g && !g.modeOk) {
-    text = g.reason || 'Crypto mode mismatch.';
-  } else if (activeRoomId && link.transportOpen && g && !g.passOk) {
-    text = g.reason || 'Verifying passphrase.';
-  } else if (activeRoomId && link.transportOpen && g && g.fileCount < 1) {
-    text = 'Choose files or a folder to enable Send.';
-  } else if (g && g.enabled) {
-    text = 'Ready to send.';
-  }
-
-  E2E_STATE.quickSummary = text;
-  E2E_STATE.transferAdvancedOpen = !!(transferAdvancedDetailsEl && transferAdvancedDetailsEl.open);
-}
-
-function renderTransferBay(gate) {
-  const g = gate || getPageSendGate();
-  const folderUploadCapable = detectSenderFolderUploadCapable();
-
-  renderSendDropzone(g);
-
-  if (pickSendFolderBtn) {
-    pickSendFolderBtn.hidden = !folderUploadCapable;
-  }
+function renderTransferBay() {
+  renderSendDropzone();
+  if (pickSendFolderBtn) pickSendFolderBtn.hidden = !detectSenderFolderUploadCapable();
 }
 
 function renderLaunchpad() {
@@ -3506,56 +3400,26 @@ function renderLaunchpad() {
   if (E2E_STATE) E2E_STATE.invitePackageReady = inviteReady;
 }
 
-function getLocalOnboardingRole() {
-  if (!activeRoomId) return 'none';
-  if (isLocalRoomOwner()) return 'owner';
-  if (localRoomRole === 'peer' || localRoomRole === 'owner') return 'peer';
-  return 'pending';
-}
-
-function renderRoleOnboardingHint(gate) {
-  const g = gate || getPageSendGate();
-  const role = getLocalOnboardingRole();
-
-  let text = 'Role hint: create a room to become owner, or join as peer.';
-  if (role === 'owner' && !link.transportOpen) {
-    text = 'Owner hint: share the join link/key and wait for peer connection.';
-  } else if (role === 'peer' && !link.transportOpen) {
-    text = 'Peer hint: joined room, waiting for owner offer.';
-  } else if (role === 'owner' && link.transportOpen && !link.peerAcceptsFiles()) {
-    text = 'Owner hint: ask the other device to choose how to receive files.';
-  } else if (role === 'peer' && link.transportOpen && !link.peerAcceptsFiles()) {
-    text = 'Peer hint: set your receive mode, then wait for owner send.';
-  } else if ((role === 'owner' || role === 'peer') && link.transportOpen && (!link.peerCapabilities || !link.capabilitiesCompatible)) {
-    const base = role === 'owner'
-      ? 'Owner hint: protocol/crypto gate must pass before sending.'
-      : 'Peer hint: protocol/crypto verification in progress.';
-    text = link.compatibilityReason && link.compatibilityReason !== 'Protocol negotiation pending'
-      ? `${base} ${link.compatibilityReason}`
-      : base;
-  } else if (role === 'owner' && g && g.enabled) {
-    text = 'Owner hint: ready to send. You can rotate key or close room.';
-  } else if (role === 'peer' && g && g.enabled) {
-    text = 'Peer hint: ready to send.';
-  } else if (role === 'owner' && g && g.fileCount < 1) {
-    text = 'Owner hint: choose files to send.';
-  } else if (role === 'peer' && g && g.fileCount < 1) {
-    text = 'Peer hint: choose files to send.';
-  } else if (role === 'pending') {
-    text = 'Role hint: waiting for room authority sync.';
+// What to do next, under the room controls.
+function renderRoomHint(gate) {
+  const owner = isLocalRoomOwner();
+  let text;
+  if (!activeRoomId) {
+    text = 'Create a room to own it, or join one.';
+  } else if (!link.transportOpen) {
+    text = owner
+      ? 'You own this room. Share the invite, then wait for the other device.'
+      : 'You are in the room. Waiting for the device that owns it.';
+  } else if (!link.peerAcceptsFiles()) {
+    text = 'Ask the other device to choose how to receive files.';
+  } else if (!link.capabilitiesCompatible) {
+    text = link.compatibilityReason === NOT_COMPARED ? 'The two devices are still checking each other.' : VERSIONS_DIFFER;
+  } else if (gate.enabled) {
+    text = owner ? 'Ready to send. You can also change the join key or close the room.' : 'Ready to send.';
+  } else {
+    text = gate.fileCount === 0 ? 'Choose files to send.' : gate.reason;
   }
-
-  if (roleOnboardingHintEl) {
-    roleOnboardingHintEl.textContent = text;
-    const ok = text.toLowerCase().includes('ready to send');
-    roleOnboardingHintEl.classList.toggle('onboarding-hint-ok', ok);
-    roleOnboardingHintEl.classList.toggle('onboarding-hint-warn', !ok);
-  }
-
-  if (E2E_STATE) {
-    E2E_STATE.onboardingHint = text;
-    E2E_STATE.onboardingRole = role;
-  }
+  roomHintEl.textContent = text;
 }
 
 // "room owner: …" or "this device: …", where a device's id is kept as it is in every language.
@@ -3744,7 +3608,7 @@ function scrollViewportToTop() {
 }
 
 // The browser's own bar takes the colour of the page under it: the landing page is dark, the app
-// follows the device, and one that is left in a room gives no light (Stage 53).
+// follows the device, and one that is left in a room gives no light.
 const themeColorEl = document.querySelector('meta[name="theme-color"]');
 const lightDevice = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: light)') : null;
 function syncThemeColor() {
@@ -3755,10 +3619,11 @@ function syncThemeColor() {
 }
 if (lightDevice && typeof lightDevice.addEventListener === 'function') lightDevice.addEventListener('change', syncThemeColor);
 
-function renderShellView({ inRoom = false, channelLive = false, signalingOpen = false } = {}) {
-  const dashboardVisible = !!(dashboardRequested || inRoom || channelLive || signalingOpen);
+function renderShellView() {
+  const blocked = landingViewBlocked();
+  const dashboardVisible = dashboardRequested || blocked;
   const landingVisible = !dashboardVisible;
-  const canReturnToLanding = !!(dashboardVisible && !inRoom && !channelLive && !signalingOpen);
+  const canReturnToLanding = dashboardVisible && !blocked;
 
   if (appRootEl) {
     appRootEl.classList.toggle('app-shell-landing', landingVisible);
@@ -3778,27 +3643,19 @@ function renderShellView({ inRoom = false, channelLive = false, signalingOpen = 
     returnLandingEls[i].hidden = !canReturnToLanding;
   }
 
-  if (E2E_STATE) {
-    E2E_STATE.shellView = dashboardVisible ? 'dashboard' : 'landing';
-  }
   syncNearby();
   if (canReturnToLanding) prefetchForOffline();
-
-  return dashboardVisible;
 }
 
 function requestDashboardView() {
   dashboardRequested = true;
-  renderProductMode(getPageSendGate());
+  renderShellView();
   scrollViewportToTop();
 }
 
 // The landing page is not shown while there is a room: the dashboard is where that is.
 function landingViewBlocked() {
-  const signalingOpen = !!(ws && ws.readyState === WebSocket.OPEN);
-  const inRoom = !!activeRoomId;
-  const channelLive = !!(inRoom && link.transportOpen);
-  return inRoom || channelLive || signalingOpen;
+  return !!activeRoomId || !!(ws && ws.readyState === WebSocket.OPEN);
 }
 
 async function requestLandingView() {
@@ -3825,42 +3682,11 @@ async function requestLandingView() {
   }
 
   dashboardRequested = false;
-  renderProductMode(getPageSendGate());
+  renderShellView();
   scrollViewportToTop();
 }
 
-function renderProductMode(gate) {
-  const g = gate || getPageSendGate();
-  const signalingOpen = !!(ws && ws.readyState === WebSocket.OPEN);
-  const inRoom = !!activeRoomId;
-  const channelLive = !!(inRoom && link.transportOpen);
-  const cockpitReady = !!(
-    channelLive
-    && link.peerAcceptsFiles()
-    && link.peerCapabilities
-    && link.capabilitiesCompatible
-    && g
-    && g.modeOk
-    && g.passOk
-  );
-
-  let mode = 'onboarding';
-  if (inRoom && !link.transportOpen) mode = 'session';
-  else if (channelLive && !cockpitReady) mode = 'channel';
-  else if (cockpitReady) mode = 'cockpit';
-
-  renderShellView({ inRoom, channelLive, signalingOpen });
-
-  if (appRootEl) {
-    appRootEl.classList.remove('app-mode-onboarding', 'app-mode-session', 'app-mode-channel', 'app-mode-cockpit');
-    appRootEl.classList.add(`app-mode-${mode}`);
-  }
-
-  if (E2E_STATE) E2E_STATE.productMode = mode;
-  return mode;
-}
-
-/* ---------- Guided experience (what the person actually sees) ---------- */
+/* ---------- What the person is told ---------- */
 
 function showNotice({ tone = 'warn', title = '', text = '' } = {}) {
   if (!noticeEl) return;
@@ -3929,7 +3755,7 @@ function describeRoomFailure(message, { creating = false, code = false } = {}) {
       text: 'Room IDs and join keys may only contain letters, numbers, hyphens and underscores. Paste the invite again, exactly as it was sent.',
     };
   }
-  if (raw === 'Signaling error' || raw === 'Signaling closed') {
+  if (raw === SERVER_UNREACHABLE) {
     return {
       title: 'Could not reach the Atonashi server',
       text: 'Check your internet connection and try again. Nothing was sent.',
@@ -3952,16 +3778,18 @@ function hasLiveTransfers() {
 const ROUTE_PROBE_DELAYS_MS = [1500, 3500];
 const ROUTE_RECHECK_MS = 15000;
 
-// Stage 32: a code both screens show while two devices are connected. It is worked out from
+/* ---------- The security code ---------- */
+
+// A code both screens show while two devices are connected. It is worked out from
 // the certificates of their connection (transport.js certificates), so whoever introduced
 // them cannot sit in between without the codes differing. Forty bits: on a direct connection
 // a middleman has to give the joining device a certificate before it learns that device's,
 // so it can only search one side, for one particular code in about a trillion; through
-// Atonashi's relay (Stage 43) a commitment leaves it no side to search (client/relay.js).
+// Atonashi's relay a commitment leaves it no side to search (client/relay.js).
 const SECURITY_CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 // `code` is what people compare by eye. `digest` is all 256 bits, for the QR code that a
-// camera compares (Stage 38): no certificate search gets anywhere near that.
+// camera compares: no certificate search gets anywhere near that.
 async function deriveSecurityCode(certificates) {
   if (!certificates) return { code: '', digest: '' };
   // Sorted, so that both devices hash the same text.
@@ -3996,6 +3824,8 @@ function renderSecurityCode(code) {
   }
   renderSecurityCheck();
 }
+
+/* ---------- What comes next ---------- */
 
 function getGuide(g, security) {
   const inRoom = !!activeRoomId;
@@ -4083,11 +3913,11 @@ function getGuide(g, security) {
     return { title: 'Connected. Checking the passphrase…', detail: 'Proving that both devices hold the same passphrase before anything is sent.' };
   }
 
-  // With several devices connected it is said of all of them (Stage 53).
+  // With several devices connected it is said of all of them.
   const open = links.filter((l) => l.transportOpen);
   const several = open.length > 1;
 
-  // Stage 33: a batch waiting for an answer, on either device.
+  // A batch waiting for an answer, on either device.
   const asked = links.reduce((sum, l) => sum + l.countPendingInboundOffers(), 0);
   if (asked > 0) {
     return {
@@ -4193,7 +4023,7 @@ function setChip(el, text, tone = '') {
   else delete el.dataset.tone;
 }
 
-/* ---------- The thread between the devices (Stage 53) ----------
+/* ---------- The thread between the devices ----------
  *
  * The head of the page: this device, the others and what is between them (thread.js, app.css), with the four steps
  * on the way from one to the other. All of it is said in words as well, so none of it is read out.
@@ -4407,7 +4237,9 @@ function renderVoices() {
   }
 }
 
-// Stage 53: a new step is a new page. Its cards take the place of the ones before, and whoever had
+/* ---------- The whole dashboard, drawn anew ---------- */
+
+// A new step is a new page. Its cards take the place of the ones before, and whoever had
 // pressed a button far down a phone's long page would stand in the middle of something else.
 let stepShown = 'start';
 
@@ -4467,7 +4299,7 @@ function renderExperience(gate) {
       ? 'Encrypted with your passphrase'
       : (security.key === 'sealed' ? 'Encrypted, no passphrase set' : 'No passphrase set');
   }
-  // Stage 34: with several devices, the pill speaks for all of them.
+  // With several devices, the pill speaks for all of them.
   const open = links.filter((l) => l.transportOpen);
   if (multiDevice() && links.length > 1 && open.length > 0) {
     const states = open.map((l) => l.getSecurityState());
@@ -4480,7 +4312,7 @@ function renderExperience(gate) {
       ? 'Checking security…'
       : (allSecure ? 'Encrypted with your passphrase' : (allSealed ? 'Encrypted, no passphrase set' : 'No passphrase set'));
   }
-  // Stage 36: without the server.
+  // Without the server.
   if (offline && !link.transportOpen) {
     pillState = 'waiting';
     const connecting = codesSwapped();
@@ -4510,7 +4342,7 @@ function renderExperience(gate) {
     connectStageEl.dataset.noServer = String(!inRoom && serverUnreachable());
   }
   renderOffline();
-  // Stage 34: a host with a device connected invites the next one into the seat it added.
+  // A host with a device connected invites the next one into the seat it added.
   const inviting = isInitiator && anyLinkOpen() && multiDevice();
   if (inviteCardEl) {
     inviteCardEl.hidden = !(inRoom && isInitiator && (inviting
@@ -4540,7 +4372,7 @@ function renderExperience(gate) {
       : 'Without it, the other device is asked for the passphrase below. Sending the link and the passphrase through two different apps is the safest option.';
   }
 
-  // Encryption card. With several devices connected it speaks for all of them (Stage 53).
+  // Encryption card. With several devices connected it speaks for all of them.
   const connected = links.filter((l) => l.transportOpen);
   const several = connected.length > 1;
   let checked = security.label;
@@ -4586,7 +4418,7 @@ function renderExperience(gate) {
     else if (security.key === 'sealed') copy = 'No passphrase is set, yet every file is still encrypted on this device before it leaves, with keys the two devices agreed just now. Compare the security code to be sure nobody is in between, or add a passphrase.';
     if (englishText(securityCopyEl) !== copy) securityCopyEl.textContent = copy;
   }
-  // Stage 37: said only once every connected device has agreed the quantum-safe keys.
+  // Said only once every connected device has agreed the quantum-safe keys.
   if (securityPqEl) {
     securityPqEl.hidden = !(connected.length > 0 && connected.every((l) => l.pqAgreed));
   }
@@ -4619,7 +4451,7 @@ function renderExperience(gate) {
   else setChip(sendChipEl, 'Locked', 'wait');
   if (sendFileBtn) {
     let label = staged > 1 ? `Send ${staged} files` : (staged === 1 ? 'Send 1 file' : 'Send');
-    // Stage 34: and to how many, when it is more than one.
+    // And to how many, when it is more than one.
     const targets = multiDevice() ? sendTargets().length : 0;
     if (targets > 1) label += ` to ${targets} devices`;
     if (englishText(sendFileBtn) !== label) sendFileBtn.textContent = label;
@@ -4638,6 +4470,8 @@ if (securityToggleEl) {
   });
 }
 
+/* ---------- The line of states, and the Send button ---------- */
+
 function resetRoomAuthority() {
   localPeerId = null;
   roomOwnerPeerId = null;
@@ -4649,13 +4483,13 @@ function resetRoomAuthority() {
 // What the connection to the server is doing, for Connection details and the statistics.
 function signalingState() {
   if (ws && ws.readyState === WebSocket.OPEN) return 'connected';
-  // Stage 36: the two devices swapped codes, and no server is asked.
+  // The two devices swapped codes, and no server is asked.
   if (offline) return 'not used';
   return activeRoomId ? 'reconnecting' : 'offline';
 }
 
 // The connections Connection details and the live statistics speak for: each device's when
-// there are several (Stage 34), else the one there is.
+// there are several, else the one there is.
 function diagnosedLinks() {
   const seated = isInitiator && multiDevice() ? seatedLinks() : [];
   return seated.length ? seated : (isInitiator ? [link] : links);
@@ -4679,7 +4513,7 @@ const CRYPTO_CHIPS = {
 function cryptoChipOf(l) {
   const sec = l.getSecurityState();
   const [rank, text] = CRYPTO_CHIPS[sec.key] || CRYPTO_CHIPS.off;
-  // Since Stage 37 the quantum-safe secret joins every key, the passphrase's too.
+  // The quantum-safe secret joins every key, the passphrase's too.
   const chip = sec.key === 'verified' && l.pqActive ? 'crypto: passphrase + quantum-safe, verified' : text;
   return { rank, chip, ok: sec.tone === 'ok' };
 }
@@ -4702,13 +4536,11 @@ function renderStateStrip(gate) {
   const crypto = shown.map(cryptoChipOf).reduce((least, next) => (next.rank < least.rank ? next : least));
   setStateChip(stateCryptoEl, crypto.chip, crypto.ok);
 
-  renderProductMode(g);
+  renderShellView();
   renderRoomAuthority();
-  renderFlowGuide(g);
-  renderQuickSummary(g);
-  renderTransferBay(g);
+  renderTransferBay();
   renderLaunchpad();
-  renderRoleOnboardingHint(g);
+  renderRoomHint(g);
   renderPreflight();
   syncReceiveDestinationUI();
   renderExperience(g);
@@ -4774,19 +4606,18 @@ function peerLine(l) {
   if (!l.transportOpen) return l.linkRecoveryActive ? 'Reconnecting…' : 'Not connected';
   const parts = [l.peerReady ? 'Peer ready' : 'Peer not ready'];
   if (!l.peerCapabilities) {
-    parts.push(l.compatibilityReason && l.compatibilityReason !== 'Protocol negotiation pending' ? 'protocol: failed' : 'protocol: pending');
+    parts.push(l.compatibilityReason !== NOT_COMPARED ? 'protocol: failed' : 'protocol: pending');
   } else {
     parts.push(l.capabilitiesCompatible ? `protocol: v${l.peerCapabilities.protocolVersion}, compatible` : 'protocol: mismatch');
   }
   if (l.connectionRoute === 'direct') parts.push('route: direct');
   else if (l.connectionRoute === 'relay') parts.push('route: relay');
   if (l.peerPaused) parts.push('paused on its side');
-  if (l.peerMeaning) parts.push(`intent: ${l.peerMeaning}`);
   return parts.join(' · ');
 }
 
 const CRYPTO_STATES = {
-  // Until the join code or the invite link a device came by is checked (Stage 33, Stage 38).
+  // Until the join code or the invite link a device came by is checked.
   code: 'checking the join code…',
   link: 'checking the invite link…',
   verified: 'verified on both devices',
@@ -4831,6 +4662,8 @@ function renderPeerState() {
   setDeviceLines(cryptoStateEl, lines(cryptoLine));
   renderStateStrip();
 }
+
+/* ---------- Where received files go ---------- */
 
 function getReceiveFolderName() {
   if (!receiveDirHandle || typeof receiveDirHandle !== 'object') return '';
@@ -4920,18 +4753,13 @@ function syncReceiveDestinationUI() {
     receiveDestinationStateEl.textContent = text;
     receiveDestinationStateEl.classList.toggle('notranslate', !!state.folderName);
     receiveDestinationStateEl.classList.toggle('is-ok', !!state.ready);
-    receiveDestinationStateEl.classList.toggle('receive-destination-ready', state.mode === 'saved');
-    receiveDestinationStateEl.classList.toggle('receive-destination-discard', state.mode === 'discard');
   }
-  // Stage 41: only files held for a download can be zipped.
+  // Only files held for a download can be zipped.
   if (zipBatchesRowEl) zipBatchesRowEl.hidden = !(state.ready && state.mode === 'download');
 
   if (E2E_STATE) {
     E2E_STATE.receiveDestinationMode = state.mode;
     E2E_STATE.receiveDestinationLabel = state.fullLabel;
-    E2E_STATE.receiveDestinationPath = state.mode === 'saved'
-      ? (state.folderName || 'selected-folder')
-      : (state.mode === 'download' ? 'browser download' : 'discard mode');
   }
 }
 
@@ -4954,9 +4782,7 @@ async function getUniqueReceiveFileHandle(dirHandle, proposedName, transferHexId
   for (let i = 2; i <= 50; i++) candidates.push(fitFileName(wanted, ` (${short}-${i})`));
 
   for (const fileName of candidates) {
-    // eslint-disable-next-line no-await-in-loop
     if (await existsInDirectory(dirHandle, fileName)) continue;
-    // eslint-disable-next-line no-await-in-loop
     const fileHandle = await dirHandle.getFileHandle(fileName, { create: true });
     return { fileHandle, fileName };
   }
@@ -4979,7 +4805,6 @@ async function resolveReceiveWriteTarget(rootDirHandle, transferHexId, { relativ
     if (maybeName) targetName = maybeName;
     for (let i = 0; i < parts.length; i++) {
       const seg = parts[i];
-      // eslint-disable-next-line no-await-in-loop
       dirHandle = await dirHandle.getDirectoryHandle(seg, { create: true });
     }
     parentPath = parts.join('/');
@@ -5012,7 +4837,9 @@ async function removeUnfinishedReceiveFile(target) {
   } catch {}
 }
 
-// Stage 50: what has arrived out of sight. New rows are at the end of a long page, so a button at
+/* ---------- Bringing it into view ---------- */
+
+// What has arrived out of sight. New rows are at the end of a long page, so a button at
 // the foot of the screen says what is there and goes to it. What needs an answer keeps the button
 // until it has one; anything else, until it has been in view.
 const wayThereBtn = document.getElementById('way-there');
@@ -5125,6 +4952,8 @@ if (wayThereBtn) {
   window.addEventListener('scroll', () => { if (wayThereTo) renderWayThere(); }, { passive: true });
 }
 
+/* ---------- A row for each transfer ---------- */
+
 // `ours`: the title is Atonashi's own words, such as "A photo to see once", to be shown in the
 // page's language. Any other title is a file's name and stays as it is.
 let rowsMade = 0;
@@ -5190,7 +5019,7 @@ function addTransferRow({ direction, title, hidden = false, device = null, ours 
 
   head.appendChild(dir);
   head.appendChild(name);
-  // Stage 34: which device it is with, shown once there is more than one (renderDevices).
+  // Which device it is with, shown once there is more than one (renderDevices).
   if (device) {
     const peer = document.createElement('span');
     peer.className = 'transfer-device';
@@ -5200,7 +5029,7 @@ function addTransferRow({ direction, title, hidden = false, device = null, ours 
   }
   head.appendChild(actions);
 
-  // Stage 32: a small picture of an image file. A Blob gets an address this row owns and
+  // A small picture of an image file. A Blob gets an address this row owns and
   // gives back; a string address belongs to whoever passed it.
   let thumb = null;
   let thumbUrl = null;
@@ -5270,7 +5099,7 @@ function addTransferRow({ direction, title, hidden = false, device = null, ours 
   transfersEl.appendChild(row);
   if (direction === 'out' && !hidden) followSent(row);
 
-  // Stage 37: the file's fingerprint, and whether the other device's is the same.
+  // The file's fingerprint, and whether the other device's is the same.
   let fingerprint = null;
   const setFingerprint = (hex, state) => {
     if (!fingerprint) {
@@ -5353,7 +5182,7 @@ function addTransferRow({ direction, title, hidden = false, device = null, ours 
       cancelBtn.disabled = !onCancel;
     },
     setActions,
-    // Stage 33: what an offered batch holds, under its title.
+    // What an offered batch holds, under its title.
     setBody: (node) => {
       const previous = row.querySelector(':scope > .offer');
       if (previous) previous.remove();
@@ -5363,7 +5192,7 @@ function addTransferRow({ direction, title, hidden = false, device = null, ours 
       row.hidden = false;
       if (direction === 'out') followSent(row);
     },
-    // Stage 32: the text of a message, in full, under its title.
+    // The text of a message, in full, under its title.
     setMessage: (text) => {
       let body = row.querySelector('.transfer-message');
       if (!body) {
@@ -5403,7 +5232,7 @@ function addTransferRow({ direction, title, hidden = false, device = null, ours 
   };
 }
 
-/* ---------- Download mode (Stage 23) ---------- */
+/* ---------- Download mode ---------- */
 
 function triggerBrowserDownload(url, fileName) {
   let link = null;
@@ -5427,7 +5256,7 @@ function triggerBrowserDownload(url, fileName) {
  * Hand a finished in-memory file to the browser as a download, and keep it
  * available on the row until the person removes it or the session ends.
  */
-// `hold`: a file that is not what its name says waits for "Save anyway" (Stage 38).
+// `hold`: a file that is not what its name says waits for "Save anyway".
 function offerHeldDownload(row, held, fileName, { hold = false } = {}) {
   let url = null;
   try {
@@ -5489,7 +5318,7 @@ function releaseHeldDownloads() {
 
 const DOWNLOAD_STARTED_TEXT = 'The download has started. If your browser asked for permission or blocked it, press Save again. The file stays in this tab’s memory until you press Remove or leave the room.';
 
-/* ---------- A batch as one zip (Stage 41, client/zip.js) ---------- */
+/* ---------- A batch as one zip (client/zip.js) ---------- */
 
 // A file of a batch of several that finished in download mode: with the zip option on, it
 // waits for the rest of its batch instead of being downloaded on its own. `file` is
@@ -5501,7 +5330,6 @@ function holdForZip(run, file) {
   zipBatch.files.push(file);
   file.row.setStatus('Received');
   file.row.setOutcome('Goes into one zip with the rest of this batch.', { ok: true });
-  if (E2E_STATE) E2E_STATE.zipHeldCount = (E2E_STATE.zipHeldCount || 0) + 1;
   return true;
 }
 
@@ -5611,6 +5439,8 @@ async function saveZip(job) {
   if (E2E_STATE) E2E_STATE.lastZip = { name, files: files.length, bytes: blob.size };
 }
 
+/* ---------- Sizes and names ---------- */
+
 function formatBytes(n) {
   const v = Number(n);
   if (!Number.isFinite(v) || v <= 0) return '0 B';
@@ -5683,7 +5513,7 @@ function sanitizeFileName(value) {
   // anywhere afterwards.
   s = s.replace(/[\\/]/g, '_');
   s = s.replace(/[\u0000-\u001f\u007f]/g, '_');
-  // Stage 38: nor the characters that turn text around, which make a name read as another.
+  // Nor the characters that turn text around, which make a name read as another.
   s = s.replace(/[\u202A-\u202E\u2066-\u2069]/g, '');
   s = s.replace(/[<>:"|?*]/g, '_');
   s = s.replace(/[. ]+$/g, '');
@@ -5764,6 +5594,8 @@ function buildOutboundBatchTitle(entries, source) {
   return `Sent · ${count} files`;
 }
 
+/* ---------- What was chosen to be sent ---------- */
+
 function buildOutboundEntriesFromInput(fileList, { preferRelativePath = false } = {}) {
   const files = Array.from(fileList || []);
   const entries = [];
@@ -5803,17 +5635,14 @@ function inferOutboundSource(entries) {
   return list.length > 0 ? 'files' : 'none';
 }
 
-function renderSendDropzone(gate) {
+function renderSendDropzone() {
   if (!sendDropzoneEl) return;
 
-  const g = gate || getPageSendGate();
   const folderUploadCapable = detectSenderFolderUploadCapable();
   const count = Array.isArray(pendingOutboundEntries) ? pendingOutboundEntries.length : 0;
   const staged = count > 0;
   const source = inferOutboundSource(pendingOutboundEntries);
   const dragging = filesDraggedOver;
-  const ready = !!(g && g.enabled);
-  const live = !!activeRoomId;
 
   let title = folderUploadCapable ? 'Drop files or folders here' : 'Drop files here';
   let hint = 'or tap to choose files';
@@ -5834,8 +5663,6 @@ function renderSendDropzone(gate) {
   if (sendDropzoneTitleEl) sendDropzoneTitleEl.textContent = title;
   if (sendDropzoneHintEl) sendDropzoneHintEl.textContent = hint;
 
-  sendDropzoneEl.classList.toggle('send-dropzone-live', live);
-  sendDropzoneEl.classList.toggle('send-dropzone-ready', ready);
   sendDropzoneEl.classList.toggle('send-dropzone-staged', staged);
   sendDropzoneEl.classList.toggle('send-dropzone-drag', dragging);
   // The whole window says so too, wherever the box is scrolled (app.css, body[data-drop]).
@@ -5943,7 +5770,7 @@ function noteInDropzone(text) {
   renderSendDropzone();
 }
 
-/* ---------- Hidden details (Stages 35 and 37, client/hidden-details.js) ---------- */
+/* ---------- Hidden details (client/hidden-details.js) ---------- */
 
 // Chosen files are checked at once, so the summary says what will go before anything does,
 // and again when a tick box changes. Nothing is copied: a cleaned file is the original's
@@ -6075,7 +5902,7 @@ function entriesToSend(entries, check = detailsCheck, source = pendingOutboundSo
   return withPlainNames(cleaned);
 }
 
-/* ---------- Camera and voice, black out and crop (Stage 40) ----------
+/* ---------- Camera and voice, black out and crop ----------
  *
  * What is made in the page joins what is already chosen, as a pasted file does; a chosen
  * folder goes as a folder, so a photo starts a new list. An edited photo takes its
@@ -6109,7 +5936,7 @@ function warnOfFile(name, head) {
   return `Careful: ${text[0].toUpperCase()}${text.slice(1)}. Open it only if you trust the person who sent it.`;
 }
 
-// Stage 45: sealed files, on the first screen (client/seal-sheet.js). Nothing to do with a room.
+// Sealed files, on the first screen (client/seal-sheet.js). Nothing to do with a room.
 const sealViewEl = document.getElementById('seal-view');
 const sealSheet = sealViewEl
   ? new SealSheet(sealViewEl, {
@@ -6126,7 +5953,7 @@ for (const [id, mode] of [['seal-start', 'seal'], ['seal-open-start', 'open']]) 
   if (btn && sealSheet) btn.onclick = () => sealSheet.show(btn, mode);
 }
 
-// Stage 46: sealed notes, from the same card (client/note-sheet.js). A note that comes in the
+// Sealed notes, from the same card (client/note-sheet.js). A note that comes in the
 // page's own link opens at once and asks for its words; nearby devices wait until it closes.
 const noteViewEl = document.getElementById('note-view');
 const noteSheet = noteViewEl
@@ -6152,8 +5979,8 @@ function openNoteFromLink(token) {
   requestDashboardView();
   noteSheet.show(null, 'open', token);
 }
-// A link followed on a page that is already open changes only the fragment: a note's and, since
-// Stage 56, an invite's. With an invite the page begins anew, as it does in a tab of its own, unless
+// A link followed on a page that is already open changes only the fragment: a note's and an
+// invite's. With an invite the page begins anew, as it does in a tab of its own, unless
 // it is in that room already or something would be lost by it.
 window.addEventListener('hashchange', () => {
   const token = readNoteLink(location.hash);
@@ -6181,7 +6008,7 @@ window.addEventListener('hashchange', () => {
   });
 });
 
-// Stage 53: a text or a small file from one screen to the other device's camera
+// A text or a small file from one screen to the other device's camera
 // (client/light-sheet.js), with no network at all.
 const lightViewEl = document.getElementById('light-view');
 const lightSheet = lightViewEl
@@ -6213,7 +6040,7 @@ for (const [id, mode] of [['light-send-start', 'text'], ['light-receive-start', 
   if (btn && lightSheet) btn.onclick = () => lightSheet.show(btn, mode);
 }
 
-// Stage 46: connecting without internet swaps WebRTC descriptions by QR code: a browser
+// Connecting without internet swaps WebRTC descriptions by QR code: a browser
 // without WebRTC is not offered it.
 const offlineCardEl = document.getElementById('offline-card');
 if (offlineCardEl && !HAS_WEBRTC) offlineCardEl.hidden = true;
@@ -6231,7 +6058,7 @@ if (editPhotosBtn && photoEditor) {
   editPhotosBtn.onclick = async () => {
     const photos = pendingOutboundEntries.filter((entry) => editable(entry.file)).map((entry) => entry.file);
     if (!photos.length) return;
-    // Stage 46: Tor Browser gives the page a blank picture for what it draws. An edited photo
+    // Tor Browser gives the page a blank picture for what it draws. An edited photo
     // made from one would go out blank, so the photos stay as they are.
     if (!canvasReadsBack()) {
       showNotice({
@@ -6254,7 +6081,7 @@ if (editPhotosBtn && photoEditor) {
   };
 }
 
-// Stage 53: a paper scanned with the camera, or from photos, goes into the list as one PDF.
+// A paper scanned with the camera, or from photos, goes into the list as one PDF.
 const scanViewEl = document.getElementById('scan-view');
 const ownScans = new WeakSet(); // PDFs of pictures, which any device can print and not keep
 const scanSheet = scanViewEl && photoEditor
@@ -6274,7 +6101,7 @@ const scanSheet = scanViewEl && photoEditor
 const openScanBtn = document.getElementById('open-scan');
 if (openScanBtn && scanSheet) openScanBtn.onclick = () => scanSheet.open(openScanBtn);
 
-/* ---------- Plain names (Stage 40) ----------
+/* ---------- Plain names ----------
  *
  * A name can say more than the file: whose it is, where, what it is about. Ticked, each file
  * goes as photo-1.jpg, video-1.mp4, audio-1.m4a or file-1.pdf, by its type, keeping only the
@@ -6296,7 +6123,7 @@ function withPlainNames(entries) {
   });
 }
 
-/* ---------- Alerts when something arrives (Stage 35, client/alerts.js) ---------- */
+/* ---------- Alerts when something arrives (client/alerts.js) ---------- */
 
 const arrivalAlerts = new ArrivalAlerts();
 const POPUP_ANSWERS = Object.freeze({
@@ -6322,7 +6149,7 @@ function tellSettled(direction, view) {
   runSettled[direction] = settled || !view.visible;
   if (!settled || was) return;
   const missed = view.tone === 'attention';
-  // Stage 41: the batch is in, as far as it will come: its zip can be made.
+  // The batch is in, as far as it will come: its zip can be made.
   if (direction === 'in') {
     finishZipBatch();
     setStatus(missed ? 'Not received' : 'Received');
@@ -6331,6 +6158,8 @@ function tellSettled(direction, view) {
     tellArrival(missed ? 'not-delivered' : 'delivered');
   }
 }
+
+/* ---------- Dropped files and folders ---------- */
 
 function readWebkitEntryFile(entry) {
   return new Promise((resolve, reject) => {
@@ -6387,7 +6216,6 @@ async function collectOutboundEntriesFromWebkitEntry(entry, parentPath = '') {
   const out = [];
 
   for (let i = 0; i < children.length; i++) {
-    // eslint-disable-next-line no-await-in-loop
     const nested = await collectOutboundEntriesFromWebkitEntry(children[i], nextParent);
     if (nested.length > 0) out.push(...nested);
   }
@@ -6417,9 +6245,7 @@ async function collectOutboundEntriesFromHandle(handle, parentPath = '') {
   const out = [];
 
   // FileSystemDirectoryHandle is async-iterable in Chromium.
-  // eslint-disable-next-line no-restricted-syntax
   for await (const child of handle.values()) {
-    // eslint-disable-next-line no-await-in-loop
     const nested = await collectOutboundEntriesFromHandle(child, nextParent);
     if (nested.length > 0) out.push(...nested);
   }
@@ -6459,14 +6285,12 @@ async function buildOutboundEntriesFromDataTransfer(dataTransfer) {
   for (const pending of pendingHandles) {
     let handle = null;
     try {
-      // eslint-disable-next-line no-await-in-loop
       handle = await pending;
     } catch {}
     if (!handle) {
       handlesComplete = false;
       continue;
     }
-    // eslint-disable-next-line no-await-in-loop
     const nested = await collectOutboundEntriesFromHandle(handle);
     if (nested.length > 0) fromHandles.push(...nested);
   }
@@ -6479,7 +6303,6 @@ async function buildOutboundEntriesFromDataTransfer(dataTransfer) {
       entriesComplete = false;
       continue;
     }
-    // eslint-disable-next-line no-await-in-loop
     const nested = await collectOutboundEntriesFromWebkitEntry(entry);
     if (nested.length > 0) fromEntries.push(...nested);
   }
@@ -6505,7 +6328,7 @@ function hexBytes(hex) {
   return out;
 }
 
-/* ---------- File fingerprints (Stage 37, client/sha256.js) ---------- */
+/* ---------- File fingerprints (client/sha256.js) ---------- */
 
 // One file at a time, so a folder of thousands never reads them all at once; each file
 // once, however many devices it went to. In a worker where the browser allows one, started
@@ -6570,7 +6393,7 @@ function shortFingerprint(hex) {
   return hex.slice(0, 16).toUpperCase().match(/.{4}/g).join(' ');
 }
 
-/* ---------- Check a file's fingerprint (Stage 40) ----------
+/* ---------- Check a file's fingerprint ----------
  *
  * Any file, with or without a room, read here and sent nowhere. It shows what a transfer
  * shows, so a file that came another way can be held against one that came through Atonashi,
@@ -6642,21 +6465,21 @@ const META_FLAG_ENCRYPTED = 0x01;
 // A reserved-domain META frame with this flag (and not the encrypted one) is a greeting:
 // its payload is the sender's link nonce. Older builds ignore unencrypted frames there.
 const META_FLAG_HELLO = 0x02;
-// Stage 36: a reserved-domain META frame with only this flag carries, as JSON, what the
+// A reserved-domain META frame with only this flag carries, as JSON, what the
 // server carries on other connections: { type: 'capabilities' | 'ready', payload }.
 const META_FLAG_APP = 0x08;
-// Stage 37: the quantum-safe offer and answer (client/pq-link.js), and the fingerprint of a
+// The quantum-safe offer and answer (client/pq-link.js), and the fingerprint of a
 // file, each in a reserved-domain META frame of its own.
 const META_FLAG_PQ = 0x10;
 const META_FLAG_FINGERPRINT = 0x20;
-// Stage 45: what two devices say to each other about a screen, as JSON ("Show my screen"),
-// and since Stage 46 about a call ("Talk live"). A description of the connection does not fit
+// What two devices say to each other about a screen, as JSON ("Show my screen"),
+// and about a call ("Talk live"). A description of the connection does not fit
 // the 4 KiB of the other frames.
 const META_FLAG_LIVE = 0x40;
 const LIVE_FRAME_MAX_BYTES = 0xffff;
-// The most a device of before Stage 53 takes: more would end the connection.
+// The most an older Atonashi takes: more would end the connection.
 const LIVE_FRAME_ONCE_MAX_BYTES = 16 * 1024;
-// Stage 52: what two devices tell each other about the page they share, sealed ("Write and
+// What two devices tell each other about the page they share, sealed ("Write and
 // draw"), and as large at most.
 const META_FLAG_BOARD = 0x80;
 const BOARD_FRAME = META_FLAG_BOARD | META_FLAG_ENCRYPTED;
@@ -6665,13 +6488,13 @@ const BOARD_EARLY_MOST = 32;
 const FILE_ID_BYTES = 16;
 const MAX_RECEIPT_PLAINTEXT_BYTES = 1024;
 
-/* ---------- One connection to one other device (Stage 34) ----------
+/* ---------- One connection to one other device ----------
  *
  * Everything that belongs to a single peer connection: its transport, the checks made on
  * it, the transfers and offers that travel over it, and what is kept to continue them after
  * a drop. A guest has one; the device that made the room has one for each guest.
  *
- * Stage 53: where everyone sends to everyone, a guest has one to each other guest as well. `side`
+ * Where everyone sends to everyone, a guest has one to each other guest as well. `side`
  * is what circle.js knows of the two: which one leads, the secret they were introduced with, and
  * the way to tell the other one something before they are connected.
  */
@@ -6682,18 +6505,17 @@ function createPeerLink(side = null) {
   let transportOpen = false;
   let everOpen = false;
   let peerReady = false;
-  // Stage 33: the other device has said where it stands (its session, its crypto mode and
+  // The other device has said where it stands (its session, its crypto mode and
   // whether it has chosen where files go). Nothing is sent to it before.
   let peerStateKnown = false;
   let peerCapabilities = null;
   let capabilitiesCompatible = false;
-  let compatibilityReason = 'Protocol negotiation pending';
+  let compatibilityReason = NOT_COMPARED;
   let peerCryptoMode = 'none'; // 'none' | 'passphrase'
-  let peerMeaning = null;
   let restartInFlight = false;
   let restartTimer = null;
-  // A restart that waits for a description under way to be answered (Stage 46).
-  let restartWaiting = null;
+  // A restart that waits for a description under way to be answered.
+  let restartWaiting = false;
   let pendingIce = [];
 
   // The peer proved (by sending a handshake frame) that it uses a passphrase,
@@ -6701,7 +6523,7 @@ function createPeerLink(side = null) {
   let peerHandshakeSeen = false;
   // This connection's check of the code.
   let codeExchange = null;
-  // Stage 38: on the device that made the room, whether this connection's device has shown
+  // On the device that made the room, whether this connection's device has shown
   // it holds the room's invite link (by starting the check); whether that check passed on
   // this connection; and how the connection was last shown to have no one in between:
   // 'code', 'link' or 'scan' (client/app.js, "Checking a connection by scanning").
@@ -6726,21 +6548,21 @@ function createPeerLink(side = null) {
   // Bumped whenever the peer link is built or torn down, for work tied to one transport.
   let linkEpoch = 0;
   let connectDeadlineTimer = null;
-  // Stage 43: when the device that made the room stops waiting for a direct route
+  // When the device that made the room stops waiting for a direct route
   // (requestRelay), and whether Atonashi's relay has carried all it may today.
   let relayFallbackTimer = null;
   let relayLimitReached = false;
-  // Stage 53: how often this guest has tried to reach the other one since it last could.
+  // How often this guest has tried to reach the other one since it last could.
   let sideTries = 0;
 
-  // Allow multiple concurrent outbound transfers (Stage 3/4 engine supports this).
+  // Several files go out side by side.
   const activeSenders = new Set();
 
   // Track outbound transfers by transferId so we can:
   // - abort sending if the receiver requests it (peer ABORT)
   // - mark "delivered" when the receiver sends a receipt META
   const outboundTransfers = new Map(); // Map<string(hexId), { row, sender, receiptTimer, delivered }>
-  // Stage 33 (client/offer.js): batches offered and not answered yet, both ways; which
+  // Offers (client/offer.js): batches offered and not answered yet, both ways; which
   // transfer carried each offer here, so a withdrawal finds it; the files let in, so one cut
   // off can continue; and the last few ABORTs that named no transfer here.
   const outboundOffers = new Map(); // offer id → { entries, row, sender, ... }
@@ -6750,7 +6572,7 @@ function createPeerLink(side = null) {
   const strayAborts = [];
   let offerReaskTimer = null;
   let legacyRefusalNoticeShown = false;
-  // Stage 41: the other device holds its transfers (it said so over the connection), and what
+  // The other device holds its transfers (it said so over the connection), and what
   // comes in here that shows a pause, theirs or this device's, on its row.
   let peerPaused = false;
   const holdWatchers = new Set();
@@ -6758,14 +6580,14 @@ function createPeerLink(side = null) {
   // of anything. A receipt that waits behind either is waited for in full again from then.
   let holdEndedAt = 0;
   let confirmedAt = 0;
-  // Stage 51: how much of what this connection carries may be on its way at once.
+  // How much of what this connection carries may be on its way at once.
   let flow = null;
-  // Stage 52: a page is open on both devices; and what tells the other one how much of each file
+  // A page is open on both devices; and what tells the other one how much of each file
   // coming in has been taken in.
   let pageBeside = false;
   const confirming = new Set();
 
-  // Stage 26: transfers cut off by a dropped connection (client/resume.js). All of it
+  // Transfers cut off by a dropped connection (client/resume.js). All of it
   // lives in this tab's memory and is let go of after RESUME_HOLD_MS or by cleanup().
   const outboundResumables = new Map(); // fileId -> what is needed to continue sending
   const inboundPartials = new Map(); // fileId -> the half-received file, still open
@@ -6780,7 +6602,7 @@ function createPeerLink(side = null) {
   let lastIceState = null;
   let securityCodeEpoch = 0;
 
-  /* ---------- Link binding (Stage 25) ----------
+  /* ---------- Link binding ----------
    *
    * Every connection gets two fresh nonces, one from each device, exchanged in the clear
    * as the first frames on the data channel. All passphrase keys are derived from them
@@ -6790,16 +6612,16 @@ function createPeerLink(side = null) {
   let localLinkNonce = null;
   let peerLinkNonce = null;
   let linkSecretCache = null;
-  // Stage 37: this connection's quantum-safe exchange, and an offer that came before the
+  // This connection's quantum-safe exchange, and an offer that came before the
   // capabilities said it would.
   let pq = null;
   let earlyPqFrame = null;
-  // Stage 37: fileId -> { own, peer, row, state }, the fingerprints of this device's files
+  // fileId -> { own, peer, row, state }, the fingerprints of this device's files
   // with this one; a fingerprint for any other file is dropped.
   const fingerprints = new Map();
   // Keys of this connection for one purpose and one direction, made once: { secret, made }.
   let directionKeys = null;
-  // Stage 52: how many messages about the shared page have gone, and come; what is on its way out
+  // How many messages about the shared page have gone, and come; what is on its way out
   // and in; and what came before this device had checked the connection.
   let boardSent = 0;
   let boardTaken = 0;
@@ -6813,7 +6635,7 @@ function createPeerLink(side = null) {
   let handshakeInboundAt = -Infinity;
   let handshakeInboundTimer = null;
 
-  /* ---------- Transport ---------- */
+  /* ---------- What goes to the other device ---------- */
 
   // ABORT and META frames are handled strictly in arrival order. Opening an
   // encrypted receipt takes a key derivation, so without this queue an ABORT
@@ -6824,7 +6646,7 @@ function createPeerLink(side = null) {
   let outboundQueueEpoch = 0;
   const outboundWaiters = [];
   const inboundAttempts = new Map();
-  // Stage 34, on the device that made the room: the guest this connection is with, by its
+  // On the device that made the room: the guest this connection is with, by its
   // id on the signaling server, and whether it is in the room right now.
   let peerId = null;
   let peerPresent = false;
@@ -6858,7 +6680,7 @@ function createPeerLink(side = null) {
   }
 
   // Readiness, or a goodbye. Where the rooms carry nothing between the two, without the server
-  // (Stage 36) and between two guests, it goes over the connection itself.
+  // and between two guests, it goes over the connection itself.
   function tellReady(payload, { atOnce = false } = {}) {
     if (offline || side) sendAppFrame({ type: 'ready', payload }, { atOnce });
     else sendApp('ready', payload, peerId);
@@ -6877,7 +6699,7 @@ function createPeerLink(side = null) {
     });
   }
 
-  // Tells this connection's device, and no other, that it is being left (Stage 26).
+  // Tells this connection's device, and no other, that it is being left.
   function sendLeaving() {
     try {
       tellReady({ value: false, cryptoMode: getLocalCryptoMode(), leaving: true }, { atOnce: true });
@@ -6891,7 +6713,7 @@ function createPeerLink(side = null) {
     return isInitiator ? joinCode : typedJoinCode;
   }
 
-  // Stage 38: the invite link's secret this connection is still to be checked with. A device
+  // The invite link's secret this connection is still to be checked with. A device
   // that came by a link holds the one it carried; the device that made the room holds its
   // own once the other has started the check. Without X25519 neither can check, and a page
   // that cannot puts no secret in its links. Two guests hold the one they were introduced with.
@@ -6913,13 +6735,10 @@ function createPeerLink(side = null) {
   function evaluateCapabilitiesCompatibilityState() {
     const result = evaluateCapabilityCompatibility(localCapabilities(), peerCapabilities);
     capabilitiesCompatible = !!result.ok;
-    compatibilityReason = result && typeof result.reason === 'string'
-      ? result.reason
-      : 'Protocol negotiation pending';
+    compatibilityReason = result.reason;
 
     if (E2E_STATE) {
       E2E_STATE.capabilitiesCompatible = capabilitiesCompatible;
-      E2E_STATE.compatibilityReason = compatibilityReason;
       E2E_STATE.peerProtocolVersion = peerCapabilities ? peerCapabilities.protocolVersion : null;
     }
 
@@ -6928,7 +6747,7 @@ function createPeerLink(side = null) {
 
   // `ignoreFiles`: is the link ready for transfers at all, whether or not files are chosen
   // (used to continue interrupted transfers).
-  // `view`: something to be seen once (Stage 38), which the other device has to know how to
+  // `view`: something to be seen once, which the other device has to know how to
   // show. `photos`: the chosen photos are that something, so they are cleaned first, as files are.
   function getSendGateState({ ignoreFiles = false, text = false, view = false, photos = false, media = false, print = false, pdf = false } = {}) {
     const localMode = getLocalCryptoMode();
@@ -6940,7 +6759,7 @@ function createPeerLink(side = null) {
       return { enabled: false, reason: 'Waiting for the other device to connect', localMode, modeOk, passOk, fileCount };
     }
     if (!peerCapabilities) {
-      const pendingReason = compatibilityReason && compatibilityReason !== 'Protocol negotiation pending'
+      const pendingReason = compatibilityReason !== NOT_COMPARED
         ? VERSIONS_DIFFER
         : 'Checking that both devices run compatible versions';
       return { enabled: false, reason: pendingReason, localMode, modeOk, passOk, fileCount };
@@ -6984,11 +6803,11 @@ function createPeerLink(side = null) {
       if (view && !peerSupportsFeature(peerCapabilities, FEATURE_VIEW)) {
         return { enabled: false, reason: 'The other device runs an older Atonashi: reload it there to send things to see once', localMode, modeOk, passOk, fileCount };
       }
-      // Stage 45: a video, a recording or a text to see once.
+      // A video, a recording or a text to see once.
       if (media && !peerSupportsFeature(peerCapabilities, FEATURE_VIEW_MEDIA)) {
         return { enabled: false, reason: 'The other device runs an older Atonashi: reload it there to show videos, recordings or texts once', localMode, modeOk, passOk, fileCount };
       }
-      // Stage 53: something to print, and a PDF that is not a scan made here.
+      // Something to print, and a PDF that is not a scan made here.
       if (print && !peerSupportsFeature(peerCapabilities, FEATURE_PRINT)) {
         return { enabled: false, reason: 'The other device runs an older Atonashi: reload it there to print things without keeping them', localMode, modeOk, passOk, fileCount };
       }
@@ -7015,7 +6834,7 @@ function createPeerLink(side = null) {
   // (or the wait for its confirmation is over).
   function hasUnconfirmedOutbound() {
     for (const entry of outboundTransfers.values()) {
-      // An offer waiting for its answer is not a transfer (Stage 33).
+      // An offer waiting for its answer is not a transfer.
       if (entry && !entry.delivered && !entry.offer) return true;
     }
     return false;
@@ -7025,7 +6844,7 @@ function createPeerLink(side = null) {
     const probed = transport;
     const token = routeProbeToken;
     const pc = probed && probed.pc ? probed.pc : null;
-    // Through Atonashi's relay there is no candidate pair to read (Stage 43).
+    // Through Atonashi's relay there is no candidate pair to read.
     const atonashiRelay = !!(probed && probed.relay);
     let route = 'relay';
     if (!atonashiRelay) {
@@ -7103,7 +6922,7 @@ function createPeerLink(side = null) {
   }
 
   // With the quantum-safe secret every device sends proofs, so only what the other one
-  // says about itself counts (Stage 37).
+  // says about itself counts.
   function peerUsesPassphrase() {
     return peerCryptoMode === 'passphrase' || (peerHandshakeSeen && !pqActive());
   }
@@ -7112,8 +6931,7 @@ function createPeerLink(side = null) {
    * Where the session stands on the passphrase, from this device's point of view.
    */
   function getSecurityState() {
-    // Stage 33: the code a device came in with is checked before anything else, and since
-    // Stage 38 the invite link it came by.
+    // The code or the invite link a device came in with is checked before anything else.
     const held = transportOpen ? heldSecret() : null;
     if (held) {
       return { key: 'code', held: held.kind, label: held.kind === 'code' ? 'Checking the join code…' : 'Checking the invite link…', tone: 'wait' };
@@ -7131,7 +6949,7 @@ function createPeerLink(side = null) {
 
     if (transportOpen && peerUsesPassphrase()) return { key: 'needed', label: 'Passphrase needed', tone: 'bad' };
     if (!transportOpen) return { key: 'off', label: 'Off', tone: '' };
-    // Stage 37: no passphrase, but the quantum-safe secret encrypts every file all the same.
+    // No passphrase, but the quantum-safe secret encrypts every file all the same.
     if (pqActive()) {
       if (passphraseVerified) return { key: 'sealed', label: 'No passphrase, still encrypted', tone: 'ok' };
       if (cryptoCheckSlow) return { key: 'mismatch', label: 'Not matching yet', tone: 'bad' };
@@ -7166,9 +6984,9 @@ function createPeerLink(side = null) {
     boardEarly = [];
   }
 
-  /* ---------- Quantum-safe keys (Stage 37, client/pq-link.js) ---------- */
+  /* ---------- Quantum-safe keys (client/pq-link.js) ---------- */
 
-  // Stage 37 features are used only when both devices said they do them. The other device
+  // These are used only when both devices said they do them. The other device
   // first, so this one's capabilities are not settled before there is a device to tell.
   function bothDo(feature) {
     return peerSupportsFeature(peerCapabilities, feature) && peerSupportsFeature(localCapabilities(), feature);
@@ -7215,7 +7033,6 @@ function createPeerLink(side = null) {
     }, (err) => {
       if (pq !== run) return;
       addActivity('warn', `Quantum-safe keys not agreed (${err && err.message ? err.message : 'failed'})`);
-      if (E2E_STATE) E2E_STATE.pqFailed = true;
     });
     if (run.offers) {
       makePqOffer().then(({ offer, state }) => {
@@ -7304,7 +7121,7 @@ function createPeerLink(side = null) {
     return deriveTransferKey(secret, peer, local, transferId);
   }
 
-  /* ---------- File fingerprints (Stage 37) ---------- */
+  /* ---------- File fingerprints ---------- */
 
   function watchFingerprint(fileId, row) {
     if (!fileId || !bothDo(FEATURE_FINGERPRINT)) return;
@@ -7394,7 +7211,7 @@ function createPeerLink(side = null) {
     showFingerprint(fileId, rec);
   }
 
-  /* ---------- The shared page (Stage 52, client/board-session.js) ----------
+  /* ---------- The shared page (client/board-session.js) ----------
    *
    * What this device tells the other about it goes at once, ahead of the files that wait to go. Each
    * message is numbered and sealed with a key made for the page alone. No number is used twice with
@@ -7447,6 +7264,8 @@ function createPeerLink(side = null) {
     for (const payload of boardEarly.splice(0)) takeBoardFrame(payload);
   }
 
+  /* ---------- The greeting, and what has to match ---------- */
+
   function sendLinkHello() {
     if (!transport || !transportOpen || !localLinkNonce) return;
     const frame = encodeMetaFrame(makeHandshakeTransferId(), META_FLAG_HELLO, localLinkNonce);
@@ -7464,7 +7283,6 @@ function createPeerLink(side = null) {
 
     peerLinkNonce = payload.slice();
     linkSecretCache = null;
-    if (E2E_STATE) E2E_STATE.linkBound = true;
     startPq();
     maybeSendPassphraseHandshake('link established', { force: true }).catch(() => {});
     ensurePassphraseHandshakeLoop();
@@ -7626,7 +7444,7 @@ function createPeerLink(side = null) {
     });
   }
 
-  // Stage 38: a connection that does not pass the invite link's check ends, as one with a
+  // A connection that does not pass the invite link's check ends, as one with a
   // wrong code does. Whoever is in between learns nothing it could try the secret against.
   function linkKeyFailed(host) {
     addActivity('warn', side ? 'The introduction did not match' : 'The invite link did not match');
@@ -7649,6 +7467,8 @@ function createPeerLink(side = null) {
         : 'The connection could not be checked with this invite link, so nothing was sent. Someone may be in between: ask for a new invite and open it again.',
     });
   }
+
+  /* ---------- How much may be on its way ---------- */
 
   function peerSupportsFlowControl() {
     return peerSupportsFeature(peerCapabilities, FEATURE_FLOW_CONTROL);
@@ -7681,6 +7501,11 @@ function createPeerLink(side = null) {
     transport.send(frame).catch(() => {});
   }
 
+  // What the lists call something sent: its name, or the start of its number when it has none.
+  function sentName(entry, key) {
+    return entry.ledgerTransfer ? entry.ledgerTransfer.title : key.slice(0, 8);
+  }
+
   // All of it was handed over, and the other device never said that it has it.
   function showUnconfirmed(entry, key) {
     if (entry.row) {
@@ -7690,10 +7515,10 @@ function createPeerLink(side = null) {
     if (entry.ledgerTransfer) {
       updateTransferLedgerTransfer(entry.ledgerTransfer, {
         state: 'receipt-timeout',
-        detail: `Receipt timeout for ${entry.ledgerTransfer.title || key.slice(0, 8)}`,
+        detail: `No confirmation for ${sentName(entry, key)}`,
       });
     }
-    addActivity('warn', `Receipt timeout for ${key.slice(0, 8)}`);
+    addActivity('warn', `No confirmation for ${sentName(entry, key)}`);
   }
 
   // Nothing more is expected of a transfer: what it had on its way leaves room for the others.
@@ -7721,6 +7546,8 @@ function createPeerLink(side = null) {
     if (!frame) return;
     transport.send(frame).catch(() => {});
   }
+
+  /* ---------- Proving the passphrase ---------- */
 
   function clearHandshakeTimers() {
     if (handshakeRetryTimer) {
@@ -7805,7 +7632,7 @@ function createPeerLink(side = null) {
     // Best-effort: confirms both peers share the same passphrase so we don't
     // waste time/bandwidth sending a large encrypted transfer that will fail.
     if (!transport || !transportOpen) return;
-    // Stage 37: whether the quantum-safe secret goes in is known once the capabilities are.
+    // Whether the quantum-safe secret goes in is known once the capabilities are.
     if (!peerCapabilities) return;
     // A join code still being checked brings the passphrase: a proof made before it could
     // not match, and would cost the other device a derivation ahead of the code's seal. A
@@ -7973,6 +7800,8 @@ function createPeerLink(side = null) {
     }
   }
 
+  /* ---------- Receipts and confirmations ---------- */
+
   async function sendReceipt(transferId, { aesKey = null, status = 'ok', sink = 'discarded', bytes = 0, reason = '' } = {}) {
     if (!transport || !transportOpen) return;
     if (!(transferId instanceof Uint8Array) || transferId.length !== 8) return;
@@ -8017,8 +7846,6 @@ function createPeerLink(side = null) {
 
     // Best-effort; never throw.
     transport.send(frame).catch(() => {});
-    const short = hexId(transferId).slice(0, 8);
-    addActivity('receipt', `Sent receipt ${receipt.status}/${receipt.sink} (${formatBytes(b)}) for ${short}`);
   }
 
   function onTransportControlFrame(data) {
@@ -8029,7 +7856,7 @@ function createPeerLink(side = null) {
 
     const type = frame[0] & 0xff;
 
-    // Stage 53: from one guest to another, in the order it came.
+    // From one guest to another, in the order it came.
     if (type === MSG_PASS) {
       if (frame.byteLength >= PASS_HEADER_BYTES) takeCircle(api, frame);
       return;
@@ -8097,7 +7924,7 @@ function createPeerLink(side = null) {
       try { if (entry.row) entry.row.setStatus('Stopped by the other device'); } catch {}
       try {
         if (entry.sender) {
-          entry.sender.cancel('Receiver cancelled transfer', { notifyPeer: false });
+          entry.sender.cancel(STOPPED_THERE, { notifyPeer: false });
         }
       } catch {}
       if (IS_E2E && E2E_STATE) {
@@ -8107,10 +7934,10 @@ function createPeerLink(side = null) {
       if (entry.ledgerTransfer) {
         updateTransferLedgerTransfer(entry.ledgerTransfer, {
           state: 'receiver-aborted',
-          detail: `Peer aborted ${entry.ledgerTransfer.title || key.slice(0, 8)}`,
+          detail: `The other device stopped ${sentName(entry, key)}`,
         });
       }
-      addActivity('warn', `Outbound ${key.slice(0, 8)} aborted by peer`);
+      addActivity('warn', `The other device stopped ${sentName(entry, key)}`);
 
       dropOutbound(key);
       renderStateStrip();
@@ -8130,7 +7957,7 @@ function createPeerLink(side = null) {
     // A transfer that went out encrypted is only ever confirmed by an encrypted receipt.
     // A plaintext one is something anybody on the path could have written.
     if (entry.encrypted && !encrypted) {
-      addActivity('warn', `Ignored an unauthenticated receipt for ${key.slice(0, 8)}`);
+      addActivity('warn', `Ignored a confirmation for ${sentName(entry, key)} that was not sealed`);
       return;
     }
 
@@ -8159,7 +7986,7 @@ function createPeerLink(side = null) {
     const status = obj.status === 'ok' ? 'ok' : 'abort';
     const sink = normalizeReceiptSink(obj.sink);
 
-    // Stage 33: the answer to an offer.
+    // The answer to an offer.
     if (entry.offer) {
       const reason = normalizeReceiptReason(obj.reason);
       handleOfferAnswer(entry, key, status === 'ok' && sink === 'accepted' ? 'accepted' : (reason || 'refused'));
@@ -8170,7 +7997,7 @@ function createPeerLink(side = null) {
     // sending now and let startOutboundTransfer() settle the row with the reason.
     if (status !== 'ok' && entry.sender) {
       entry.sender.peerAbortReason = normalizeReceiptReason(obj.reason);
-      try { entry.sender.cancel('Receiver cancelled transfer', { notifyPeer: false }); } catch {}
+      try { entry.sender.cancel(STOPPED_THERE, { notifyPeer: false }); } catch {}
       return;
     }
 
@@ -8197,11 +8024,10 @@ function createPeerLink(side = null) {
       if (entry.ledgerTransfer) {
         updateTransferLedgerTransfer(entry.ledgerTransfer, {
           state: 'receipt-abort',
-          detail: `Receipt size mismatch for ${entry.ledgerTransfer.title || key.slice(0, 8)}`,
+          detail: `The sizes differ for ${sentName(entry, key)}`,
         });
       }
-      addActivity('warn', `Receipt size mismatch for ${key.slice(0, 8)}: sent ${sentTotal}, confirmed ${confirmedBytes}`);
-      if (IS_E2E && E2E_STATE) E2E_STATE.receiptMismatchCount = (E2E_STATE.receiptMismatchCount || 0) + 1;
+      addActivity('warn', `The sizes differ for ${sentName(entry, key)}: ${sentTotal} bytes sent, ${confirmedBytes} confirmed`);
       dropOutbound(key);
       renderStateStrip();
       return;
@@ -8209,10 +8035,10 @@ function createPeerLink(side = null) {
 
     if (status === 'ok') {
       const deliveredDetail = {
-        saved: 'Delivered and saved by peer',
-        download: 'Delivered and handed to the peer’s browser as a download',
-        shown: 'Delivered and shown by peer',
-      }[sink] || 'Delivered and discarded by peer';
+        saved: 'Delivered and saved on the other device',
+        download: 'Delivered as a download in the other browser',
+        shown: 'Delivered and shown on the other device',
+      }[sink] || 'Delivered, and not kept on the other device';
       try {
         if (entry.row) {
           entry.row.setStatus('Delivered');
@@ -8222,11 +8048,10 @@ function createPeerLink(side = null) {
       if (entry.ledgerTransfer) {
         updateTransferLedgerTransfer(entry.ledgerTransfer, {
           state: sink === 'shown' ? 'delivered-text' : `delivered-${sink}`,
-          sink,
           detail: deliveredDetail,
         });
       }
-      addActivity('receipt', `Receipt ok (${sink}) for ${key.slice(0, 8)}`);
+      addActivity('receipt', `Delivered: ${sentName(entry, key)}`);
       entry.delivered = true;
       sessionFinishedTransfers += 1;
       if (IS_E2E && E2E_STATE) {
@@ -8252,17 +8077,19 @@ function createPeerLink(side = null) {
       if (entry.ledgerTransfer) {
         updateTransferLedgerTransfer(entry.ledgerTransfer, {
           state: 'receipt-abort',
-          detail: `Receiver aborted ${entry.ledgerTransfer.title || key.slice(0, 8)}`,
+          detail: `The other device stopped ${sentName(entry, key)}`,
         });
       }
-      addActivity('receipt', `Receipt abort for ${key.slice(0, 8)}`);
+      addActivity('receipt', `The other device stopped ${sentName(entry, key)}`);
     }
 
     dropOutbound(key);
     renderStateStrip();
   }
 
-  // `withoutServer` (Stage 36): the descriptions go by QR code, whole, and only this
+  /* ---------- Opening a connection ---------- */
+
+  // `withoutServer`: the descriptions go by QR code, whole, and only this
   // device's own addresses can be in them, so no ICE server is asked and none is told.
   function createTransport({ withoutServer = false } = {}) {
     linkEpoch += 1;
@@ -8278,14 +8105,13 @@ function createPeerLink(side = null) {
           if (!E2E_NO_DIRECT && !(side && E2E_GUESTS_APART)) signal({ candidate });
         },
       }, connectionIceServers() || undefined, getRtcConfig() || undefined);
-    // Stage 46: once nothing is waiting for an answer, a restart that waited goes, or else a
+    // Once nothing is waiting for an answer, a restart that waited goes, or else a
     // screen's or a call's request that waited for its turn. After the event, so that the
     // answer that made the connection stable is sent first.
     transport.onSignalingStable = () => setTimeout(() => {
       if (restartWaiting) {
-        const reason = restartWaiting;
-        restartWaiting = null;
-        triggerIceRestart(reason).catch(() => {});
+        restartWaiting = false;
+        triggerIceRestart().catch(() => {});
         return;
       }
       sendWaitingOffer(api);
@@ -8316,7 +8142,7 @@ function createPeerLink(side = null) {
       if (recovered) scheduleOfferReaskCheck();
       setStatus(transport.relay && !side ? 'Connected through Atonashi’s relay' : 'Connected');
       if (side) sendAppFrame({ type: 'capabilities', payload: localCapabilities() });
-      else sendLocalCapabilities('transport open', peerId);
+      else sendLocalCapabilities(peerId);
       // Announce our crypto mode right away (ready or not) so each side can
       // tell the person whether a passphrase is still missing.
       try { sendReadySignal(); } catch {}
@@ -8328,7 +8154,7 @@ function createPeerLink(side = null) {
       showSecurityCode(transport);
       // First frame on the channel: the passphrase proof below is bound to both nonces.
       sendLinkHello();
-      // Stage 41: a device that holds its transfers says so to every device it connects to.
+      // A device that holds its transfers says so to every device it connects to.
       if (transfersPaused) sendAppFrame({ type: 'pause', payload: { on: true } });
       maybeSendPassphraseHandshake('transport open').catch(() => {});
       ensurePassphraseHandshakeLoop();
@@ -8373,7 +8199,7 @@ function createPeerLink(side = null) {
       addActivity('warn', 'No connection before the deadline; giving up on this attempt');
       handleTransportEnded();
     }, E2E_CONNECT_DEADLINE_MS || CONNECT_DEADLINE_MS);
-    // Stage 43: the device that made the room moves to Atonashi's relay when no direct route
+    // The device that made the room moves to Atonashi's relay when no direct route
     // has opened by then. So does the one that leads of two guests, to its own (hasRelay).
     if (leads() && hasRelay() && transport && !transport.relay) {
       relayFallbackTimer = setTimeout(() => {
@@ -8383,7 +8209,7 @@ function createPeerLink(side = null) {
     }
   }
 
-  // Stage 43: the device that made the room stops trying to reach the other one directly and
+  // The device that made the room stops trying to reach the other one directly and
   // asks the rooms for Atonashi's relay. Its own attempt ends first, so the two devices can
   // never be left on different routes; the other device follows the ticket it is given.
   function requestRelay(reason) {
@@ -8416,7 +8242,7 @@ function createPeerLink(side = null) {
     setStatus('Connecting through Atonashi’s relay…');
   }
 
-  // Stage 53: two guests talk through the device that opened the room from here on. The one that
+  // Two guests talk through the device that opened the room from here on. The one that
   // leads names the session, and the other one is here because it did.
   function goThrough(session) {
     useRelayTicket({ session, role: side.first ? 'a' : 'b' }, () => side.socket(session));
@@ -8454,7 +8280,7 @@ function createPeerLink(side = null) {
     handleTransportEnded();
   }
 
-  /* ---------- Without the server (Stage 36) ---------- */
+  /* ---------- Without the server ---------- */
 
   // The first device's description, for its code. A code shown before and not answered
   // is replaced.
@@ -8502,14 +8328,14 @@ function createPeerLink(side = null) {
     let app = null;
     try { app = JSON.parse(_dec.decode(payload)); } catch {}
     if (!app) return;
-    // Stage 41: only ever over the connection, so the server never learns of a pause.
+    // Only ever over the connection, so the server never learns of a pause.
     if (app.type === 'pause') handlePeerPause(app.payload);
     // Only a connection made without the server, or between two guests, has nothing else to carry
     // these.
     else if ((offline || side) && (app.type === 'capabilities' || app.type === 'ready')) handleAppSignal(app);
   }
 
-  /* ---------- Pause (Stage 41) ---------- */
+  /* ---------- Pause ---------- */
 
   // Why this connection's transfers are held: "Paused" on this device, "Paused by …" on the
   // other one. Empty when they may move.
@@ -8578,10 +8404,9 @@ function createPeerLink(side = null) {
     peerSessionToken = '';
     peerCapabilities = null;
     capabilitiesCompatible = false;
-    compatibilityReason = 'Protocol negotiation pending';
+    compatibilityReason = NOT_COMPARED;
     peerCryptoMode = 'none';
     peerHandshakeSeen = false;
-    peerMeaning = null;
     resetPassphraseVerification();
     restartInFlight = false;
     if (restartTimer) {
@@ -8608,7 +8433,6 @@ function createPeerLink(side = null) {
     if (E2E_STATE) {
       E2E_STATE.peerReady = false;
       E2E_STATE.capabilitiesCompatible = false;
-      E2E_STATE.compatibilityReason = compatibilityReason;
       E2E_STATE.peerProtocolVersion = null;
       E2E_STATE.iceConnectionState = null;
       E2E_STATE.restartInFlight = false;
@@ -8619,7 +8443,9 @@ function createPeerLink(side = null) {
     updateSendButton();
   }
 
-  // Stage 33: with a device that takes the beat, one that vanishes is noticed in seconds
+  /* ---------- When the connection breaks ---------- */
+
+  // With a device that takes the beat, one that vanishes is noticed in seconds
   // (transport.js startLiveness).
   function startLinkLiveness() {
     if (!transport || !transportOpen || !capabilitiesCompatible) return;
@@ -8663,7 +8489,7 @@ function createPeerLink(side = null) {
     }
 
     // A working connection dropped, or an attempt to replace one did not work out: keep the
-    // room and connect again, so interrupted transfers can continue (Stage 26). Not when the
+    // room and connect again, so interrupted transfers can continue. Not when the
     // other device has said it is leaving. Two guests try for as long as both are in the room.
     if ((wasOpen || linkRecoveryActive || side) && activeRoomId && !peerLeftDeliberately) {
       beginLinkRecovery({ wasOpen, hadLiveTransfers });
@@ -8712,7 +8538,7 @@ function createPeerLink(side = null) {
   }
 
   /**
-   * Stage 26: the peer link is gone but the room is not. Running transfers become
+   * The peer link is gone but the room is not. Running transfers become
    * interrupted ones (kept in memory), the link is reset, and the device that made the
    * room offers a new connection. Whoever comes back has to pass the same checks as before
    * anything continues. If no connection is back within LINK_RECOVERY_MS, the session ends
@@ -8829,12 +8655,12 @@ function createPeerLink(side = null) {
     }, wait);
   }
 
-  // Stage 53: whether the other guest can be told something now, through the device that opened the
+  // Whether the other guest can be told something now, through the device that opened the
   // room. A connection the two have goes on either way.
   function sideIsHere(here) {
     if (transportOpen) {
       const state = transport.pc ? transport.pc.iceConnectionState : '';
-      if (here && (state === 'failed' || state === 'disconnected')) triggerIceRestart('the other device is back').catch(() => {});
+      if (here && (state === 'failed' || state === 'disconnected')) triggerIceRestart().catch(() => {});
     } else if (here) {
       sideTries = 0;
       scheduleRecoveryOffer(0);
@@ -8863,6 +8689,8 @@ function createPeerLink(side = null) {
       return false;
     }
   }
+
+  /* ---------- Finding each other ---------- */
 
   async function startConnection() {
     createTransport();
@@ -8907,13 +8735,13 @@ function createPeerLink(side = null) {
       handleAppSignal(payload.app);
     }
 
-    // Stage 43: the other device asks to move to Atonashi's relay (askForRelay).
+    // The other device asks to move to Atonashi's relay (askForRelay).
     if (payload.relay === true) requestRelay('the other device asked for it');
 
     if (payload.sdp) {
       if (payload.sdp.type === 'offer') {
         // The other device started over after a drop: the old connection is gone even if
-        // this side has not noticed yet (Stage 26). An offer is always a new connection to a
+        // this side has not noticed yet. An offer is always a new connection to a
         // device on the relay.
         if (transport && (transport.relay || isFreshConnectionOffer(payload.sdp))) {
           addActivity('conn', 'The other device offered a new connection; replacing the old one');
@@ -8927,7 +8755,7 @@ function createPeerLink(side = null) {
           askForRelay(relayReason());
           return;
         }
-        // Stage 46: a restart from the device that made the room, while this one waited for an
+        // A restart from the device that made the room, while this one waited for an
         // answer to a request of its own: the request is taken back and made again after.
         if (transport.pc && transport.pc.signalingState === 'have-local-offer') liveOfferTakenBack(api);
         const answer = await transport.handleOffer(payload.sdp);
@@ -8968,10 +8796,9 @@ function createPeerLink(side = null) {
       if (!incoming) {
         peerCapabilities = null;
         capabilitiesCompatible = false;
-        compatibilityReason = 'Invalid peer capabilities payload';
+        compatibilityReason = 'The other device did not say properly what it can do';
         if (E2E_STATE) {
           E2E_STATE.capabilitiesCompatible = false;
-          E2E_STATE.compatibilityReason = compatibilityReason;
           E2E_STATE.peerProtocolVersion = null;
         }
         addActivity('warn', compatibilityReason);
@@ -8984,14 +8811,15 @@ function createPeerLink(side = null) {
         return;
       }
 
+      const known = capabilitiesCompatible;
       peerCapabilities = incoming;
       const result = evaluateCapabilitiesCompatibilityState();
 
       if (result.ok) {
-        addActivity('conn', `Protocol compatible (negotiated v${result.negotiatedVersion})`);
+        if (!known) addActivity('conn', result.reason);
         startLinkLiveness();
         startCodeExchange();
-        // Stage 37: whether keys take the quantum-safe secret is known from here on.
+        // Whether keys take the quantum-safe secret is known from here on.
         startPq();
         maybeSendPassphraseHandshake('capabilities', { force: true }).catch(() => {});
         ensurePassphraseHandshakeLoop();
@@ -9011,7 +8839,7 @@ function createPeerLink(side = null) {
 
     if (app.type === 'ready') {
       // The other device pressed Leave room: nothing will come back, so a connection that
-      // is being restored ends now instead of after LINK_RECOVERY_MS (Stage 26).
+      // is being restored ends now instead of after LINK_RECOVERY_MS.
       if (app.payload && app.payload.leaving === true) {
         addActivity('conn', 'The other device left the room');
         peerLeftDeliberately = true;
@@ -9020,7 +8848,11 @@ function createPeerLink(side = null) {
           return;
         }
       }
-      peerReady = !!(app.payload && app.payload.value);
+      const ready = !!(app.payload && app.payload.value);
+      if (!peerStateKnown || ready !== peerReady) {
+        addActivity('conn', ready ? 'The other device is ready to receive' : 'The other device is not ready to receive yet');
+      }
+      peerReady = ready;
       peerStateKnown = true;
       peerSessionToken = isFileId(app.payload && app.payload.sid) ? app.payload.sid : '';
       deviceName = sanitizeDeviceName(app.payload && app.payload.name) || deviceName;
@@ -9028,7 +8860,6 @@ function createPeerLink(side = null) {
       peerCryptoMode = (app.payload && app.payload.cryptoMode === 'passphrase')
         ? 'passphrase'
         : 'none';
-      addActivity('conn', `Peer readiness update: ${peerReady ? 'ready' : 'not ready'} (crypto=${peerCryptoMode})`);
 
       renderPeerState();
       updateSendButton();
@@ -9036,22 +8867,6 @@ function createPeerLink(side = null) {
       ensurePassphraseHandshakeLoop();
       if (E2E_STATE) E2E_STATE.peerReady = peerReady;
       return;
-    }
-
-    // Inbound only. This build never sends a file's type or size through the
-    // signaling server (the encrypted peer-to-peer META frame carries them);
-    // an older peer may still send this hint, so it is displayed, not required.
-    if (app.type === 'meaning') {
-      const mr = new MeaningReceiver();
-      mr.onMeaning = (meaning) => {
-        const parts = [];
-        if (meaning.category) parts.push(meaning.category);
-        if (meaning.sizeRange) parts.push(meaning.sizeRange);
-        if (meaning.mimeHint) parts.push(meaning.mimeHint);
-        peerMeaning = parts.join(' / ') || 'unknown';
-        renderPeerState();
-      };
-      mr.handle(app.payload);
     }
   }
 
@@ -9061,12 +8876,12 @@ function createPeerLink(side = null) {
 
     if (!state) return;
     if (state !== lastIceState) {
-      addActivity('conn', `ICE state: ${state}`);
+      addActivity('conn', `Connection: ${state}`);
       lastIceState = state;
       // It may go another way now, unless the browser only stopped looking for one.
       if (state !== 'completed') flow.forget();
     }
-    // Stage 36: without the server nothing can carry an ICE restart, so a connection that
+    // Without the server nothing can carry an ICE restart, so a connection that
     // failed is over now rather than once it has gone quiet. Before it opened, too: Firefox
     // gives up on a second device's attempt about five seconds after its code is shown when
     // it cannot reach the first device by the name that one gave, and the second device then
@@ -9075,7 +8890,7 @@ function createPeerLink(side = null) {
       if (state === 'failed') handleTransportEnded();
       return;
     }
-    // Stage 43: an attempt that failed before it opened goes on through Atonashi's relay.
+    // An attempt that failed before it opened goes on through Atonashi's relay.
     if (!transportOpen) {
       if (state === 'failed') {
         if (leads()) requestRelay('no direct route');
@@ -9087,7 +8902,7 @@ function createPeerLink(side = null) {
 
     // Attempt ICE restart if the connection looks unhealthy.
     if (state === 'failed') {
-      triggerIceRestart('ice failed').catch(() => {});
+      triggerIceRestart().catch(() => {});
       return;
     }
 
@@ -9099,19 +8914,19 @@ function createPeerLink(side = null) {
         if (!transport || transport.destroyed) return;
         if (!transport.pc) return;
         if (transport.pc.iceConnectionState !== 'disconnected') return;
-        triggerIceRestart('ice disconnected').catch(() => {});
+        triggerIceRestart().catch(() => {});
       }, 1500);
     }
   }
 
-  async function triggerIceRestart(reason) {
+  async function triggerIceRestart() {
     if (!leads()) return;
     if (restartInFlight) return;
     // Two guests go on once the other one can be told something again (sideIsHere).
     if (side && !side.here) return;
     if (!side && (!ws || ws.readyState !== WebSocket.OPEN)) {
       // Best-effort: try to regain signaling so ICE restart can happen.
-      addActivity('warn', `ICE restart deferred (${reason}): signaling unavailable`);
+      addActivity('warn', 'Looking for a way to the other device again once the server is back');
       scheduleSignalingReconnect();
       return;
     }
@@ -9120,7 +8935,7 @@ function createPeerLink(side = null) {
     // yet: the restart waits until it is (transport.onSignalingStable), as two cannot be under
     // way at once.
     if (transport.pc && transport.pc.signalingState !== 'stable') {
-      restartWaiting = reason;
+      restartWaiting = true;
       return;
     }
 
@@ -9133,20 +8948,22 @@ function createPeerLink(side = null) {
     try {
       const offer = await transport.createOffer({ iceRestart: true });
       signal({ sdp: offer });
-      addActivity('conn', `ICE restart triggered (${reason})`);
+      addActivity('conn', 'Looking for a way to the other device again');
       setStatus('Reconnecting…');
     } catch (err) {
       restartInFlight = false;
       if (E2E_STATE) E2E_STATE.restartInFlight = false;
-      addActivity('warn', `ICE restart failed (${reason})`);
+      addActivity('warn', 'Could not look for a way to the other device again');
       throw err;
     }
   }
 
+  /* ---------- Sending one file ---------- */
+
   async function startOutboundTransfer(entry, { weight, keying, markE2E = false, ledgerTransfer = null, resume = null, text = null, view = false, once = false } = {}) {
     const file = entry && entry.file ? entry.file : entry;
     if (!file) return false;
-    // A message, or since Stage 38 a photo to see once (Stage 45: or a video, a recording or
+    // A message, or a photo to see once (or a video, a recording or
     // a text, `view` saying which): shown on the other device, never kept there, and never
     // continued after a drop.
     const inline = text !== null || !!view;
@@ -9156,7 +8973,7 @@ function createPeerLink(side = null) {
     const displayName = getOutboundEntryDisplayName(entry && entry.file ? entry : { file });
     const totalBytes = Number(file.size) || 0;
 
-    // Stage 26: a resumed transfer is the same file (same id, same row) continuing from
+    // A resumed transfer is the same file (same id, same row) continuing from
     // the point the receiver confirmed. `sentBytes` below counts this transfer only; the
     // row shows the whole file.
     const fileId = resume && resume.fileId ? resume.fileId : createFileId();
@@ -9190,8 +9007,8 @@ function createPeerLink(side = null) {
     // The title says "Transferring…" from here on, as it does when a file comes in.
     renderStateStrip();
     addActivity('transfer', resume
-      ? `Outbound resume: ${displayName} from ${formatBytes(resumeFrom)} of ${formatBytes(totalBytes)}`
-      : `Outbound start: ${displayName} (${formatBytes(file.size || 0)})`);
+      ? `Continuing to send ${displayName}, from ${formatBytes(resumeFrom)} of ${formatBytes(totalBytes)}`
+      : `Sending: ${displayName} (${formatBytes(file.size || 0)})`);
     if (resume && E2E_STATE) {
       E2E_STATE.resumedOutboundCount = (E2E_STATE.resumedOutboundCount || 0) + 1;
       E2E_STATE.lastOutboundResumeOffset = resumeFrom;
@@ -9201,7 +9018,7 @@ function createPeerLink(side = null) {
         title: displayName,
         totalBytes: totalBytes || 0,
         state: 'sending',
-        detail: `Streaming ${displayName}`,
+        detail: `Sending ${displayName}`,
       });
     }
     let sentBytes = 0;
@@ -9217,7 +9034,7 @@ function createPeerLink(side = null) {
 
     // Reading a file runs ahead of a slow connection by megabytes. So the row, its speed and the
     // list in Advanced count what the other device confirms, where it confirms all it has as it
-    // goes (Stage 51), and elsewhere what was read.
+    // goes, and elsewhere what was read.
     const confirms = peerConfirmsAll();
     const showMoved = (moved) => {
       row.setBytes(resumeFrom + moved);
@@ -9292,7 +9109,7 @@ function createPeerLink(side = null) {
         },
       } : null),
       ...outboundWindow(inline),
-      // Stage 41: a message or a photo to see once is too small to hold back. Stage 49: through
+      // A message or a photo to see once is too small to hold back. Through
       // the relay, a file leaves a call or a screen its room.
       ...(inline ? null : { paused: !!holdText(), pace: { delay: (bytes) => Math.max(sendPace.delay(bytes), relayPace(transport)?.delay(bytes) ?? 0), get piece() { return relayPace(transport)?.piece; } } }),
       meta: {
@@ -9306,7 +9123,7 @@ function createPeerLink(side = null) {
         fid: fileId,
         ...(text !== null ? { kind: 'text', ...(once ? { once: true } : null) } : null),
         ...(view ? { kind: 'view', show: seenOnce } : null),
-        // Stage 33: the offer the other device accepted this file under.
+        // The offer the other device accepted this file under.
         ...(entry && entry.offerId ? { offer: entry.offerId } : null),
         ...(resume ? { off: resumeFrom, total: totalBytes } : null),
         ...(runNow && runNow.runId
@@ -9316,7 +9133,7 @@ function createPeerLink(side = null) {
     });
     activeSenders.add(localSender);
 
-    // Stage 41: held on either device, the sender waits and the row says why.
+    // Held on either device, the sender waits and the row says why.
     const showHold = () => {
       const by = holdText();
       localSender.setPaused(!!by);
@@ -9330,7 +9147,6 @@ function createPeerLink(side = null) {
     row.setCancel(() => {
       cancelled = true;
       row.setStatus('Stopping');
-      addActivity('warn', `Outbound cancel requested: ${displayName}`);
       if (ledgerTransfer) {
         updateTransferLedgerTransfer(ledgerTransfer, {
           state: 'cancelling',
@@ -9380,7 +9196,7 @@ function createPeerLink(side = null) {
         encrypted: !!keying,
         keyHolder,
         getSentBytes: () => sentBytes,
-        // Stage 26: enough to continue this file if the link drops before the receipt.
+        // Enough to continue this file if the link drops before the receipt.
         // A message is not continued after a drop; it is short enough to send again.
         resumeInfo: !inline ? { fileId, entry, totalBytes, weight, resumeFrom, peerToken } : null,
         seenOnce,
@@ -9391,7 +9207,6 @@ function createPeerLink(side = null) {
         },
         showHold: inline ? null : showHold,
       });
-      addActivity('transfer', `Outbound transfer id=${transferKey.slice(0, 8)} weight=${Math.max(1, Number(weight) || 1)}`);
     }
 
     try {
@@ -9404,7 +9219,7 @@ function createPeerLink(side = null) {
 
       if (cancelled) {
         showWhole('Cancelled');
-        addActivity('warn', `Outbound cancelled: ${displayName}`);
+        addActivity('warn', `Stopped: ${displayName}`);
         if (ledgerTransfer) {
           updateTransferLedgerTransfer(ledgerTransfer, {
             state: 'cancelled',
@@ -9429,7 +9244,7 @@ function createPeerLink(side = null) {
             const cur = outboundTransfers.get(transferKey);
             if (!cur) return;
             if (!cur.delivered) {
-              // Stage 41: a pause on either device holds the receipt back too. So does, on a slow
+              // A pause on either device holds the receipt back too. So does, on a slow
               // connection, all that is still on its way ahead of it.
               const wait = holdText() ? receiptTimeoutMs : Math.max(holdEndedAt, confirmedAt) + receiptTimeoutMs - performance.now();
               if (wait > 0) {
@@ -9450,22 +9265,21 @@ function createPeerLink(side = null) {
         updateTransferLedgerTransfer(ledgerTransfer, {
           state: awaitingReceipt ? 'awaiting-receipt' : 'sent',
           detail: awaitingReceipt
-            ? `Awaiting receiver receipt for ${displayName}`
+            ? `Waiting for the other device to confirm ${displayName}`
             : `Sent ${displayName}`,
         });
       }
       addActivity('transfer', awaitingReceipt
-        ? `Outbound sent: ${displayName} (awaiting receipt)`
-        : `Outbound sent: ${displayName}`);
+        ? `Sent: ${displayName}, waiting for the other device to confirm`
+        : `Sent: ${displayName}`);
       if (IS_E2E && E2E_STATE) E2E_STATE.sentDoneCount = (E2E_STATE.sentDoneCount || 0) + 1;
-      if (markE2E && E2E_STATE) E2E_STATE.sentDone = true;
       if (!inline) fingerprintOwn(fileId, file);
       return true;
     } catch (err) {
       const cancellationReason = String(localSender.cancelReason || '').trim();
-      const receiverCancelled = cancellationReason === 'Receiver cancelled transfer';
+      const receiverCancelled = cancellationReason === STOPPED_THERE;
 
-      // Stage 26: cut off by the link, not stopped by anybody. Keep what is needed to
+      // Cut off by the link, not stopped by anybody. Keep what is needed to
       // continue from the point the receiver confirmed, while this session lasts.
       if (!cancelled && !cancellationReason && localSender.linkLost && !inline
         && sessionEpoch === startSessionEpoch && activeRoomId) {
@@ -9492,13 +9306,13 @@ function createPeerLink(side = null) {
         row.setProgress(-1);
         row.setSpeed('');
         if (refusal) row.setOutcome(refusal.outcome, { warn: true });
-        addActivity('warn', `Outbound ${status}: ${displayName}`);
+        addActivity('warn', refusal ? `The other device did not take ${displayName}` : `Stopped: ${displayName}`);
         if (ledgerTransfer) {
           updateTransferLedgerTransfer(ledgerTransfer, {
             bytes: totalBytes || sentBytes,
             state,
             detail: receiverCancelled
-              ? `Receiver cancelled ${displayName}`
+              ? `The other device did not take ${displayName}`
               : `Cancelled ${displayName}`,
           });
         }
@@ -9514,13 +9328,12 @@ function createPeerLink(side = null) {
       row.setStatus(localSender.linkLost ? 'Not sent' : 'Failed');
       row.setSpeed('');
       if (localSender.linkLost) row.setOutcome(LINK_LOST_TEXT, { warn: true });
-      addActivity('warn', `Outbound aborted: ${displayName} (${err && err.message ? err.message : 'send failed'})`);
+      addActivity('warn', `Not sent: ${displayName} (${err && err.message ? err.message : 'send failed'})`);
       if (ledgerTransfer) {
         updateTransferLedgerTransfer(ledgerTransfer, {
           bytes: totalBytes || sentBytes,
           state: 'aborted',
-          detail: `Aborted ${displayName}`,
-          outcome: err && err.message ? err.message : 'send failed',
+          detail: `Not sent: ${displayName}`,
         });
       }
       if (IS_E2E && E2E_STATE) E2E_STATE.sentAbortCount = (E2E_STATE.sentAbortCount || 0) + 1;
@@ -9542,7 +9355,7 @@ function createPeerLink(side = null) {
     }
   }
 
-  /* ---------- Resume after a dropped connection (Stage 26) ---------- */
+  /* ---------- Going on after a dropped connection ---------- */
 
   function peerSupportsResume() {
     return peerSupportsFeature(peerCapabilities, FEATURE_RESUME);
@@ -9585,8 +9398,7 @@ function createPeerLink(side = null) {
         detail: `Paused at ${pct}%: waiting for the connection`,
       });
     }
-    addActivity('transfer', `Outbound paused at ${formatBytes(rec.offset)} of ${formatBytes(total)} (connection lost)`);
-    if (E2E_STATE) E2E_STATE.outboundResumablesCount = outboundResumables.size;
+    addActivity('transfer', `Sending paused at ${formatBytes(rec.offset)} of ${formatBytes(total)}: connection lost`);
     updateSendButton();
   }
 
@@ -9595,7 +9407,6 @@ function createPeerLink(side = null) {
     if (!rec) return;
     outboundResumables.delete(fileId);
     settleDroppedResumable(rec, why);
-    if (E2E_STATE) E2E_STATE.outboundResumablesCount = outboundResumables.size;
     renderStateStrip();
   }
 
@@ -9637,7 +9448,7 @@ function createPeerLink(side = null) {
 
   function resumeInterruptedNow() {
     if (!transportOpen || !getSendGateState({ ignoreFiles: true }).enabled) return;
-    // Stage 33: offers not answered before the drop are offered again first.
+    // Offers not answered before the drop are offered again first.
     resendOutboundOffers();
     if (outboundResumables.size === 0) return;
     if (!peerSupportsResume()) {
@@ -9648,7 +9459,6 @@ function createPeerLink(side = null) {
     const keying = linkKeying();
     const records = Array.from(outboundResumables.values());
     outboundResumables.clear();
-    if (E2E_STATE) E2E_STATE.outboundResumablesCount = 0;
 
     // Only for the device they were sent to. Whoever else has joined the room in the
     // meantime gets nothing that was not sent to them on purpose.
@@ -9656,7 +9466,6 @@ function createPeerLink(side = null) {
     const otherDevice = records.filter((rec) => !sameDevice.includes(rec));
     for (const rec of otherDevice) settleDroppedResumable(rec, 'different');
     if (otherDevice.length > 0) {
-      if (E2E_STATE) E2E_STATE.resumeDroppedDifferent = (E2E_STATE.resumeDroppedDifferent || 0) + otherDevice.length;
       showNotice({
         tone: 'warn',
         title: 'A different device connected',
@@ -9665,7 +9474,7 @@ function createPeerLink(side = null) {
       renderStateStrip();
     }
     if (sameDevice.length === 0) return;
-    addActivity('transfer', `Continuing ${sameDevice.length} interrupted transfer(s)`);
+    addActivity('transfer', `Continuing after the break: ${countOf(sameDevice.length, 'transfer')}`);
 
     for (const rec of sameDevice) {
       if (rec.expiryTimer) {
@@ -9699,6 +9508,8 @@ function createPeerLink(side = null) {
       }, 0);
     }
   }
+
+  /* ---------- A few files at a time ---------- */
 
   // Resolves with a token once a slot is free, or with null if the connection the file
   // was queued for has gone in the meantime.
@@ -9750,8 +9561,8 @@ function createPeerLink(side = null) {
       totalBytes,
       title: buildOutboundBatchTitle(files, source),
       detail: source === 'folder'
-        ? `Streaming folder payloads${batchRoot ? ` from ${batchRoot}` : ''}`
-        : `Streaming ${files.length} file payload${files.length === 1 ? '' : 's'}`,
+        ? (batchRoot ? `Sending the folder ${batchRoot}` : 'Sending a folder')
+        : (files.length === 1 ? 'Sending 1 file' : `Sending ${files.length} files`),
     });
 
     // Start transfers on a new task so the click handler returns immediately,
@@ -9814,6 +9625,8 @@ function createPeerLink(side = null) {
     setStatus(fail === 0 ? 'Sent' : `${ok} sent, ${fail} not sent`);
   }
 
+  /* ---------- Asking before a batch goes ---------- */
+
   function peerSupportsOffers() {
     return peerSupportsFeature(peerCapabilities, FEATURE_OFFER);
   }
@@ -9873,7 +9686,6 @@ function createPeerLink(side = null) {
       renderStateStrip();
     }, OFFER_ROW_DELAY_MS);
     setStatus(entries.length === 1 ? 'Asking the other device to accept 1 file' : `Asking the other device to accept ${entries.length} files`);
-    addActivity('transfer', `Offering ${entries.length} file(s) (${formatBytes(offer.totalBytes)})`);
     if (E2E_STATE) E2E_STATE.offersMade = (E2E_STATE.offersMade || 0) + 1;
     renderStateStrip();
 
@@ -9963,7 +9775,7 @@ function createPeerLink(side = null) {
         offer.resend = true;
         return;
       }
-      const refused = sender.cancelReason === 'Receiver cancelled transfer';
+      const refused = sender.cancelReason === STOPPED_THERE;
       settleOutboundOffer(offer, refused && sender.peerAbortReason === 'busy' ? 'busy' : 'failed');
     } finally {
       if (offer.sender === sender) offer.sender = null;
@@ -9983,7 +9795,7 @@ function createPeerLink(side = null) {
     if (entry.sender) {
       // Refused while still arriving: deliverOffer() settles it once the sender stops.
       entry.sender.peerAbortReason = answer;
-      try { entry.sender.cancel('Receiver cancelled transfer', { notifyPeer: false }); } catch {}
+      try { entry.sender.cancel(STOPPED_THERE, { notifyPeer: false }); } catch {}
       return;
     }
     settleOutboundOffer(offer, answer === 'declined' || answer === 'busy' ? answer : 'failed');
@@ -10001,7 +9813,7 @@ function createPeerLink(side = null) {
       offer.rowTimer = null;
     }
     offer.row.destroy();
-    addActivity('transfer', `Offer accepted: ${offer.entries.length} file(s)`);
+    addActivity('transfer', `The other device takes ${countOf(offer.entries.length, 'file')}`);
     if (E2E_STATE) E2E_STATE.lastOfferOutcome = 'accepted';
     // Test-only: send other files than the ones accepted, to check they are refused.
     const swap = IS_E2E && Array.isArray(window.__e2eOfferSwap) ? window.__e2eOfferSwap.map((file) => ({ file })) : null;
@@ -10026,7 +9838,6 @@ function createPeerLink(side = null) {
     row.setCancel(null);
     row.setStatus(text.status);
     row.setOutcome(text.outcome, { warn: why !== 'withdrawn' });
-    addActivity(why === 'withdrawn' ? 'transfer' : 'warn', `Offer not sent (${why})`);
     if (E2E_STATE) E2E_STATE.lastOfferOutcome = why;
     setStatus(text.status === 'Declined' ? 'The other device declined the files' : text.outcome);
     renderStateStrip();
@@ -10075,7 +9886,7 @@ function createPeerLink(side = null) {
     }
   }
 
-  /* Receiving: show the offer, take the answer, and keep to it. */
+  /* ---------- Being asked ---------- */
 
   // An offer read in full. Offered again after the connection came back, it is answered as
   // before; otherwise it is shown, or taken at once when this device does not ask.
@@ -10104,7 +9915,7 @@ function createPeerLink(side = null) {
     if (strayAborts.includes(transferKey)) return;
     if (countPendingInboundOffers() >= OFFER_PENDING_MAX) {
       reply({ status: 'abort', reason: 'busy' }).catch(() => {});
-      addActivity('warn', 'Refused an offer: too many waiting for an answer');
+      addActivity('warn', 'More files were offered than can wait for an answer');
       return;
     }
 
@@ -10122,7 +9933,6 @@ function createPeerLink(side = null) {
     };
     inboundOffers.set(id, rec);
     inboundOfferByTransfer.set(transferKey, id);
-    addActivity('transfer', `Offer of ${offer.count} file(s) (${formatBytes(offer.totalBytes)})`);
     if (E2E_STATE) E2E_STATE.offersReceived = (E2E_STATE.offersReceived || 0) + 1;
     if (!askEachBatch && localReady) {
       acceptInboundOffer(rec);
@@ -10137,7 +9947,7 @@ function createPeerLink(side = null) {
     const files = offer.files.map((f) => ({ label: inboundFileName(f.name, f.path) || 'Unnamed file', size: f.size }));
     const row = addTransferRow({ direction: 'in', title: describeOfferTitle(offer.count, files[0] && files[0].label), device: api, ours: offer.count !== 1 });
     rec.row = row;
-    // Stage 38: a name made to look like something it is not is told before anything comes.
+    // A name made to look like something it is not is told before anything comes.
     const disguised = offer.files.map((f) => checkReceivedFile(f.name)).filter(Boolean);
     rec.careful = describeDisguisedOffer(disguised);
     rec.named = disguised.length === 1;
@@ -10150,10 +9960,7 @@ function createPeerLink(side = null) {
     renderInboundOfferChoices(rec);
     row.setAwaited('Files to accept or decline', { answer: true });
     setStatus(offer.count === 1 ? 'The other device wants to send a file' : `The other device wants to send ${offer.count} files`);
-    if (E2E_STATE) {
-      E2E_STATE.offersShown = (E2E_STATE.offersShown || 0) + 1;
-      E2E_STATE.lastOfferShown = { count: offer.count, totalBytes: offer.totalBytes, names: files.map((f) => f.label), thumbs: offer.thumbs.length };
-    }
+    if (E2E_STATE) E2E_STATE.offersShown = (E2E_STATE.offersShown || 0) + 1;
     renderStateStrip();
   }
 
@@ -10217,7 +10024,6 @@ function createPeerLink(side = null) {
     rec.state = 'accepted';
     rec.admission = new OfferAdmission(rec.offer, inboundFileName);
     rec.offer = null;
-    addActivity('transfer', 'Accepted an offer');
     if (E2E_STATE) E2E_STATE.offersAccepted = (E2E_STATE.offersAccepted || 0) + 1;
     if (transportOpen && !rec.away) {
       rec.reply({ status: 'ok', sink: 'accepted', bytes: 0 }).catch(() => {});
@@ -10245,7 +10051,6 @@ function createPeerLink(side = null) {
       rec.row.setStatus('Declined');
       rec.row.setOutcome('Nothing was sent to this device.', {});
     }
-    addActivity('transfer', 'Declined an offer');
     if (E2E_STATE) E2E_STATE.offersDeclined = (E2E_STATE.offersDeclined || 0) + 1;
     setStatus('Declined');
     renderStateStrip();
@@ -10267,7 +10072,7 @@ function createPeerLink(side = null) {
       rec.row.setStatus(wasPending ? 'Withdrawn' : 'Not sent');
       rec.row.setOutcome(text, {});
     }
-    addActivity('transfer', 'An offer was withdrawn');
+    addActivity('transfer', 'The files are no longer offered');
     if (E2E_STATE) E2E_STATE.offersWithdrawn = (E2E_STATE.offersWithdrawn || 0) + 1;
     renderStateStrip();
   }
@@ -10360,7 +10165,7 @@ function createPeerLink(side = null) {
     legacyRefusalNoticeShown = false;
   }
 
-  /* ---------- Receiver ---------- */
+  /* ---------- Receiving ---------- */
 
   function initReceiver() {
     if (!transport) return;
@@ -10394,7 +10199,7 @@ function createPeerLink(side = null) {
     // at once) is aborted so the sender does not wait for it.
     let limitNoticeShown = false;
     sessionManager.onRefuse = (transferId, reason) => {
-      addActivity('warn', `Refused inbound transfer ${hexId(transferId).slice(0, 8)} (${reason})`);
+      addActivity('warn', `Did not take a transfer: ${NOT_TAKEN_TEXT[reason]}`);
       if (E2E_STATE) E2E_STATE.refusedInboundCount = (E2E_STATE.refusedInboundCount || 0) + 1;
       sendPeerAbort(transferId);
       if (reason === 'connection_limit' && !limitNoticeShown) {
@@ -10415,6 +10220,8 @@ function createPeerLink(side = null) {
     receiver.start();
   }
 
+  /* ---------- Taking up a file where it stopped ---------- */
+
   function keepInboundPartial(partial) {
     // Bounded: the oldest is let go of first.
     if (inboundPartials.size >= MAX_INBOUND_PARTIALS) {
@@ -10434,7 +10241,7 @@ function createPeerLink(side = null) {
       state: 'interrupted',
       detail: `Paused at ${pct}%: waiting for the connection`,
     });
-    addActivity('transfer', `Inbound paused at ${formatBytes(partial.writtenBytes)} of ${formatBytes(partial.totalBytes)} (connection lost)`);
+    addActivity('transfer', `Receiving paused at ${formatBytes(partial.writtenBytes)} of ${formatBytes(partial.totalBytes)}: connection lost`);
     if (E2E_STATE) E2E_STATE.inboundPartialsKept = (E2E_STATE.inboundPartialsKept || 0) + 1;
     renderStateStrip();
   }
@@ -10521,7 +10328,6 @@ function createPeerLink(side = null) {
       if (left <= 0) return null;
       if (E2E_STATE) E2E_STATE.inboundAttemptWaits = (E2E_STATE.inboundAttemptWaits || 0) + 1;
       let timer = null;
-      // eslint-disable-next-line no-await-in-loop
       await Promise.race([
         earlier.settled,
         new Promise((resolve) => { timer = setTimeout(resolve, left); }),
@@ -10550,8 +10356,9 @@ function createPeerLink(side = null) {
     peerLeftDeliberately = false;
     peerSessionToken = '';
     peerMarker = '';
-    if (E2E_STATE) E2E_STATE.outboundResumablesCount = 0;
   }
+
+  /* ---------- One file coming in ---------- */
 
   async function handleIncomingSession(session) {
     if (IS_E2E && E2E_STATE && Array.isArray(E2E_STATE.sessionWeakRefs) && typeof WeakRef !== 'undefined') {
@@ -10562,7 +10369,7 @@ function createPeerLink(side = null) {
     // At once: how long this takes tells the other device how long the road is (client/flow.js).
     if (peerConfirmsAll() && !transport.relay) sendFlowAck(session.transferId, 0);
 
-    // Shown once its metadata says what it is: an offer gets no row of its own (Stage 33).
+    // Shown once its metadata says what it is: an offer gets no row of its own.
     let row = addTransferRow({
       direction: 'in',
       title: id,
@@ -10574,46 +10381,43 @@ function createPeerLink(side = null) {
       source: 'incoming',
       count: 1,
       totalBytes: 0,
-      title: `Inbound transfer · ${id.slice(0, 8)}`,
-      detail: 'Waiting for metadata and destination policy',
+      title: id.slice(0, 8),
+      detail: 'Waiting for its name and size',
     });
     let ledgerTransfer = createTransferLedgerTransfer(ledgerEntry, {
-      title: id,
+      title: id.slice(0, 8),
       totalBytes: 0,
       state: 'receiving',
     });
     row.setStatus('Receiving');
     const { mode } = getReceiveDestinationState();
     row.setOutcome(describeReceiveDestination(), { warn: mode === 'discard', ok: mode === 'saved', named: mode === 'saved' });
-    addActivity('transfer', `Inbound start: ${id.slice(0, 8)}`);
+    // What the lists call it: its name, once that is known.
+    const nameNow = () => (ledgerTransfer ? ledgerTransfer.title : id.slice(0, 8));
 
     if (!capabilitiesCompatible) {
-      const reason = compatibilityReason || 'Protocol incompatible with peer';
       row.reveal();
       row.setStatus('Failed · the two devices run different versions');
       updateTransferLedgerTransfer(ledgerTransfer, {
         state: 'blocked',
-        detail: `Blocked ${id.slice(0, 8)}: ${reason}`,
-        outcome: reason,
+        detail: `Not taken: ${compatibilityReason}`,
       });
-      addActivity('warn', `Inbound blocked for ${id.slice(0, 8)}: ${reason}`);
+      addActivity('warn', `Did not take a transfer: ${compatibilityReason}`);
       setStatus(VERSIONS_DIFFER);
       sendPeerAbort(session.transferId);
       return;
     }
 
-    // Stage 33: nothing comes in from a device whose join code is not checked yet, nor,
-    // since Stage 38, from one whose invite link is not.
+    // Nothing comes in from a device whose join code or invite link is not checked yet.
     const unchecked = heldSecret();
     if (unchecked) {
-      const what = unchecked.kind === 'code' ? 'join code' : 'invite link';
+      const why = unchecked.kind === 'code' ? 'the join code is not checked yet' : 'the invite link is not checked yet';
       row.destroy();
       updateTransferLedgerTransfer(ledgerTransfer, {
         state: 'blocked',
-        detail: `Blocked ${id.slice(0, 8)}: the ${what} is not checked yet`,
-        outcome: `${what} not checked`,
+        detail: `Not taken: ${why}`,
       });
-      addActivity('warn', `Inbound blocked for ${id.slice(0, 8)}: the ${what} is not checked yet`);
+      addActivity('warn', `Did not take a transfer: ${why}`);
       sendPeerAbort(session.transferId);
       return;
     }
@@ -10624,10 +10428,9 @@ function createPeerLink(side = null) {
       row.setStatus('Failed');
       updateTransferLedgerTransfer(ledgerTransfer, {
         state: 'aborted',
-        detail: `Inbound stream unavailable for ${id.slice(0, 8)}`,
-        outcome: 'stream unavailable',
+        detail: 'Could not read what the other device sent',
       });
-      addActivity('warn', `Inbound aborted before stream open: ${id.slice(0, 8)}`);
+      addActivity('warn', 'Could not read what the other device sent');
       return;
     }
 
@@ -10643,7 +10446,7 @@ function createPeerLink(side = null) {
     let discard = false;
     let aesKey = null;
     let chunkIndex = 0;
-    // Stage 22: tell the sender how far this side has actually consumed, but
+    // Tell the sender how far this side has actually consumed, but
     // only if it advertised support (an older peer would reject the frame type).
     const ackFlow = peerSupportsFlowControl();
     const { relay } = transport;
@@ -10663,7 +10466,7 @@ function createPeerLink(side = null) {
       if (abortSignaled) return;
       abortSignaled = true;
       sendPeerAbort(session.transferId);
-      addActivity('warn', `Sent abort for inbound ${id.slice(0, 8)}`);
+      addActivity('warn', `Told the other device to stop sending ${nameNow()}`);
     };
 
     const DEFAULT_NAME = `atonashi-${id}.bin`;
@@ -10679,30 +10482,30 @@ function createPeerLink(side = null) {
     // The file this transfer created in the receive folder, until it is complete.
     let createdTarget = null;
 
-    // Stage 26: which file this is, and where this transfer starts in it.
+    // Which file this is, and where this transfer starts in it.
     let resumeFields = null;
     // The run this file belongs to, as the sender stated it (client/tally.js).
     let metaRun = null;
-    // Stage 32: a message is collected here and shown, never written anywhere. Stage 33: so
+    // A message is collected here and shown, never written anywhere. So
     // is an offer, which is then asked about.
     let isText = false;
     let offerKind = false;
     let offerId = '';
-    // Stage 38: a message to read once, or a photo to see once, and the bytes held for it.
+    // A message to read once, or a photo to see once, and the bytes held for it.
     let textOnce = false;
     let isSeenOnce = false;
-    // Stage 45: what the sender says it is, for its row while it arrives; the bytes decide.
+    // What the sender says it is, for its row while it arrives; the bytes decide.
     let viewHint = 'photo';
     let seenOnceReserved = 0;
     let seenOnceKept = false;
-    // Stage 38: what the file really is, from its name and first bytes (client/file-check.js).
+    // What the file really is, from its name and first bytes (client/file-check.js).
     let disguise = null;
     let disguiseChecked = false;
     let inlineParts = null;
     let inlinePending = 0;
     let inlineLimit = 0;
     let inlineError = '';
-    // Stage 33: what a file's metadata says it is, and the offer it was accepted under.
+    // What a file's metadata says it is, and the offer it was accepted under.
     let fileName = null;
     let filePath = null;
     let fileOfferId = '';
@@ -10714,7 +10517,7 @@ function createPeerLink(side = null) {
     let keptAsPartial = false;
     let alreadyComplete = null;
     let inboundAttempt = null;
-    // Stage 41: shows a pause on this file's row while it is coming in.
+    // Shows a pause on this file's row while it is coming in.
     let showHold = null;
     const sessionEpochAtStart = sessionEpoch;
 
@@ -10774,7 +10577,7 @@ function createPeerLink(side = null) {
       const displayName = safePath || safeName;
       if (displayName) {
         row.setTitle(displayName);
-        ledgerEntry.title = `Inbound transfer · ${displayName}`;
+        ledgerEntry.title = displayName;
         updateTransferLedgerTransfer(ledgerTransfer, {
           title: displayName,
           detail: `Receiving ${displayName}`,
@@ -10820,21 +10623,25 @@ function createPeerLink(side = null) {
         isText = true;
         textOnce = obj.once === true;
         row.setTitle('Message', { ours: true });
-        updateTransferLedgerTransfer(ledgerTransfer, { ours: true });
+        ledgerEntry.source = 'text';
+        ledgerEntry.title = 'Message';
+        updateTransferLedgerTransfer(ledgerTransfer, { ours: true, title: 'Message' });
         resumeFields = null;
         metaRun = null;
       } else if (obj.kind === 'view') {
-        // Stage 38: a photo to see once, held in this tab until it is seen, and only so much.
-        // Stage 45: or a video, a recording or a text.
+        // A photo to see once, held in this tab until it is seen, and only so much.
+        // Or a video, a recording or a text.
         if (VIEW_LIMITS[obj.show]) viewHint = obj.show;
         if (expectedBytes === null || expectedBytes > VIEW_LIMITS[viewHint]) throw new Error('Too large to see once');
         if (!reserveSeenOnce(expectedBytes)) throw new Error('Too much waiting to be seen');
         seenOnceReserved = expectedBytes;
         isSeenOnce = true;
+        ledgerEntry.title = VIEW_LEDGER_TITLES[viewHint];
+        updateTransferLedgerTransfer(ledgerTransfer, { ours: true, title: VIEW_LEDGER_TITLES[viewHint] });
         resumeFields = null;
         metaRun = null;
       } else if (obj.kind === 'offer') {
-        // Stage 33: neither does an offer.
+        // Neither does an offer.
         offerKind = true;
         if (!isFileId(obj.offer) || expectedBytes === null || expectedBytes > OFFER_MAX_BYTES) throw new Error('Offer unreadable');
         offerId = obj.offer;
@@ -10861,10 +10668,9 @@ function createPeerLink(side = null) {
     const onInboundCancel = () => {
       cancelled = true;
       row.setStatus('Stopping');
-      addActivity('warn', `Inbound cancel requested: ${id.slice(0, 8)}`);
       updateTransferLedgerTransfer(ledgerTransfer, {
         state: 'cancelling',
-        detail: `Cancelling ${(ledgerTransfer && ledgerTransfer.title) || id.slice(0, 8)}`,
+        detail: `Cancelling ${nameNow()}`,
       });
       signalAbortOnce();
       try {
@@ -10896,14 +10702,14 @@ function createPeerLink(side = null) {
       await applyMeta();
 
       if (offerKind) {
-        // Stage 33: an offer is a question for this device, not a transfer.
+        // An offer is a question for this device, not a transfer.
         row.destroy();
         dropTransferLedgerEntry(ledgerEntry);
         row = SILENT_ROW;
         ledgerTransfer = null;
       } else {
         row.reveal();
-        // Stage 33: a file is taken only as part of a batch this device accepted.
+        // A file is taken only as part of a batch this device accepted.
         const wholeSize = resumeFields && Number.isSafeInteger(resumeFields.total) ? resumeFields.total : expectedBytes;
         if (isSeenOnce) row.setTitle(VIEW_WORDS[viewHint].waiting, { ours: true });
         if (!isText && !isSeenOnce && !admitInboundFile({
@@ -10917,7 +10723,7 @@ function createPeerLink(side = null) {
         }
       }
 
-      // Stage 26: an earlier attempt at this same file may still be finishing here. Let it,
+      // An earlier attempt at this same file may still be finishing here. Let it,
       // before deciding what this transfer is: decided any sooner, a continuation would be
       // refused, or saved as a second copy, while the first attempt completes the file.
       if (resumeFields) {
@@ -10926,7 +10732,7 @@ function createPeerLink(side = null) {
         if (!inboundAttempt) throw new ResumeRefusedError();
       }
 
-      // Stage 26: the rest of a file that was cut off, a file this device already has, or
+      // The rest of a file that was cut off, a file this device already has, or
       // a new file (client/resume.js).
       const resumePlan = planInboundResume(resumeFields, {
         partial: resumeFields ? (inboundPartials.get(resumeFields.fileId) || null) : null,
@@ -10985,7 +10791,7 @@ function createPeerLink(side = null) {
           state: 'receiving',
           detail: `Resumed at ${formatBytes(baseOffset)}`,
         });
-        addActivity('transfer', `Inbound resume: ${outputRelativePath || outputName} from ${formatBytes(baseOffset)}`);
+        addActivity('transfer', `Continuing to receive ${outputRelativePath || outputName}, from ${formatBytes(baseOffset)}`);
         if (E2E_STATE) {
           E2E_STATE.resumedInboundCount = (E2E_STATE.resumedInboundCount || 0) + 1;
           E2E_STATE.lastResumeOffset = baseOffset;
@@ -10996,6 +10802,7 @@ function createPeerLink(side = null) {
         if (resumeFields && !isText && !offerKind) watchFingerprint(resumeFields.fileId, row);
         outputName = saveName || DEFAULT_NAME;
         outputRelativePath = saveRelativePath || outputName;
+        if (!isText && !offerKind && !isSeenOnce) addActivity('transfer', `Receiving: ${outputRelativePath}`);
 
         if (isText || offerKind || isSeenOnce) {
           // Shown whatever this device chose for files: nothing is saved.
@@ -11061,7 +10868,7 @@ function createPeerLink(side = null) {
 
       const modeNote = sinkMode !== 'download' && discard ? ' · test mode' : '';
 
-      // Stage 41: held on either device, the row says why. A message, an offer or a photo to
+      // Held on either device, the row says why. A message, an offer or a photo to
       // see once is never held.
       const holdable = !inlineParts;
       if (holdable) {
@@ -11105,7 +10912,7 @@ function createPeerLink(side = null) {
           if (bps > 0) row.setSpeed(`${formatBytes(bps)}/s`);
         }
 
-        // Stage 38: from its first bytes on, what the file really is.
+        // From its first bytes on, what the file really is.
         if (!disguiseChecked && !inlineParts && baseOffset === 0) {
           disguiseChecked = true;
           disguise = checkReceivedFile(fileName, out.subarray(0, HEAD_BYTES));
@@ -11141,7 +10948,6 @@ function createPeerLink(side = null) {
           // Test-only slow consumer simulation. With flow control negotiated the
           // sender is paced to this rate; without it the bounded receive queue
           // overflows and the transfer aborts by design.
-          // eslint-disable-next-line no-await-in-loop
           await new Promise((r) => setTimeout(r, E2E_RECV_DELAY_MS));
         }
 
@@ -11151,20 +10957,17 @@ function createPeerLink(side = null) {
           ackConsumed(now);
         }
 
-        // Stage 41: the speed limit, and a pause on this device, slow down what this side
+        // The speed limit, and a pause on this device, slow down what this side
         // takes in, and the flow window carries that back to the sender. Without the window
         // the sender would not slow down and the receive queue would overflow.
         if (ackFlow && holdable) {
           const wait = receivePace.delay(out.byteLength);
-          // eslint-disable-next-line no-await-in-loop
           if (wait > 0) await new Promise((resolve) => { setTimeout(resolve, wait); });
           const held = untilUnpaused();
           // Stopped or cut off while paused: the read below says which.
-          // eslint-disable-next-line no-await-in-loop
           if (held) await Promise.race([held, reader.closed.then(() => {}, () => {})]);
         }
 
-        // eslint-disable-next-line no-await-in-loop
         next = await reader.read();
       }
       ackAll();
@@ -11197,18 +11000,18 @@ function createPeerLink(side = null) {
         row.setProgress(-1);
         row.setSpeed('');
         row.setOutcome('Stopped before the file was complete. Nothing partial was kept.', { warn: true });
-        addActivity('warn', `Inbound cancelled: ${id.slice(0, 8)}`);
+        addActivity('warn', `Stopped: ${nameNow()}`);
         updateTransferLedgerTransfer(ledgerTransfer, {
           bytes: baseOffset + bytes,
           state: 'cancelled',
-          detail: `Cancelled ${(ledgerTransfer && ledgerTransfer.title) || id.slice(0, 8)}`,
+          detail: `Cancelled ${nameNow()}`,
         });
         return;
       }
 
       if (alreadyComplete) {
         sendReceiptOnce({ status: 'ok', sink: alreadyComplete.sink, bytes }).catch(() => {});
-        addActivity('receipt', `Confirmed again a file that was already complete (${id.slice(0, 8)})`);
+        addActivity('receipt', 'Confirmed again a file that was already complete');
         return;
       }
 
@@ -11232,11 +11035,9 @@ function createPeerLink(side = null) {
         updateTransferLedgerTransfer(ledgerTransfer, {
           bytes,
           state: 'received-text',
-          sink: 'shown',
           detail: VIEW_LEDGER_TITLES[shown.kind],
-          outcome: VIEW_LEDGER_TITLES[shown.kind],
         });
-        addActivity('transfer', `Inbound: ${VIEW_LEDGER_TITLES[shown.kind]} (${formatBytes(bytes)})`);
+        addActivity('transfer', `Received: ${VIEW_LEDGER_TITLES[shown.kind]} (${formatBytes(bytes)})`);
         sessionFinishedTransfers += 1;
         sendReceiptOnce({ status: 'ok', sink: 'shown', bytes }).catch(() => {});
         return;
@@ -11251,11 +11052,9 @@ function createPeerLink(side = null) {
         updateTransferLedgerTransfer(ledgerTransfer, {
           bytes,
           state: 'received-text',
-          sink: 'shown',
           detail: textOnce ? 'Message to read once' : 'Message shown',
-          outcome: textOnce ? 'Message to read once' : 'Message shown',
         });
-        addActivity('transfer', `Inbound message (${formatBytes(bytes)})`);
+        addActivity('transfer', `Received a message (${formatBytes(bytes)})`);
         sessionFinishedTransfers += 1;
         sendReceiptOnce({ status: 'ok', sink: 'shown', bytes }).catch(() => {});
         if (E2E_STATE && !textOnce) E2E_STATE.receivedMessages = [...(E2E_STATE.receivedMessages || []), text];
@@ -11266,25 +11065,23 @@ function createPeerLink(side = null) {
       if (!disguiseChecked) disguise = checkReceivedFile(fileName);
       const finalLabel = outputRelativePath || outputName;
       const receiptSink = sinkMode === 'download' ? 'download' : (discard ? 'discarded' : 'saved');
-      let outcomeText = discard
-        ? `discarded -> ${finalLabel}`
-        : `saved -> ${buildReceiveDestinationPath(finalLabel)}`;
+      let outcomeText = discard ? 'Checked, not kept' : `Saved to ${buildReceiveDestinationPath(finalLabel)}`;
 
       if (sinkMode === 'download') {
         const held = memorySink.finish(metaType);
         memorySink = null;
         const downloadName = sanitizeFileName(getTransferPathBasename(finalLabel) || finalLabel) || DEFAULT_NAME;
         if (resumeFields) fingerprintOwn(resumeFields.fileId, held.blob);
-        // Stage 41: a file that is not what its name says is never zipped: it waits for
+        // A file that is not what its name says is never zipped: it waits for
         // "Save anyway" on its own row.
         if (!disguise && holdForZip(metaRun, { path: finalLabel, name: downloadName, held, row })) {
           if (canPreview(metaType, bytes)) row.setThumbnail(held.blob);
-          outcomeText = `held for zip -> ${downloadName}`;
+          outcomeText = 'Goes into one zip';
         } else {
           const offered = offerHeldDownload(row, held, downloadName, { hold: !!disguise });
           if (!offered) throw new Error('Could not hand the file to the browser');
           if (canPreview(metaType, bytes)) row.setThumbnail(offered.url);
-          outcomeText = `${disguise ? 'held' : 'downloaded'} -> ${downloadName}`;
+          outcomeText = disguise ? 'Held back: its name says something else' : 'Downloaded';
           // Received in full; whether the browser has saved it is for the line below to say.
           row.setStatus('Received');
           row.setOutcome(DOWNLOAD_STARTED_TEXT, { ok: true });
@@ -11302,9 +11099,7 @@ function createPeerLink(side = null) {
       updateTransferLedgerTransfer(ledgerTransfer, {
         bytes: baseOffset + bytes,
         state: sinkMode === 'download' ? 'received-download' : (discard ? 'received-discarded' : 'received-saved'),
-        sink: receiptSink,
         detail: outcomeText,
-        outcome: outcomeText,
       });
       if (sinkMode !== 'download') {
         row.setOutcome(
@@ -11315,7 +11110,7 @@ function createPeerLink(side = null) {
         );
       }
       if (disguise) warnDisguised(row, disguise, sinkMode === 'download' ? 'held' : (discard ? 'discarded' : 'saved'));
-      addActivity('transfer', `Inbound complete: ${finalLabel} (${formatBytes(baseOffset + bytes)}) [${outcomeText}]`);
+      addActivity('transfer', `Received: ${finalLabel} (${formatBytes(baseOffset + bytes)}) · ${outcomeText}`);
       if (totalExpected && totalExpected > 0) row.setProgress(100);
       row.setSpeed('');
       sessionFinishedTransfers += 1;
@@ -11333,7 +11128,7 @@ function createPeerLink(side = null) {
       if (E2E_STATE) E2E_STATE.lastInboundOutcome = outcomeText;
     } catch (err) {
       if (offerKind) {
-        // Stage 33: an offer that cannot be read is refused whole, and leaves no row.
+        // An offer that cannot be read is refused whole, and leaves no row.
         row.destroy();
         dropTransferLedgerEntry(ledgerEntry);
         try {
@@ -11344,7 +11139,7 @@ function createPeerLink(side = null) {
           signalAbortOnce();
           if (E2E_STATE) E2E_STATE.offersRefused = (E2E_STATE.offersRefused || 0) + 1;
         }
-        addActivity('warn', `Offer ${id.slice(0, 8)} not read (${err && err.message ? err.message : 'failed'})`);
+        addActivity('warn', `Could not read what the other device offered (${err && err.message ? err.message : 'failed'})`);
         return;
       }
       row.reveal();
@@ -11352,7 +11147,7 @@ function createPeerLink(side = null) {
       const cutOffByLink = !cancelled && isLinkLossError(err)
         && sessionEpoch === sessionEpochAtStart && !!activeRoomId;
 
-      // Stage 26: cut off before anything of this transfer was stored (or while re-reading a
+      // Cut off before anything of this transfer was stored (or while re-reading a
       // file this device already has). Nothing to keep and nothing to report: once the
       // devices are connected again the sender starts it again.
       if (cutOffByLink && (alreadyComplete || (!targetReady && !writable && !memorySink && !createdTarget))) {
@@ -11360,11 +11155,11 @@ function createPeerLink(side = null) {
           row.destroy();
           dropTransferLedgerEntry(ledgerEntry);
         }
-        addActivity('transfer', `Inbound ${id.slice(0, 8)} cut off before it started`);
+        addActivity('transfer', 'Cut off before it started; it begins again with the connection');
         return;
       }
 
-      // Stage 26: cut off by the link, not stopped by anybody. Keep the file open in this
+      // Cut off by the link, not stopped by anybody. Keep the file open in this
       // tab so the sender can continue it once the connection is back.
       if (cutOffByLink && targetReady && resumeFields) {
         keepInboundPartial({
@@ -11468,14 +11263,13 @@ function createPeerLink(side = null) {
       if (refused && E2E_STATE) E2E_STATE.resumeRefusedCount = (E2E_STATE.resumeRefusedCount || 0) + 1;
       if (notAccepted && E2E_STATE) E2E_STATE.notAcceptedCount = (E2E_STATE.notAcceptedCount || 0) + 1;
       if (E2E_STATE && !cancelled) E2E_STATE.lastInboundOutcome = 'inbound aborted';
-      const ledgerLabel = (ledgerTransfer && ledgerTransfer.title) || id.slice(0, 8);
+      const why = err && err.message ? err.message : 'receive failed';
       updateTransferLedgerTransfer(ledgerTransfer, {
         bytes: baseOffset + bytes,
         state: cancelled ? 'cancelled' : 'aborted',
-        detail: cancelled ? `Cancelled ${ledgerLabel}` : `Aborted ${ledgerLabel}`,
-        outcome: err && err.message ? err.message : 'receive failed',
+        detail: cancelled ? `Cancelled ${nameNow()}` : `Not received: ${nameNow()}`,
       });
-      addActivity('warn', `Inbound ${cancelled ? 'cancelled' : 'aborted'}: ${id.slice(0, 8)} (${err && err.message ? err.message : 'receive failed'})`);
+      addActivity('warn', cancelled ? `Stopped: ${nameNow()}` : `Not received: ${nameNow()} (${why})`);
     } finally {
       // Whatever this attempt leaves behind is in place by now: a continuation may decide.
       releaseInboundAttempt(inboundAttempt);
@@ -11505,10 +11299,9 @@ function createPeerLink(side = null) {
     peerStateKnown = false;
     peerCapabilities = null;
     capabilitiesCompatible = false;
-    compatibilityReason = 'Protocol negotiation pending';
+    compatibilityReason = NOT_COMPARED;
     peerCryptoMode = 'none';
     resetPassphraseVerification();
-    peerMeaning = null;
     lastIceState = null;
     restartInFlight = false;
     if (restartTimer) {
@@ -11593,7 +11386,6 @@ function createPeerLink(side = null) {
     get passphraseVerified() { return passphraseVerified; },
     get peerCapabilities() { return peerCapabilities; },
     get peerCryptoMode() { return peerCryptoMode; },
-    get peerMeaning() { return peerMeaning; },
     get peerReady() { return peerReady; },
     get peerSessionToken() { return peerSessionToken; },
     get receiver() { return receiver; },
@@ -11644,12 +11436,12 @@ function createPeerLink(side = null) {
   return api;
 }
 
-/* ---------- Several devices at once (Stage 34) ----------
+/* ---------- Several devices at once ----------
  *
  * The device that made a room can add seats to it, one device at a time, and holds a
  * connection to each device that takes one. What it sends goes to the devices ticked in its
  * list, and each of them can send back. A guest's page has one connection, to the host, and one to
- * each other guest once everyone sends to everyone (Stage 53). A seat a device drops out of stays
+ * each other guest once everyone sends to everyone. A seat a device drops out of stays
  * its seat, so an invite that leaks gets nobody in that it would not have got in before.
  */
 
@@ -11844,7 +11636,7 @@ function deviceStatus(l) {
   if (!l.transportOpen) return { text: l.linkRecoveryActive ? 'Reconnecting…' : 'Connecting…', tone: 'wait' };
   const g = l.getSendGateState({ ignoreFiles: true });
   if (!g.enabled) return { text: g.reason, tone: 'wait' };
-  // Stage 53: how it is connected, and what it has said to sending to everyone.
+  // How it is connected, and what it has said to sending to everyone.
   const parts = ['Ready'];
   if (l.side && l.transport.relay) parts.push('through the device that opened the room');
   else if (l.connectionRoute === 'relay') parts.push('through a relay');
@@ -11931,7 +11723,7 @@ function renderDevices() {
     row.state.textContent = status.text;
     row.code.lastChild.textContent = many ? l.securityCode : '';
     row.code.hidden = !many || !l.securityCode;
-    // Stage 38: checked with a code, an invite link or by scanning.
+    // Checked with a code, an invite link or by scanning.
     row.code.toggleAttribute('data-checked', !!(l.transportOpen && l.checkedBy));
     row.remove.hidden = !many || !isInitiator;
     row.remove.setAttribute('aria-label', `Remove ${label}`);
@@ -11957,7 +11749,7 @@ function renderDevices() {
   }
 }
 
-/* ---------- Everyone sends to everyone (Stage 53) ----------
+/* ---------- Everyone sends to everyone ----------
  *
  * The device that made a room of several can have its guests connected with each other as well: each
  * that joins in with every other one that does (circle.js). It says so with a tick under the list of
@@ -12128,7 +11920,7 @@ if (tickAllBtn) {
   };
 }
 
-/* ---------- Join codes (Stage 33) ----------
+/* ---------- Join codes ----------
  *
  * A room waiting for its guest can be entered with a code read out loud (join-code.js).
  * The server knows only the code's first group of digits, which names the room. Both
@@ -12191,21 +11983,20 @@ function receiptWaitMs() {
   return Number.isFinite(t) && t > 0 ? t : RECEIPT_TIMEOUT_MS;
 }
 
-// Stage 22 flow control. The sender keeps at most FLOW_WINDOW_CHUNKS chunks (~3 MiB) of a
+// Flow control. The sender keeps at most FLOW_WINDOW_CHUNKS chunks (~3 MiB) of a
 // file unacknowledged, which stays below the receiver's 4 MiB bounded queue, so a slow receiver
 // slows the sender down instead of overflowing. What the receiver has consumed it confirms
-// chunk by chunk (Stage 51): the sender shows it, and keeps no more on its way than the
+// chunk by chunk: the sender shows it, and keeps no more on its way than the
 // connection carries (client/flow.js). Through the relay every confirmation counts as a
 // message, so there it comes after so many chunks or after so long, whichever is first, unless
-// a page is drawn on beside the file (Stage 52).
+// a page is drawn on beside the file.
 const FLOW_WINDOW_CHUNKS = 48;
 const FLOW_ACK_EVERY_CHUNKS = 8;
 const FLOW_ACK_EVERY_MS = 250;
 const ACK_FRAME_BYTES = 13;
 
-// Control-only META frames (not associated with a TransferSession) MUST use
-// a transferId from a disjoint domain so they can never be routed as session META.
-// Reserved domain: transferId[0] high bit set.
+// What two devices tell each other about the connection travels in META frames that belong to no
+// transfer. Their ids have the high bit of the first byte set, so none is taken for a transfer's.
 const HANDSHAKE_DOMAIN_BIT = 0x80;
 const MAX_HANDSHAKE_PLAINTEXT_BYTES = 256;
 const HANDSHAKE_DEBOUNCE_MS = 1500;
@@ -12260,9 +12051,9 @@ function isHandshakeTransferId(transferId) {
   );
 }
 
-// 'accepted' answers an offer (Stage 33).
+// 'accepted' answers an offer.
 const RECEIPT_SINKS = new Set(['saved', 'download', 'discarded', 'shown', 'accepted']);
-// Stage 32: a message is held in memory to be shown, so it stays small.
+// A message is held in memory to be shown, so it stays small.
 const TEXT_MAX_BYTES = 64 * 1024;
 // How much of something shown, not saved, the page holds before it goes into a Blob.
 const INLINE_FOLD_BYTES = 8 * 1024 * 1024;
@@ -12284,7 +12075,7 @@ function normalizeReceiptReason(value) {
   return typeof value === 'string' && RECEIPT_REASON_RE.test(value) ? value : '';
 }
 
-/* ---------- Signaling ---------- */
+/* ---------- The line to the server ---------- */
 
 function clearSignalingReconnect() {
   if (signalingReconnectTimer) {
@@ -12319,22 +12110,13 @@ function scheduleSignalingReconnect() {
   const max = 10_000;
   const backoff = Math.min(max, base * (2 ** attempt)) + Math.floor(Math.random() * 200);
   const delay = Math.max(backoff, signalingReconnectNotBefore - Date.now());
-  addActivity('conn', `Signaling reconnect scheduled (attempt ${attempt + 1}) in ${delay}ms`);
+  addActivity('conn', `Reconnecting to the server in ${(delay / 1000).toFixed(1)} s (attempt ${attempt + 1})`);
 
   signalingReconnectTimer = setTimeout(() => {
     signalingReconnectTimer = null;
-    attemptSignalingReconnect().then((ok) => {
-      if (ok) {
-        signalingReconnectAttempts = 0;
-        return;
-      }
-      addActivity('warn', 'Signaling reconnect attempt failed; retrying');
-      signalingReconnectAttempts = Math.min(30, Math.max(0, Math.floor(signalingReconnectAttempts)) + 1);
-      scheduleSignalingReconnect();
-    }).catch(() => {
-      addActivity('warn', 'Signaling reconnect attempt errored; retrying');
-      signalingReconnectAttempts = Math.min(30, Math.max(0, Math.floor(signalingReconnectAttempts)) + 1);
-      scheduleSignalingReconnect();
+    attemptSignalingReconnect().catch(() => false).then((ok) => {
+      signalingReconnectAttempts = ok ? 0 : Math.min(30, signalingReconnectAttempts + 1);
+      if (!ok) scheduleSignalingReconnect();
     });
   }, delay);
 }
@@ -12386,7 +12168,7 @@ async function handleRoomMessage(msg) {
     return true;
   }
 
-  // Stage 43: a ticket for Atonashi's relay, or why there is none.
+  // A ticket for Atonashi's relay, or why there is none.
   if (msg.type === 'relay' || msg.type === 'relay-unavailable') {
     const l = linkOfPeer(msg.peer);
     if (!l) return true;
@@ -12464,9 +12246,9 @@ async function handleRoomMessage(msg) {
     if (E2E_STATE) E2E_STATE.roomKeyRotatedCount = (E2E_STATE.roomKeyRotatedCount || 0) + 1;
     const rotatedBy = sanitizePeerId(msg.rotatedByPeerId);
     if (rotatedBy && localPeerId && rotatedBy === localPeerId) {
-      setStatus('Room auth key rotated');
+      setStatus('The room has a new join key');
     } else {
-      setStatus('Room auth key rotated by owner');
+      setStatus('The owner gave the room a new join key');
     }
     return true;
   }
@@ -12495,17 +12277,15 @@ async function handleRoomMessage(msg) {
 
   if (msg.type === 'room-owner-changed') {
     applyRoomAuthorityFromMessage(msg);
-    if (E2E_STATE) E2E_STATE.roomOwnerChangedCount = (E2E_STATE.roomOwnerChangedCount || 0) + 1;
-    setStatus(isLocalRoomOwner() ? 'You are now room owner' : 'Room owner changed');
+    setStatus(isLocalRoomOwner() ? 'This device now owns the room' : 'The room has a new owner');
     return true;
   }
 
   if (msg.type === 'room-closed') {
     const closedBy = sanitizePeerId(msg.closedByPeerId);
     const closedByMe = !!(closedBy && localPeerId && closedBy === localPeerId);
-    if (E2E_STATE) E2E_STATE.roomClosedCount = (E2E_STATE.roomClosedCount || 0) + 1;
     cleanup();
-    setStatus('Room closed by owner');
+    setStatus('The owner closed the room');
     if (!closedByMe) {
       showNotice({
         tone: 'info',
@@ -12544,7 +12324,7 @@ function handleSignalingSocketClosed() {
     return;
   }
 
-  // The peer link is being restored (Stage 26). A network change usually takes this
+  // The peer link is being restored. A network change usually takes this
   // socket down as well, a little later; restoring the link needs it back, whichever
   // device this is. LINK_RECOVERY_MS bounds the wait.
   if (anyLinkRecovering() && activeRoomId) {
@@ -12571,7 +12351,6 @@ async function attemptSignalingReconnect() {
   if (signalingReconnectInFlight) return false;
 
   signalingReconnectInFlight = true;
-  addActivity('conn', 'Attempting signaling reconnect');
 
   try {
     const epoch = sessionEpoch;
@@ -12580,7 +12359,7 @@ async function attemptSignalingReconnect() {
       activeRoomJoinKey || (roomJoinKeyInput ? roomJoinKeyInput.value : '')
     );
     if (!roomJoinKey) {
-      addActivity('warn', 'Signaling reconnect blocked: missing room auth key');
+      addActivity('warn', 'Cannot go back into the room: its join key is missing');
       return false;
     }
     const initiator = !!isInitiator;
@@ -12612,7 +12391,7 @@ async function attemptSignalingReconnect() {
       };
       const attemptTimer = setTimeout(() => {
         if (settled) return;
-        addActivity('warn', 'Signaling reconnect attempt timed out');
+        addActivity('warn', 'The server did not answer in time');
         finish(false);
       }, SIGNALING_RECONNECT_ATTEMPT_MS);
 
@@ -12665,21 +12444,21 @@ async function attemptSignalingReconnect() {
 
           // Re-announce readiness state after reconnect so the peer UI remains correct.
           try {
-            sendLocalCapabilities('signaling reconnected');
+            sendLocalCapabilities();
             for (const l of links) l.sendReadySignal();
           } catch {}
 
           // A room made again holds two devices: ask for the seats it had.
           if (initiator && roomSeats > DEFAULT_ROOM_SEATS) requestSeats(roomSeats);
           for (const l of links) {
-            // A connection lost while signaling was down is offered again now (Stage 26).
+            // A connection lost while signaling was down is offered again now.
             if (initiator && l.linkRecoveryActive && !l.transportOpen) l.scheduleRecoveryOffer();
             // If the transport is unhealthy, try an ICE restart now that signaling is back.
             try {
               if (initiator && l.transport && l.transport.pc) {
                 const state = l.transport.pc.iceConnectionState;
                 if (state === 'failed' || state === 'disconnected') {
-                  l.triggerIceRestart('signaling reconnected').catch(() => {});
+                  l.triggerIceRestart().catch(() => {});
                 }
               }
             } catch {}
@@ -12688,13 +12467,12 @@ async function attemptSignalingReconnect() {
           if (hostJoinCode) requestJoinCode();
 
           setStatus('In touch with the server again');
-          addActivity('conn', 'Signaling reconnect succeeded');
           finish(true);
           return;
         }
 
         if (msg.type === 'error') {
-          const message = typeof msg.message === 'string' ? msg.message : 'Signaling error';
+          const message = typeof msg.message === 'string' ? msg.message : SERVER_UNREACHABLE;
 
           if (settled) {
             setStatus(message);
@@ -12732,7 +12510,7 @@ async function attemptSignalingReconnect() {
           if (Number.isFinite(retryAfterMs) && retryAfterMs > 0) {
             signalingReconnectNotBefore = Date.now() + Math.min(retryAfterMs, SIGNALING_RETRY_AFTER_MAX_MS);
           }
-          addActivity('warn', `Signaling reconnect refused: ${message}`);
+          addActivity('warn', `The server refused: ${message}`);
           finish(false);
           return;
         }
@@ -12740,11 +12518,7 @@ async function attemptSignalingReconnect() {
         if (settled) await handleRoomMessage(msg);
       };
 
-      socket.onerror = () => {
-        // onclose will follow; keep logic deterministic.
-        addActivity('warn', 'Signaling reconnect socket error');
-      };
-
+      // An error is always followed by a close.
       socket.onclose = () => {
         if (ws === socket) {
           // This was the live socket: same handling as the first one.
@@ -12754,7 +12528,6 @@ async function attemptSignalingReconnect() {
 
         // If we never settled, this attempt failed.
         if (!settled) {
-          addActivity('warn', 'Signaling reconnect closed before success');
           finish(false);
         }
       };
@@ -12766,7 +12539,7 @@ async function attemptSignalingReconnect() {
   }
 }
 
-// With a nameplate, the room is the one a join code names (Stage 33).
+// With a nameplate, the room is the one a join code names.
 function connectSignaling(roomId, initiator, roomJoinKey, nameplate = null) {
   return new Promise((resolve, reject) => {
     // One signaling socket at a time. A socket left over from an earlier attempt would
@@ -12795,7 +12568,7 @@ function connectSignaling(roomId, initiator, roomJoinKey, nameplate = null) {
       socket.onerror = null;
       socket.onclose = null;
       try { socket.close(); } catch {}
-      const err = new Error('Signaling closed');
+      const err = new Error(SERVER_UNREACHABLE);
       err.superseded = true;
       reject(err);
     };
@@ -12815,7 +12588,7 @@ function connectSignaling(roomId, initiator, roomJoinKey, nameplate = null) {
       if (ws === socket) ws = null;
       isInitiator = false;
       if (E2E_STATE) E2E_STATE.signalingConnected = false;
-      reject(new Error(message || 'Signaling error'));
+      reject(new Error(message));
     };
 
     socket.onopen = () => {
@@ -12832,7 +12605,7 @@ function connectSignaling(roomId, initiator, roomJoinKey, nameplate = null) {
           ...(initiator ? { hostKey } : { sid: localSessionToken }),
         }));
       } catch {
-        failBeforeRoom('Signaling error');
+        failBeforeRoom(SERVER_UNREACHABLE);
       }
     };
 
@@ -12854,7 +12627,7 @@ function connectSignaling(roomId, initiator, roomJoinKey, nameplate = null) {
       if (!settled && (msg.type === 'room-created' || msg.type === 'room-joined')) {
         const enteredRoomId = nameplate ? msg.roomId : roomId;
         if (typeof enteredRoomId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(enteredRoomId)) {
-          failBeforeRoom('Signaling error');
+          failBeforeRoom(SERVER_UNREACHABLE);
           return;
         }
         settled = true;
@@ -12866,13 +12639,13 @@ function connectSignaling(roomId, initiator, roomJoinKey, nameplate = null) {
         updateJoinLink();
         signalingReconnectAttempts = 0;
         if (E2E_STATE) E2E_STATE.signalingConnected = true;
-        sendLocalCapabilities('signaling connected');
+        sendLocalCapabilities();
         resolve();
         return;
       }
 
       if (msg.type === 'error') {
-        const message = typeof msg.message === 'string' && msg.message ? msg.message : 'Signaling error';
+        const message = typeof msg.message === 'string' && msg.message ? msg.message : SERVER_UNREACHABLE;
         if (!settled) {
           failBeforeRoom(message);
           return;
@@ -12890,7 +12663,7 @@ function connectSignaling(roomId, initiator, roomJoinKey, nameplate = null) {
         standDown();
         return;
       }
-      if (!settled) failBeforeRoom('Signaling error');
+      if (!settled) failBeforeRoom(SERVER_UNREACHABLE);
     };
 
     socket.onclose = () => {
@@ -12900,7 +12673,7 @@ function connectSignaling(roomId, initiator, roomJoinKey, nameplate = null) {
       }
 
       if (!settled) {
-        failBeforeRoom('Signaling closed');
+        failBeforeRoom(SERVER_UNREACHABLE);
         return;
       }
 
@@ -12909,10 +12682,10 @@ function connectSignaling(roomId, initiator, roomJoinKey, nameplate = null) {
   });
 }
 
-// `to`: the guest a signal is for, on the device that made the room (Stage 34). Without it
+// `to`: the guest a signal is for, on the device that made the room. Without it
 // a guest's goes to the host, and the host's to every guest.
 function sendSignal(payload, to = null) {
-  // Stage 36: without the server, descriptions go by QR code, whole, and what the devices
+  // Without the server, descriptions go by QR code, whole, and what the devices
   // tell each other goes over their connection.
   if (offline) {
     if (payload && payload.app) link.sendAppFrame(payload.app);
@@ -12927,7 +12700,7 @@ function sendApp(type, payload, to = null) {
   sendSignal({ app: { type, payload } }, to);
 }
 
-// Stage 43: asks the rooms for a relay session with the device `to` (client/relay.js).
+// Asks the rooms for a relay session with the device `to` (client/relay.js).
 function requestRelaySession(to) {
   if (offline || !ws || ws.readyState !== WebSocket.OPEN || !to) return false;
   ws.send(JSON.stringify({ type: 'relay', to }));
@@ -12950,12 +12723,12 @@ const E2E_CONNECT_DEADLINE_MS = (() => {
 const CONNECT_FAILED_TEXT = 'The two browsers could not find a direct route to each other. A strict firewall, a VPN or a mobile carrier is usually what blocks it. Try a different network on one of the devices, or turn the VPN off.';
 const RELAY_LIMIT_TEXT = 'The two browsers could not find a direct route to each other, and Atonashi’s relay has carried all it can for today. It is back at midnight UTC. Until then, try a different network on one of the devices, or turn the VPN off.';
 
-// Stage 43: how long the device that made the room waits for a direct route before it moves
+// How long the device that made the room waits for a direct route before it moves
 // to Atonashi's relay. Most direct connections open within a few seconds.
 const RELAY_FALLBACK_MS = 8000;
 // Test-only: no direct route at all, and a shorter wait for one.
 const E2E_NO_DIRECT = IS_E2E && PARAMS.get('noDirect') === '1';
-// Test-only: none between two guests (Stage 53).
+// Test-only: none between two guests.
 const E2E_GUESTS_APART = IS_E2E && PARAMS.get('noDirect') === 'guests';
 const E2E_RELAY_FALLBACK_MS = (() => {
   if (!IS_E2E) return 0;
@@ -12966,7 +12739,7 @@ const E2E_RELAY_FALLBACK_MS = (() => {
 
 function handlePeerProtocolError(reason, l) {
   const hadLiveTransfers = hasLiveTransfers();
-  addActivity('warn', `Closing the connection: the other device sent an invalid frame (${reason})`);
+  addActivity('warn', `Closing the connection: the other device sent something unreadable (${reason})`);
   if (E2E_STATE) E2E_STATE.protocolErrorCount = (E2E_STATE.protocolErrorCount || 0) + 1;
   if (!endLink(l, {
     tone: 'error',
@@ -12982,7 +12755,7 @@ function handlePeerProtocolError(reason, l) {
   });
 }
 
-/* ---------- Sender ---------- */
+/* ---------- Sending ---------- */
 
 // What a transfer looks like on the sending device once the receiver has refused or
 // stopped it, by the reason the receiver gave.
@@ -12995,7 +12768,7 @@ const DELIVERED_TEXT = {
   shown: 'The other device received the message and shows it.',
 };
 
-// Stage 38: what was sent to be seen once.
+// What was sent to be seen once.
 const SEEN_ONCE_DELIVERED = Object.freeze({
   photo: 'The other device has it to see once. It keeps no copy, and the photo is gone once seen.',
   message: 'The other device has it to read once. It keeps no copy, and the message is gone once read.',
@@ -13029,6 +12802,13 @@ function describeReceiverRefusal(reason) {
     outcome: 'The other device stopped this transfer. Nothing was kept on their side.',
   };
 }
+
+// Why this device did not take a transfer (client/session/SessionManager.js).
+const NOT_TAKEN_TEXT = Object.freeze({
+  replayed: 'it had been sent before',
+  too_many_active: 'too many at once',
+  connection_limit: 'too many on one connection',
+});
 
 const RESUME_DROP_TEXT = Object.freeze({
   cancelled: 'Cancelled while paused.',
@@ -13110,7 +12890,7 @@ async function sendSelectedFile() {
     return;
   }
 
-  // Stage 33: a device that can accept or decline a batch is asked first. Test-only: a
+  // A device that can accept or decline a batch is asked first. Test-only: a
   // scenario can send without asking, or under an offer that was never made, to check
   // that the other device refuses what it did not accept.
   const skipOffer = IS_E2E ? window.__e2eSkipOffer : undefined;
@@ -13123,18 +12903,18 @@ async function sendSelectedFile() {
   }));
 }
 
-/* ---------- Seen once (Stage 38) ----------
+/* ---------- Seen once ----------
  *
  * A photo or a message can be sent to be seen once. It travels like a message: whatever the
  * other device chose for files, it is held in that tab's memory, never written anywhere,
  * and shown once, when the person there asks. Closing it, or leaving the tab, lets it go.
  * Nothing stops a screenshot or a second camera: what goes is the copy.
  *
- * Stage 45: a video, a recording (a voice note, a song) or a text file goes the same way, to
+ * A video, a recording (a voice note, a song) or a text file goes the same way, to
  * a device that takes them (view-media-v1). A video or a recording plays once, from the
  * page's memory, with nothing to download; a text is shown like a message to read once.
  *
- * Stage 53: a photo, a text or a PDF can go to be printed instead (print-only.js). It is held the
+ * A photo, a text or a PDF can go to be printed instead (print-only.js). It is held the
  * same way until the person there is done with it, however often they print it.
  */
 const VIEW_MAX_BYTES = 25 * 1024 * 1024;
@@ -13209,8 +12989,8 @@ function heldWanted() {
   return Object.keys(HELD_WAYS).find((how) => HELD_WAYS[how].input?.checked && heldEligible(HELD_WAYS[how], pendingOutboundEntries)) || '';
 }
 
-// Anything but photos to see once needs a device that takes it (Stage 45), and so does a PDF to
-// print that is not one of Atonashi's own (Stage 53).
+// Anything but photos to see once needs a device that takes it, and so does a PDF to
+// print that is not one of Atonashi's own.
 function heldGateOptions(how) {
   const some = (test) => pendingOutboundEntries.some((entry) => test(entry.file));
   if (how === 'print') return { text: true, photos: true, print: true, pdf: some((file) => printKindOfFile(file) === 'pdf' && !ownScans.has(file)) };
@@ -13358,7 +13138,7 @@ function offerSeenOnce(row, item) {
   if (E2E_STATE) E2E_STATE.seenOnceWaiting = seenOnceHeld.size;
 }
 
-/* What came to be printed, and not kept (Stage 53): printed as often as is wanted, and gone when
+/* What came to be printed, and not kept: printed as often as is wanted, and gone when
  * the person says so, or with the session. */
 const printRoom = new PrintRoom(document.getElementById('print-room'));
 
@@ -13520,7 +13300,6 @@ if (seenOnceMediaEl) {
     if (!seenOnceOpen || !seenOnceMediaUrl) return;
     seenOnceMediaEl.hidden = true;
     if (seenOnceStateEl) seenOnceStateEl.textContent = 'This browser cannot play it. Nothing of it was kept.';
-    if (E2E_STATE) E2E_STATE.seenOnceMediaError = true;
   });
 }
 document.addEventListener('keydown', (event) => {
@@ -13534,7 +13313,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && seenOnceOpen) closeSeenOnce();
 });
 
-/* ---------- Calls and screens, whichever way they go (Stage 49) ----------
+/* ---------- Calls and screens, whichever way they go ----------
  *
  * Over a direct connection sound and pictures are the browser's work, and this page gives it a
  * transceiver for each. Through Atonashi's relay they are this page's: sealed messages, whose lines
@@ -13568,7 +13347,7 @@ function letGo(line) {
   else line.sender.replaceTrack(null).catch(() => {});
 }
 
-/* ---------- Show my screen (Stage 45) ----------
+/* ---------- Show my screen ----------
  *
  * A computer shows its screen, live, to the devices it is connected to, and nothing of it is
  * recorded anywhere. Each device is asked first and nothing is sent until it presses Watch:
@@ -13576,7 +13355,7 @@ function letGo(line) {
  * and the showing device answers with its screen. No server takes part. The picture goes in
  * the connection whose certificates the security code is worked out from, encrypted by it
  * end to end, or, through Atonashi's relay, sealed as everything there is. Its sound goes along
- * when the browser can take it (Stage 49).
+ * when the browser can take it.
  */
 const SCREEN_MESSAGES = new Set(['ask', 'watch', 'answer', 'no', 'end', 'busy', 'redraw']);
 
@@ -13629,7 +13408,7 @@ function tellLiveTrouble(text) {
   bringIntoView(liveWhyEl);
 }
 
-// Stage 48: where this browser cannot show its screen live, as on a phone, a recording made
+// Where this browser cannot show its screen live, as on a phone, a recording made
 // with the device's own recorder goes in its place: to be seen once, cleaned as the boxes
 // under Send ask, and without touching what is chosen there.
 function renderRecordingButton() {
@@ -13716,9 +13495,9 @@ function sendLiveFrame(l, message) {
 }
 
 // The one transceiver a connection uses for a screen's picture, or its sound, whichever way it
-// goes: never one that carries a call (Stage 46), nor one left by a request that was taken back,
-// which the other device knows nothing of (Stage 48). Of several, both devices take the first in
-// their description (Stage 55).
+// goes: never one that carries a call, nor one left by a request that was taken back,
+// which the other device knows nothing of. Of several, both devices take the first in
+// their description.
 function screenTransceiver(pc, kind) {
   const calls = callTransceivers(pc);
   const { sdp } = pc.remoteDescription;
@@ -13735,7 +13514,7 @@ function toReceive(pc, kind) {
   return line;
 }
 
-/* Stage 48: a picture that arrives and is not drawn. A decoder can begin to draw at a whole
+/* A picture that arrives and is not drawn. A decoder can begin to draw at a whole
  * frame only, as the one GStreamer has for NVIDIA's chips does in WebKit's Linux build. It misses
  * that frame when the video is not ready in time, or when a picture went over this connection
  * before: a second screen, or the camera in a second call. So when frames come and none is drawn,
@@ -13797,6 +13576,8 @@ function screenRow(l, direction, title) {
 
 // The browser's screen picker is open: a second press waits for it.
 let screenPicking = false;
+
+/* ---------- Showing it, and watching it ---------- */
 
 // What the person picks, with its sound where the browser can take it (Chrome and Edge). This
 // page's own sound, such as the voice of the other person, would go back to them: a browser that
@@ -13917,7 +13698,7 @@ async function describe(pc, type) {
   return overTheLink(sdp);
 }
 
-/* Stage 46: a screen and a call share the connection, and each asks for a new description of
+/* A screen and a call share the connection, and each asks for a new description of
  * it over the connection itself: 'watch' for a screen, 'pickup' for a call.
  *
  * Each request is answered once: with a description ('answer', 'connect'), or with a word that
@@ -14048,7 +13829,7 @@ function takeBackOffer(transport) {
 }
 
 // What a request of this device's that was taken back left behind: the two never agreed on it, and no
-// screen or call under way wants it. The next request uses it again (Stage 55). Stopping it will not do:
+// screen or call under way wants it. The next request uses it again. Stopping it will not do:
 // Chrome and Safari then take what is asked for next for it, and that never comes to anything.
 function spareLines(pc) {
   const wanted = new Set([...(call ? call.legs : []), ...screenLinks.values()].flatMap((one) => [one.audio, one.video, one.picture, one.sound]));
@@ -14277,7 +14058,6 @@ function openScreenView(l, { picture, sound }) {
   renderScreenPoint();
   syncCallRoom();
   if (screenStopWatchingBtn) screenStopWatchingBtn.focus();
-  if (E2E_STATE) E2E_STATE.screenWatching = true;
 }
 
 // The first picture of a screen is there, or one of another size.
@@ -14313,7 +14093,6 @@ function closeScreenView(l) {
   screenViewEl.hidden = true;
   syncCallRoom();
   if (screenViewStateEl) screenViewStateEl.textContent = '';
-  if (E2E_STATE) E2E_STATE.screenWatching = false;
 }
 
 // A screen frame from the other device. Only over a connection that is checked, as files are.
@@ -14424,7 +14203,7 @@ document.addEventListener('keydown', (event) => {
   stopWatching(screenViewLink);
 });
 
-/* ---------- Talk live (Stage 46; several devices, and through the relay, since Stage 49) ----------
+/* ---------- Talk live (several devices, and through the relay) ----------
  *
  * A call between this device and those it is connected to: voice, and each person's camera once
  * they turn it on. A device is asked first, and nothing is sent until it presses Answer: it then
@@ -14445,12 +14224,12 @@ document.addEventListener('keydown', (event) => {
  * turned on or off, or switched, changes what one of them sends; the connection is not
  * described again.
  *
- * Since Stage 53 there are three ways to call (CALL_WAYS). With "Hold to talk" everybody's microphone
+ * There are three ways to call (CALL_WAYS). With "Hold to talk" everybody's microphone
  * is off but while a button is held; with "Watch a room" the device that calls stays in the room, and
  * its camera and microphone go one way (room-watch.js). A device that knows only the first is offered
  * no other.
  *
- * Since Stage 55 a call goes on by itself when its connection breaks and comes back, as a room that is
+ * A call goes on by itself when its connection breaks and comes back, as a room that is
  * watched does (holdPlace).
  */
 const CALL_IS_LIVE = 'Live, and never recorded';
@@ -14511,7 +14290,7 @@ function callTransceivers(pc) {
   return callTransceiversOf.get(pc);
 }
 
-// Stage 49: Firefox's packets of sound are made of one size in a worker (even-sound.js), loaded
+// Firefox's packets of sound are made of one size in a worker (even-sound.js), loaded
 // with the other helpers (warmHelpers) or by the first call. Until it is there, or where it cannot
 // be loaded, the sound goes as Firefox makes it.
 let evenSoundWorker = null;
@@ -14601,6 +14380,8 @@ function talkWhyNot(way) {
   if (open.length && open.every((l) => !peerSupportsFeature(l.peerCapabilities, needs))) return why;
   return 'Once the two devices are connected and checked';
 }
+
+/* ---------- Microphone and camera ---------- */
 
 // Asked for at once, while the press still counts as the person's own. Where there is none to be
 // had the call goes on all the same: the person hears and sees the others. In a room that is
@@ -14751,6 +14532,8 @@ function soundForCall(needed) {
     return null;
   }
 }
+
+/* ---------- Calling, being called, answering ---------- */
 
 async function startCall(way = 'talk', camera = null, facing = 'user') {
   if (call) {
@@ -15179,8 +14962,7 @@ for (const press of ['click', 'keydown']) {
   }, true);
 }
 
-// How many devices are in a call by way of these: each, and those it brought in itself (Stage 53:
-// guests connected with each other can).
+// How many devices are in a call by way of these: each, and those it brought in itself (// guests connected with each other can).
 function devicesBy(legs) {
   return legs.reduce((sum, leg) => sum + 1 + leg.others, 0);
 }
@@ -15485,6 +15267,8 @@ function renderCallNotice() {
   syncCallRoom();
 }
 
+/* ---------- A call on the screen ---------- */
+
 function renderCall() {
   if (E2E_STATE) E2E_STATE.call = call ? (callIsLive() && 'live') || (call.legs.length && !callWaits() ? call.legs[0].role : 'lost') : 'ended';
   renderTalkButton();
@@ -15653,6 +15437,8 @@ function othersText({ role, others }) {
   if (role === 'ringing') return others === 1 ? 'With 1 more device, which will hear you too. ' : `With ${others} more devices, which will hear you too. `;
   return others === 1 ? '1 more device is in this call and hears you too. ' : `${others} more devices are in this call and hear you too. `;
 }
+
+/* ---------- Who is in the call ---------- */
 
 // On a device connected to several: who is in the call, and who can be brought in. Each line is
 // kept from one time to the next, so that a button keeps its focus.
@@ -15849,7 +15635,7 @@ async function handleCallMessage(l, message) {
   }
 }
 
-/* ---------- A call goes on (Stage 55) ----------
+/* ---------- A call goes on ----------
  *
  * When the connection of somebody in a call breaks, their place is held for a minute at most. With nobody
  * else in the call, this device's microphone and camera give nothing meanwhile. Once a new connection has passed
@@ -15994,7 +15780,7 @@ function callLinkGone(l, forGood = false) {
   endLeg(leg, outcome);
 }
 
-/* ---------- The last word of a call (Stage 53) ----------
+/* ---------- The last word of a call ----------
  *
  * A call that ends, and not by this person's doing, says why in its place: that is where they look, and its
  * line in the list may be far down the page. It goes once it has been in sight for a while. One that was
@@ -16038,7 +15824,7 @@ function hideCallOver() {
 document.getElementById('call-over-close').onclick = hideCallOver;
 document.addEventListener('visibilitychange', waitCallOver);
 
-/* ---------- Hold to talk (Stage 53) ---------- */
+/* ---------- Hold to talk ---------- */
 
 // The microphone is on from the press until it is let go. Into a room that is watched it is asked
 // for with the first press, and not before.
@@ -16069,7 +15855,7 @@ async function holdToTalk() {
   if (call) renderCall();
 }
 
-/* ---------- Watch a room (Stage 53, client/room-watch.js) ---------- */
+/* ---------- Watch a room (client/room-watch.js) ---------- */
 
 // What is soft in the room goes on no more than so many times as loud: what is loud there is to be so
 // here. How many pictures a second its camera takes, and how often the device there tells of itself.
@@ -16088,8 +15874,8 @@ const roomSheet = new RoomSheet(roomSheetEl, {
 });
 const timeNow = () => timeText(new Date());
 
-// The page waits for the room of that device, or for none any more. Its sound stays on for that long
-// (Stage 55): Safari starts none without a press, and the room would come back with nothing to be heard.
+// The page waits for the room of that device, or for none any more. Its sound stays on for that long:
+// Safari starts none without a press, and the room would come back with nothing to be heard.
 let roomSound = null;
 
 function waitForRoom(l) {
@@ -16193,7 +15979,7 @@ function roomLeft() {
   tellAboutRoom({ tone: 'info', title: 'Nobody watches this room any more', text: 'The camera and the microphone of this device are off.' });
 }
 
-/* ---------- Subtitles (Stage 53, client/subtitles.js) ----------
+/* ---------- Subtitles (client/subtitles.js) ----------
  *
  * Written by the browser of one device in the call, a computer, which sends each line to the others:
  * so a phone, whose browser cannot, shows them too. Nothing of them goes anywhere else, and none is
@@ -16285,7 +16071,7 @@ function showWords(who, name, text, done) {
   callWordsEl.hidden = false;
 }
 
-/* ---------- The small window, and the buttons of a headset (Stage 53) ---------- */
+/* ---------- The small window, and the buttons of a headset ---------- */
 
 const smallWindow = new SmallWindow(callViewEl, {
   shows: () => liveLegs().some((leg) => leg.peerCamera),
@@ -16316,7 +16102,7 @@ async function pictureOfCall() {
   return video;
 }
 
-/* ---------- Over whatever is open (Stage 53) ----------
+/* ---------- Over whatever is open ----------
  *
  * A call, its last word and the warning that the page is about to forget stand over the page. An open
  * window (a modal <dialog>) lies over all of that and lets nobody press it, and so does a screen that is
@@ -16489,7 +16275,7 @@ if (E2E_STATE) {
     : 0));
 }
 
-/* ---------- What a received file really is (Stage 38, client/file-check.js) ---------- */
+/* ---------- What a received file really is (client/file-check.js) ---------- */
 
 function describeDisguise(d) {
   if (d.looks) return `it looks like ${d.looks} but is ${d.real}`;
@@ -16519,7 +16305,7 @@ function warnDisguised(row, d, kept) {
   if (E2E_STATE) E2E_STATE.disguised = [...(E2E_STATE.disguised || []), { ...d, kept }];
 }
 
-/* ---------- Offers: each batch is accepted first (Stage 33, client/offer.js) ---------- */
+/* ---------- Offers: each batch is accepted first (client/offer.js) ---------- */
 
 // The sender's waiting row appears only if no answer has come by then, so a batch the
 // other device takes without asking does not flash a row on the way.
@@ -16609,7 +16395,6 @@ async function makeOfferThumbnails(entries) {
     if (!canPreview(file.type, file.size)) continue;
     if (performance.now() > deadline) break;
     try {
-      // eslint-disable-next-line no-await-in-loop
       const bytes = await makeOfferThumbnail(file);
       if (bytes) thumbs.push({ index: i, bytes });
     } catch {}
@@ -16710,7 +16495,7 @@ class NotAcceptedError extends Error {
   }
 }
 
-/* ---------- Interrupted inbound files (Stage 26) ---------- */
+/* ---------- Files interrupted on their way in ---------- */
 
 class ResumeRefusedError extends Error {
   constructor() {
@@ -16756,14 +16541,14 @@ function dropTransferLedgerEntry(entry) {
   if (counted) scheduleOverallRender({ now: true });
 }
 
-// Stage 26: one receive loop per file at a time. An earlier attempt at a file can still be
+// One receive loop per file at a time. An earlier attempt at a file can still be
 // running here when its continuation arrives: it had the rest of the file queued when the
 // link dropped, or it is in the middle of a write. What it leaves behind (the complete
 // file, a partial one, or nothing) decides what the continuation is, so the continuation
 // waits for it. Bounded by the number of transfers that can be open at once.
 const INBOUND_ATTEMPT_WAIT_MS = 60 * 1000;
 
-/* ---------- Without internet (Stage 36) ----------
+/* ---------- Without internet ----------
  *
  * Two devices on one network swap QR codes (client/offline-code.js): the first device
  * shows its offer, the second reads it and shows its answer, the first reads that. No
@@ -17185,7 +16970,7 @@ window.addEventListener('online', () => {
 });
 window.addEventListener('offline', () => renderExperience());
 
-/* ---------- Write and draw (Stage 52) ----------
+/* ---------- Write and draw ----------
  *
  * One page that this device and those it is connected to write and draw on together, beside a call
  * or without one, and point at things on: a picture, or what the other device's screen shows. A
@@ -17473,13 +17258,12 @@ if (E2E_STATE) {
   };
 }
 
-/* ---------- Cleanup ---------- */
+/* ---------- Leaving ---------- */
 
 function cleanup() {
-  addActivity('conn', 'Session cleanup');
+  addActivity('conn', 'Everything of this session is cleared');
   sessionEpoch += 1;
   endOfflinePairing();
-  if (E2E_STATE) E2E_STATE.linkBound = false;
   localReady = false;
   isInitiator = false;
   activeRoomId = null;
@@ -17491,7 +17275,6 @@ function cleanup() {
     E2E_STATE.transportOpen = false;
     E2E_STATE.peerReady = false;
     E2E_STATE.capabilitiesCompatible = false;
-    E2E_STATE.compatibilityReason = 'Protocol negotiation pending';
     E2E_STATE.peerProtocolVersion = null;
     E2E_STATE.iceConnectionState = null;
     E2E_STATE.restartInFlight = false;
@@ -17506,12 +17289,12 @@ function cleanup() {
   securityPromptShown = false;
   sessionFinishedTransfers = 0;
   liveTransferCount = 0;
-  // Stage 41: what came in whole is handed over before the memory is given back; after a
+  // What came in whole is handed over before the memory is given back; after a
   // quick exit, nothing is.
   endZipWork({ drop: quickExiting });
   releaseHeldDownloads();
   dropSeenOnce();
-  // Stage 45: the screen stops being taken, and any screen watched here closes.
+  // The screen stops being taken, and any screen watched here closes.
   stopScreen();
   circleHost.reset();
   circleGuest.reset();
@@ -17519,7 +17302,7 @@ function cleanup() {
   for (const l of links) l.destroy();
   link = createPeerLink();
   links = [link];
-  // Stage 52: whoever is looking at the shared page may still save it.
+  // Whoever is looking at the shared page may still save it.
   board.keep(links);
   if (!boardView?.visible || board.board.empty) board.close();
   roomSeats = DEFAULT_ROOM_SEATS;
@@ -17528,7 +17311,7 @@ function cleanup() {
   // The next session is not linkable to this one by its marker.
   localSessionToken = createFileId();
   resetOverallProgress();
-  // Stage 41: a pause belongs to the session; the speed limit stays with the page.
+  // A pause belongs to the session; the speed limit stays with the page.
   transfersPaused = false;
   releasePauseWaiters();
   renderPauseControl();
@@ -17582,23 +17365,23 @@ function cleanup() {
   if (E2E_STATE) E2E_STATE.lastInboundOutcome = '';
   if (E2E_STATE) E2E_STATE.invitePackageParseState = '';
 
-  // Ensure join link no longer contains any prior secret-bearing params.
+  // Nothing of the last room stays in the link.
   updateJoinLink();
 }
 
-/* ---------- Events ---------- */
+/* ---------- Presses, keys and dropped files ---------- */
 
 if (clearTransferLedgerBtn) {
   clearTransferLedgerBtn.onclick = () => {
     const result = clearTransferLedger();
     if (result.removed > 0 && result.activeKept > 0) {
-      addActivity('status', `Transfer ledger cleared (${result.removed} settled removed, ${result.activeKept} active retained)`);
+      addActivity('status', `Transfer log cleared, but for ${result.activeKept} still running`);
     } else if (result.removed > 0) {
-      addActivity('status', `Transfer ledger cleared (${result.removed} settled removed)`);
+      addActivity('status', 'Transfer log cleared');
     } else if (result.activeKept > 0) {
-      addActivity('status', `Transfer ledger unchanged (${result.activeKept} active in-flight)`);
+      addActivity('status', 'Nothing in the transfer log is finished yet');
     } else {
-      addActivity('status', 'Transfer ledger already empty');
+      addActivity('status', 'The transfer log is empty');
     }
   };
 }
@@ -17606,7 +17389,7 @@ if (clearTransferLedgerBtn) {
 if (clearActivityBtn) {
   clearActivityBtn.onclick = () => {
     clearActivityTimeline();
-    addActivity('status', 'Activity timeline cleared');
+    addActivity('status', 'Activity list cleared');
   };
 }
 
@@ -17861,7 +17644,9 @@ async function handleSendDrop(event) {
   setStatus(added);
 }
 
-// Stage 32: a message travels like a small file marked as text and is shown on the other
+/* ---------- Messages ---------- */
+
+// A message travels like a small file marked as text and is shown on the other
 // device, whatever it chose for files. It does not wait for a free file slot.
 function getMessageGateState(text) {
   const bytes = _enc.encode(text).byteLength;
@@ -17890,7 +17675,7 @@ async function sendMessage() {
     if (gate.reason) setStatus(gate.reason);
     return;
   }
-  // Stage 38: to be read once, and then gone.
+  // To be read once, and then gone.
   const once = !!(messageOnceInput && messageOnceInput.checked);
   messageInputEl.value = '';
   renderMessageComposer();
@@ -17966,7 +17751,7 @@ function handlePaste(event) {
   const target = event.target instanceof Element ? event.target : null;
   const inField = !!(target && target.closest('input, textarea, [contenteditable]'));
   const files = Array.from(event.clipboardData.files || []);
-  // On the shared page, while it is on the screen, pictures and words go there (Stage 52).
+  // On the shared page, while it is on the screen, pictures and words go there.
   if (boardView?.visible) {
     const picture = files.find(isPicture);
     if (!picture && inField) return;
@@ -18009,7 +17794,9 @@ if (sendMessageBtn) sendMessageBtn.onclick = () => { sendMessage(); };
 if (messageOnceInput) messageOnceInput.onchange = renderMessageComposer;
 document.addEventListener('paste', handlePaste);
 
-// Stage 32: devices on the same network, while the first screen is open (client/nearby.js).
+/* ---------- Devices nearby ---------- */
+
+// Devices on the same network, while the first screen is open (client/nearby.js).
 const DEVICE_WORDS = { phone: 'Phone', tablet: 'Tablet', computer: 'Computer' };
 
 function nearbyWanted() {
@@ -18032,7 +17819,7 @@ function renderNearby(state) {
   if (nearbyVisibleEl && !nearbyVisibleEl.checked) {
     status = 'Hidden: devices on this network cannot see this one, and it does not look for them.';
   } else if (state.unavailable) {
-    // Stage 46: this device comes through Tor (client/nearby.js).
+    // This device comes through Tor (client/nearby.js).
     status = state.unavailable === 'tor'
       ? 'Not shown through Tor: everyone on Tor shares a few addresses with strangers, so Atonashi cannot tell which devices are near you. Use an invite link or a code instead.'
       : 'Nearby devices are not available here. Use an invite link or a code instead.';
@@ -18200,7 +17987,7 @@ if (sendDropzoneEl) {
 if (rotateRoomKeyBtn) {
   rotateRoomKeyBtn.onclick = () => {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      setStatus('Signaling not connected');
+      setStatus('Not connected to the server');
       return;
     }
     if (!activeRoomId) {
@@ -18208,7 +17995,7 @@ if (rotateRoomKeyBtn) {
       return;
     }
     if (!isLocalRoomOwner()) {
-      setStatus('Owner privileges required');
+      setStatus('Only the owner of the room can do that');
       return;
     }
 
@@ -18220,9 +18007,9 @@ if (rotateRoomKeyBtn) {
 
     try {
       ws.send(JSON.stringify(payload));
-      setStatus('Requested room auth key rotation');
+      setStatus('Changing the join key');
     } catch {
-      setStatus('Failed to rotate room auth key');
+      setStatus('Could not change the join key');
     }
   };
 }
@@ -18230,7 +18017,7 @@ if (rotateRoomKeyBtn) {
 if (closeRoomBtn) {
   closeRoomBtn.onclick = () => {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      setStatus('Signaling not connected');
+      setStatus('Not connected to the server');
       return;
     }
     if (!activeRoomId) {
@@ -18238,18 +18025,20 @@ if (closeRoomBtn) {
       return;
     }
     if (!isLocalRoomOwner()) {
-      setStatus('Owner privileges required');
+      setStatus('Only the owner of the room can do that');
       return;
     }
 
     try {
       ws.send(JSON.stringify({ type: 'close-room' }));
-      setStatus('Requested room close');
+      setStatus('Closing the room');
     } catch {
-      setStatus('Failed to close room');
+      setStatus('Could not close the room');
     }
   };
 }
+
+/* ---------- Making a room and joining one ---------- */
 
 function handleRoomFailure(err, { creating = false, code = false } = {}) {
   const message = err && err.message ? err.message : (creating ? 'create room failed' : 'join room failed');
@@ -18297,7 +18086,7 @@ async function createRoom({ generatePassphrase = true, joinCode = true, linkKey 
     roomJoinKeyInput.value = roomJoinKey;
   }
   activeRoomJoinKey = roomJoinKey || null;
-  // Stage 38: the room's links carry a secret of their own (buildJoinLink).
+  // The room's links carry a secret of their own (buildJoinLink).
   if (linkKey && !hostLinkKey) hostLinkKey = generateLinkKey();
   updateJoinLink();
 
@@ -18339,12 +18128,12 @@ async function joinRoom() {
 
     const roomId = roomIdInput.value.trim();
     if (!roomId) {
-      setStatus('Room ID required to join');
+      setStatus('Type the room ID to join');
       return;
     }
     const roomJoinKey = sanitizeRoomJoinKey(roomJoinKeyInput ? roomJoinKeyInput.value : '');
     if (!roomJoinKey) {
-      setStatus('Room auth key required to join');
+      setStatus('Type the join key to join');
       showNotice({
         tone: 'error',
         title: 'That invite is missing its join key',
@@ -18392,7 +18181,7 @@ function setJoinCodeState(text, ok) {
   joinCodeStateEl.classList.toggle('is-warn', !ok);
 }
 
-// Stage 33: enter the room a join code names. Only its room number goes to the server;
+// Enter the room a join code names. Only its room number goes to the server;
 // the whole code stays here until the two devices have checked it against each other.
 async function joinWithCode(text, hint = setJoinCodeState) {
   const read = readJoinCode(text);
@@ -18443,8 +18232,8 @@ if (newJoinCodeBtn) {
 createRoomBtn.onclick = () => { createRoom(); };
 joinRoomBtn.onclick = () => { joinRoom(); };
 
-// Tell the other device this is a goodbye, so it does not wait for this one to come back
-// (Stage 26). Best effort: the socket is closed right after.
+// Tell the other device this is a goodbye, so it does not wait for this one to come back.
+// Best effort: the socket is closed right after.
 function announceLeaving() {
   if (offline) {
     link.sendLeaving();
@@ -18477,7 +18266,7 @@ disconnectBtn.onclick = async () => {
 };
 sendFileBtn.onclick = sendSelectedFile;
 
-/* ---------- Quick exit (Stage 40) ----------
+/* ---------- Quick exit ----------
  *
  * For when someone else comes to the screen. One press, or Esc twice, blanks the page at
  * once, says goodbye to the room and puts an empty page in this one's place in the tab's
@@ -18515,7 +18304,7 @@ document.addEventListener('keydown', (event) => {
   else lastEscape = event.timeStamp;
 });
 
-// Enter in a field of one line sends the form it is alone in (Stage 54, client/index.html). That
+// Enter in a field of one line sends the form it is alone in (client/index.html). That
 // goes nowhere, but a browser takes note of a form that was sent, and may keep what was in it.
 // The key does what a phone's keyboard calls it instead: it goes on to the next field, or puts the
 // keyboard away, which covers half of the page. What Go is for, each field says itself.
@@ -18531,8 +18320,8 @@ document.addEventListener('keydown', (event) => {
 }, true);
 
 // Closing or reloading mid-transfer loses the transfer for good, so ask first; the same for a
-// file being sealed or opened (Stage 45), pages scanned and not yet in the list, what goes or came
-// by light (Stage 53), and a live call (Stage 46). The teardown itself runs on pagehide, i.e. only
+// file being sealed or opened, pages scanned and not yet in the list, what goes or came
+// by light, and a live call. The teardown itself runs on pagehide, i.e. only
 // once the page really goes.
 function leavingLoses() {
   return hasLiveTransfers() || !!(sealSheet && sealSheet.busy) || !!scanSheet?.pages.length || !!lightSheet?.holds
@@ -18555,10 +18344,10 @@ window.addEventListener('pagehide', () => {
   forgetSealed();
 });
 
-// Stage 45: a sealed file's words, and whatever the sheet held, go with the page. They do not
-// belong to a session, so a session ending leaves them be. So do a sealed note's (Stage 46),
-// the shared page somebody was looking at when its session ended (Stage 52), and the pages of a
-// scan and what goes or came by light (Stage 53).
+// A sealed file's words, and whatever the sheet held, go with the page. They do not
+// belong to a session, so a session ending leaves them be. So do a sealed note's,
+// the shared page somebody was looking at when its session ended, and the pages of a
+// scan and what goes or came by light.
 function forgetSealed() {
   if (sealSheet) sealSheet.close();
   if (noteSheet) noteSheet.close();
@@ -18569,7 +18358,7 @@ function forgetSealed() {
   board.close();
 }
 
-/* ---------- Forgets on its own (Stage 38) ----------
+/* ---------- Forgets on its own ----------
  *
  * A page left open is a page anybody can read. After IDLE_FORGET_MS without a touch, a
  * click or a key, Atonashi warns; IDLE_WARN_MS later it leaves the session and clears all it
@@ -18910,6 +18699,8 @@ if (sharePassphraseBtn) {
   };
 }
 
+/* ---------- Passphrase, servers, and where to receive ---------- */
+
 function generateEphemeralPassphrase() {
   // 96-bit random => 24 hex chars, grouped for readability.
   const bytes = new Uint8Array(12);
@@ -18972,7 +18763,7 @@ if (iceRelayOnlyInput) {
     iceRelayOnly = !!iceRelayOnlyInput.checked;
     renderIceState();
     updateJoinLink();
-    if (ws || link.transport) setStatus('ICE policy updated (reconnect to apply)');
+    if (ws || link.transport) setStatus('Network setting changed. It applies from the next connection.');
   };
 }
 
@@ -19029,8 +18820,8 @@ if (clearPassphraseBtn && passphraseInput) {
   };
 }
 
-// Where files sent to this device go: chosen in the Receive box, or in an offer's row
-// (Stage 33). Each choice is announced to the other device.
+// Where files sent to this device go: chosen in the Receive box, or in an offer's row.
+// Each choice is announced to the other device.
 async function chooseReceiveFolder() {
   // Re-check runtime capabilities at click time (important for tests/polyfills).
   renderPreflight();
@@ -19091,7 +18882,7 @@ if (pickReceiveFolderBtn) pickReceiveFolderBtn.onclick = () => { chooseReceiveFo
 if (readyDiscardBtn) readyDiscardBtn.onclick = chooseReceiveDiscard;
 if (readyDownloadBtn) readyDownloadBtn.onclick = chooseReceiveDownload;
 
-// Stage 41: the offers waiting for an answer say whether accepting makes one zip.
+// The offers waiting for an answer say whether accepting makes one zip.
 if (zipBatchesInput) {
   zipBatchesInput.onchange = () => {
     addActivity('transfer', zipBatchesInput.checked ? 'Batches download as one zip' : 'Batches download file by file');
@@ -19168,7 +18959,7 @@ syncOutboundSelectionSummary();
 joinCodesSupported().then((ok) => {
   joinCodesUsable = ok;
   renderJoinCode();
-  // Links made before the answer came gain their secret (Stage 38).
+  // Links made before the answer came gain their secret.
   updateJoinLink();
   renderPeerState();
   // A room opened before the answer came still gets its code.
@@ -19181,7 +18972,7 @@ renderIceState();
 updateSendButton();
 addActivity('conn', 'App ready');
 
-/* ---------- E2E Automation (Test-Only) ---------- */
+/* ---------- What the browser tests see, and only they ---------- */
 
 if (IS_E2E) {
   const roomId = PARAMS.get('roomId');
@@ -19218,7 +19009,7 @@ if (IS_E2E) {
         iceServersJsonInput.value = JSON.stringify(ICE_SERVERS, null, 2);
         onIceServersChanged();
       } else {
-        setIceState('Invalid ICE config in URL');
+        setIceState('The ICE servers in the link are not valid');
       }
     } catch {}
   }
@@ -19228,7 +19019,7 @@ if (IS_E2E) {
 
   if (E2E_STATE) {
     // Expose a minimal API for automation only.
-    E2E_STATE.restartIce = (at = null) => (at === null ? link : links[at]).triggerIceRestart('e2e');
+    E2E_STATE.restartIce = (at = null) => (at === null ? link : links[at]).triggerIceRestart();
     E2E_STATE.refreshPreflight = () => {
       try { renderStateStrip(); } catch {}
     };
@@ -19255,15 +19046,6 @@ if (IS_E2E) {
     E2E_STATE.disconnect = () => {
       try { disconnectBtn.click(); } catch {}
     };
-    E2E_STATE.renderInviteQr = () => {
-      try {
-        const payload = getInviteQrPayload();
-        if (!payload) return false;
-        return renderInviteQr(payload);
-      } catch {
-        return false;
-      }
-    };
     E2E_STATE.applyQrRaw = (raw) => {
       try {
         return applyScannedQrRaw(String(raw || ''), 'e2e');
@@ -19271,7 +19053,7 @@ if (IS_E2E) {
         return false;
       }
     };
-    // Stage 38: what the camera would read off the other device's check QR code.
+    // What the camera would read off the other device's check QR code.
     E2E_STATE.applyCheckRaw = (raw) => applyCheckScan(String(raw || ''));
   }
 
@@ -19318,7 +19100,7 @@ if (!IS_E2E) {
         iceServersJsonInput.value = JSON.stringify(ICE_SERVERS, null, 2);
         onIceServersChanged();
       } else {
-        setIceState('Invalid ICE config in URL');
+        setIceState('The ICE servers in the link are not valid');
       }
     } catch {}
   }
@@ -19338,5 +19120,5 @@ if (!IS_E2E) {
 
 nearbyHeldForStartUp = false;
 syncNearby();
-// Stage 46: the note in this page's own link, once everything is in place.
+// The note in this page's own link, once everything is in place.
 if (PAGE_NOTE) openNoteFromLink(PAGE_NOTE);

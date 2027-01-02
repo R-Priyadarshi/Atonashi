@@ -1,3 +1,10 @@
+/**
+ * The QR code of an invite
+ *
+ * It holds a plain link, so any camera opens it, with everything behind the #. Without a room or a key
+ * there is no code.
+ */
+
 import { buildInviteQrPayload } from '../invite-qr.js';
 import { parseInvitePackageText } from '../invite-package.js';
 
@@ -24,7 +31,7 @@ export async function runInviteQrPayloadTest() {
 
   {
     // A phone's camera app or Google Lens opens whatever the QR holds, so it has to be a plain
-    // link to the app that joins on its own. All it says stands in the fragment (Stage 56).
+    // link to the app that joins on its own. All it says stands in the fragment.
     const passphrase = 'amber river+7 & delta=#';
     const payload = buildInviteQrPayload({
       roomId: 'room-qr',
@@ -52,7 +59,7 @@ export async function runInviteQrPayloadTest() {
 
   {
     // The join link may already carry a passphrase (the "put it in the link" option), or be one
-    // from before Stage 56 with the room and stray secrets in its query; the QR link uses the
+    // from before 2027 with the room and stray secrets in its query; the QR link uses the
     // current values and has no query.
     const payload = buildInviteQrPayload({
       roomId: 'room-qr',

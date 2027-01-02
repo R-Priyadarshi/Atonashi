@@ -1,7 +1,6 @@
 /**
- * ATONASHI — Work done beside the page (Stage 53, client/helper.js)
+ * Work done beside the page (client/helper.js)
  *
- * COVERS:
  * 1. Jobs go to the worker and each answer comes back to its own job, in whatever order; what goes
  *    wrong with one is told to that one.
  * 2. Where a browser starts no worker, or one that cannot be fetched, the page does the same work.

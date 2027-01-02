@@ -1,6 +1,12 @@
+/**
+ * What an invite says, and how it is read again
+ *
+ * An invite goes around as a link, as a few lines of text with the link in them, or as a QR code.
+ * Everything in it is checked before it is used: whoever sent it may have changed it.
+ */
+
 import { sanitizePassphrase } from './crypto.js';
 
-const INVITE_PACKAGE_ACCEPT_TEXT = 'Accepts full invite package text, JSON payload, or join link.';
 
 function sanitizeRoomJoinKey(value) {
   if (typeof value !== 'string') return '';
@@ -11,7 +17,7 @@ function sanitizeRoomJoinKey(value) {
   return s;
 }
 
-// Stage 38: the secret an invite link carries for the two devices to check the connection
+// The secret an invite link carries for the two devices to check the connection
 // with: 16 random bytes, base64url.
 function sanitizeLinkKey(value) {
   if (typeof value !== 'string') return '';
@@ -132,7 +138,7 @@ function parseInvitePackageText(rawText) {
     try {
       const u = new URL(joinLink);
       const h = new URLSearchParams(String(u.hash || '').replace(/^#/, ''));
-      // In the query it stood before Stage 56.
+      // Links made before 2027 have it in the query.
       if (!roomId) roomId = String(h.get('roomId') || u.searchParams.get('roomId') || '').trim();
 
       if (!roomJoinKey) {
@@ -201,7 +207,6 @@ function parseInvitePackageText(rawText) {
 }
 
 export {
-  INVITE_PACKAGE_ACCEPT_TEXT,
   sanitizeRoomJoinKey,
   sanitizeLinkKey,
   parseInvitePackageText,

@@ -1,7 +1,6 @@
 /**
- * ATONASHI — Sealed files (Stage 45)
+ * Sealed files
  *
- * COVERS:
  * 1. Sealed and opened again, byte for byte: an empty file, a file smaller than a piece, one
  *    of exactly two pieces and one of a few pieces and a bit; the name and type come back.
  * 2. The header says the format, the rounds (600,000 by default) and the piece size.
@@ -175,14 +174,14 @@ async function testLongName(words) {
 }
 
 export async function runSealedTest() {
-  console.log('--- STARTING SEALED FILE TEST (STAGE 45) ---');
+  console.log('--- STARTING SEALED FILE TEST ---');
   const words = makeSealWords();
   await testRoundTrips(words);
   await testHeader(words);
   await testRefusals(words);
   testWords();
   await testLongName(words);
-  console.log('--- SEALED FILE TEST (STAGE 45) PASSED ---');
+  console.log('--- SEALED FILE TEST PASSED ---');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

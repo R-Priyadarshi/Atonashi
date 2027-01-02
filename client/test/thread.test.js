@@ -1,7 +1,6 @@
 /**
- * ATONASHI — The thread between the devices (Stage 53, client/thread.js)
+ * The thread between the devices (client/thread.js)
  *
- * COVERS:
  * 1. What is sent runs faster and closer together the more of it goes, within limits; soft speech
  *    swings the line too, and the loudest no further than all the way.
  * 2. What is on its way is drawn frame by frame, each way in its own colour, and whatever has got
@@ -51,7 +50,7 @@ function openWindow() {
 }
 
 export async function runThreadTest() {
-  console.log('--- TEST: the thread between the devices (Stage 53) ---');
+  console.log('--- TEST: the thread between the devices ---');
 
   const KB = 1024;
   const rates = [1, 64 * KB, 512 * KB, 8 * KB * KB, 512 * KB * KB].map(pace);

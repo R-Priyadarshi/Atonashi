@@ -1,18 +1,11 @@
 /**
- * ATONASHI — App Server (Static Client + Same-Origin Signaling)
+ * The app server: the page and the rooms, at one address
  *
- * Purpose:
- * - Serve the browser client (static files)
- * - Provide a same-origin WebSocket signaling endpoint (stateless, RAM-only)
+ * It serves the files of client/ and takes the WebSockets of the rooms and of the relay. No request
+ * is logged and nothing is kept.
  *
- * ZERO-MEMORY GUARANTEES:
- * - No request logging
- * - No payload logging
- * - No persistence
- *
- * TLS:
- * - If TLS_KEY_PATH and TLS_CERT_PATH are set, serves HTTPS + WSS.
- * - Otherwise serves HTTP + WS (recommended behind a TLS-terminating reverse proxy).
+ * With TLS_KEY_PATH and TLS_CERT_PATH it speaks HTTPS itself. Without them it speaks HTTP, for a
+ * proxy in front of it that does the rest.
  */
 
 const http = require('http');
@@ -110,7 +103,7 @@ function requestHost(req) {
     .replace(/^\[|\]$/g, '');
 }
 
-// Stage 35: Atonashi runs on Cloudflare now (cloudflare/), where it never sleeps. A visitor to
+// Atonashi runs on Cloudflare now (cloudflare/), where it never sleeps. A visitor to
 // an old address is sent on, path and query kept; the health checks still answer here.
 const MOVED = new Map([['ephera.onrender.com', 'https://atonashi.pages.dev']]);
 
@@ -222,7 +215,7 @@ function trackSocket(socket) {
   });
 }
 
-// Same-origin signaling is the default deployment target. Atonashi's relay (Stage 43) runs at
+// Same-origin signaling is the default deployment target. Atonashi's relay runs at
 // /relay unless RELAY=off; createRuntimeConfig above has already refused any other value.
 signaling = createSignalingServer({
   server,
@@ -256,9 +249,7 @@ server.listen(PORT, HOST, () => {
     const wsScheme = tls ? 'wss' : 'ws';
     // Avoid printing HOST when it's 0.0.0.0; keep it copy-paste friendly.
     const host = HOST === '0.0.0.0' ? 'localhost' : HOST;
-    // eslint-disable-next-line no-console
     console.log(`Client:    ${scheme}://${host}:${PORT}`);
-    // eslint-disable-next-line no-console
     console.log(`Signaling: ${wsScheme}://${host}:${PORT}`);
   }
 });

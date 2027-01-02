@@ -1,7 +1,7 @@
 /**
- * ATONASHI — Print it, but keep nothing (Stage 53, client/print-only.js)
+ * Print it, but keep nothing (client/print-only.js)
  *
- * COVERS (what is laid out and printed is tried in the browsers themselves, e2e/):
+ * What is laid out and printed is tried in the browsers themselves (e2e/). Here:
  * 1. Which browsers say that they print any PDF from a hidden frame: Chrome, Edge and Firefox on a
  *    computer. Not a phone, not Safari, and not one whose own reader is turned off.
  * 2. One that cannot print at all says neither.

@@ -1,4 +1,3 @@
-/* eslint-disable no-console */
 /**
  * What the browser suites share: the app server, the three engines, sending
  * files between two pages the way a person does, checked byte for byte, and
@@ -225,7 +224,7 @@ async function snapshot(page) {
           return n && !n.hidden ? String(n.textContent || '').replace(/\s+/g, ' ').trim() : null;
         })(),
         transfers: text('#transfers'),
-        // Stage 45: the screen button, and the picture being watched: its size, whether it
+        // The screen button, and the picture being watched: its size, whether it
         // has a frame yet, and whether anything is arriving for it.
         screen: (() => {
           const button = document.querySelector('#show-screen');
@@ -256,7 +255,7 @@ async function snapshot(page) {
   }
 }
 
-// Cards and rows rise in as they arrive (Stage 48), and a person presses a button once it has
+// Cards and rows rise in as they arrive, and a person presses a button once it has
 // come to rest. Pressed while it still moves, Playwright scrolls to it again, smoothly on this
 // page, and WebKit and Firefox can then lose the press. What is folded away is left out: Chrome
 // does not move it, and never says that it has come to its end.
@@ -388,7 +387,7 @@ async function hears(what, page, tones, { without = [], channel = 0 } = {}) {
   assert.strictEqual(heard, null, `${what}: wanted ${wanted}${without.length ? ` without ${without.join(', ')}` : ''}, heard ${heard}`);
 }
 
-// Stage 49: the sound a page sends in its call with one device tells nothing on the way: every
+// The sound a page sends in its call with one device tells nothing on the way: every
 // packet is of one size, a whole number of the 80 bytes a voice takes, and its loudness goes
 // nowhere beside it. Through the relay the same holds for each piece. The app counts what it sends
 // where tests drive it; a page opened as anybody opens it is counted from outside (`__soundSent`).
@@ -577,7 +576,7 @@ function comesIn(page) {
   });
 }
 
-// Stage 52, an init script: the page cannot turn down what it plays, as on an iPhone, where what it
+// An init script: the page cannot turn down what it plays, as on an iPhone, where what it
 // sets is taken back a moment later.
 function playsOn() {
   const set = new WeakMap();
@@ -590,7 +589,7 @@ function playsOn() {
   });
 }
 
-// Stage 52: from here on the microphone of `page` hears somebody talk, and what a device in the
+// From here on the microphone of `page` hears somebody talk, and what a device in the
 // same room plays of that, a quarter of a second later (inOneRoom).
 function talksInARoom(page) {
   return page.evaluate(() => {

@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Scan a paper (Stage 53).
+ * Scan a paper.
  *
  * The camera shows where it sees the paper and takes the page by itself once it is held still.
  * The page is laid flat and cleaned (scan.js, in a worker), and all of them go into one PDF for

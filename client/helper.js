@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Work that would hold the page up, done beside it (Stage 53).
+ * Work that would hold the page up, done beside it.
  *
  * `Helper` is the page's side: it hands jobs to a worker. Where a browser starts none, or it cannot
  * be fetched, the same work is done in the page. `answer` is the worker's side.

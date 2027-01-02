@@ -1,5 +1,5 @@
 /**
- * ATONASHI — The Fourier transform (Stage 52), for what listens to a sound (howl.js) and what makes
+ * The Fourier transform, for what listens to a sound (howl.js) and what makes
  * another of it (disguise.js).
  */
 

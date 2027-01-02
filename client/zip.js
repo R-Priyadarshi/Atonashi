@@ -1,5 +1,5 @@
 /**
- * ATONASHI — A batch of downloads as one zip (Stage 41)
+ * A batch of downloads as one zip
  *
  * In "Download when finished" mode each file is held in this tab's memory until it is
  * complete and then handed to the browser, so a batch of fifty photos is fifty downloads.
@@ -45,7 +45,6 @@ async function crc32OfBlob(blob, onBytes) {
   const reader = blob.stream().getReader();
   let crc = 0;
   for (;;) {
-    // eslint-disable-next-line no-await-in-loop
     const { done, value } = await reader.read();
     if (done) return crc;
     crc = crc32(value, crc);
@@ -119,7 +118,6 @@ async function makeZip(entries, { when = new Date(), onProgress = () => {} } = {
   for (let i = 0; i < entries.length; i++) {
     const { blob } = entries[i];
     const name = encoder.encode(names[i]);
-    // eslint-disable-next-line no-await-in-loop
     const crc = await crc32OfBlob(blob, (n) => {
       readBytes += n;
       onProgress(readBytes, totalBytes);

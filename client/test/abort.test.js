@@ -1,11 +1,7 @@
 /**
- * ATONASHI — Abort Isolation Test (Stage 3.3, CANONICAL)
+ * One transfer is stopped
  *
- * PURPOSE:
- * Prove that aborting one real transfer does NOT:
- * - affect other concurrent transfers
- * - close the transport
- * - leak sessions
+ * The others go on, the connection stays open and no session is left behind.
  */
 
 import { AtonashiTransport } from '../transport.js';
@@ -16,190 +12,190 @@ import { SessionManager } from '../session/SessionManager.js';
 /* ---------- Utilities ---------- */
 
 function createTestStream(label, totalChunks, abortAt = null) {
-    let index = 0;
+  let index = 0;
 
-    return new ReadableStream({
-        pull(controller) {
-            if (abortAt !== null && index === abortAt) {
-                controller.error(new Error('intentional abort'));
-                return;
-            }
+  return new ReadableStream({
+    pull(controller) {
+      if (abortAt !== null && index === abortAt) {
+        controller.error(new Error('intentional abort'));
+        return;
+      }
 
-            if (index >= totalChunks) {
-                controller.close();
-                return;
-            }
+      if (index >= totalChunks) {
+        controller.close();
+        return;
+      }
 
-            controller.enqueue(
-                new Uint8Array([label.charCodeAt(0), index])
-            );
-            index++;
-        },
-    });
+      controller.enqueue(
+        new Uint8Array([label.charCodeAt(0), index])
+      );
+      index++;
+    },
+  });
 }
 
 async function drainStream(stream) {
-    const reader = stream.getReader();
-    try {
-        while (true) {
-            const { done } = await reader.read();
-            if (done) break;
-        }
-    } finally {
-        reader.releaseLock();
+  const reader = stream.getReader();
+  try {
+    while (true) {
+      const { done } = await reader.read();
+      if (done) break;
     }
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 async function assertSenderCancellationRaceIsSafe() {
-    const sentFrameTypes = [];
-    let sawStartResolve;
-    const sawStart = new Promise((resolve) => {
-        sawStartResolve = resolve;
-    });
+  const sentFrameTypes = [];
+  let sawStartResolve;
+  const sawStart = new Promise((resolve) => {
+    sawStartResolve = resolve;
+  });
 
-    const mockTransport = {
-        addEventListener() {},
-        removeEventListener() {},
-        async send() {},
-        async sendStream(stream) {
-            const reader = stream.getReader();
-            try {
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) return;
-                    sentFrameTypes.push(value[0]);
-                    if (value[0] === 0x01) sawStartResolve();
-                }
-            } finally {
-                try { reader.releaseLock(); } catch {}
-            }
-        },
-    };
+  const mockTransport = {
+    addEventListener() {},
+    removeEventListener() {},
+    async send() {},
+    async sendStream(stream) {
+      const reader = stream.getReader();
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) return;
+          sentFrameTypes.push(value[0]);
+          if (value[0] === 0x01) sawStartResolve();
+        }
+      } finally {
+        try { reader.releaseLock(); } catch {}
+      }
+    },
+  };
 
-    let produced = false;
-    const delayedSource = new ReadableStream({
-        async pull(controller) {
-            await new Promise((resolve) => setTimeout(resolve, 25));
-            if (produced) {
-                controller.close();
-                return;
-            }
-            produced = true;
-            controller.enqueue(new Uint8Array([1, 2, 3, 4]));
-        },
-    });
+  let produced = false;
+  const delayedSource = new ReadableStream({
+    async pull(controller) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      if (produced) {
+        controller.close();
+        return;
+      }
+      produced = true;
+      controller.enqueue(new Uint8Array([1, 2, 3, 4]));
+    },
+  });
 
-    const sender = new AtonashiSender(mockTransport);
-    const resultPromise = sender.start(delayedSource).then(
-        () => null,
-        (err) => err
-    );
+  const sender = new AtonashiSender(mockTransport);
+  const resultPromise = sender.start(delayedSource).then(
+    () => null,
+    (err) => err
+  );
 
-    await sawStart;
-    sender.cancel('Receiver cancelled transfer', { notifyPeer: false });
-    const result = await resultPromise;
+  await sawStart;
+  sender.cancel('Receiver cancelled transfer', { notifyPeer: false });
+  const result = await resultPromise;
 
-    if (!result || result.code !== 'ATONASHI_TRANSFER_CANCELLED') {
-        throw new Error(`FAIL: Expected controlled cancellation error, got ${result && result.message}`);
-    }
-    if (/undefined|null|convert/i.test(String(result.message || ''))) {
-        throw new Error(`FAIL: Cancellation leaked an internal state error: ${result.message}`);
-    }
-    if (sentFrameTypes.includes(0x03)) {
-        throw new Error('FAIL: Cancelled sender emitted an END frame');
-    }
+  if (!result || result.code !== 'ATONASHI_TRANSFER_CANCELLED') {
+    throw new Error(`FAIL: Expected controlled cancellation error, got ${result && result.message}`);
+  }
+  if (/undefined|null|convert/i.test(String(result.message || ''))) {
+    throw new Error(`FAIL: Cancellation leaked an internal state error: ${result.message}`);
+  }
+  if (sentFrameTypes.includes(0x03)) {
+    throw new Error('FAIL: Cancelled sender emitted an END frame');
+  }
 }
 
 /* ---------- Abort Isolation Test ---------- */
 
 export async function runAbortTest() {
-    console.log('--- STARTING ABORT ISOLATION TEST (REAL STACK) ---');
+  console.log('--- STARTING ABORT ISOLATION TEST (REAL STACK) ---');
 
-    /* ---------- Transport Pair ---------- */
+  /* ---------- Transport Pair ---------- */
 
-    const transportA = new AtonashiTransport();
-    const transportB = new AtonashiTransport();
+  const transportA = new AtonashiTransport();
+  const transportB = new AtonashiTransport();
 
-    transportA.onSend = (data) => transportB._handleIncoming(data);
-    transportB.onSend = (data) => transportA._handleIncoming(data);
+  transportA.onSend = (data) => transportB._handleIncoming(data);
+  transportB.onSend = (data) => transportA._handleIncoming(data);
 
-    await transportA.open();
-    await transportB.open();
+  await transportA.open();
+  await transportB.open();
 
-    /* ---------- Receiver + SessionManager ---------- */
+  /* ---------- Receiver + SessionManager ---------- */
 
-    const receiver = new AtonashiReceiver(transportB);
-    const sessionManager = new SessionManager();
+  const receiver = new AtonashiReceiver(transportB);
+  const sessionManager = new SessionManager();
 
-    receiver.onSessionEvent = (event) =>
-        sessionManager.handleEvent(event);
+  receiver.onSessionEvent = (event) =>
+    sessionManager.handleEvent(event);
 
-    receiver.start();
+  receiver.start();
 
-    /* ---------- Track Outcomes ---------- */
+  /* ---------- Track Outcomes ---------- */
 
-    let completed = 0;
-    let aborted = 0;
+  let completed = 0;
+  let aborted = 0;
 
-    sessionManager.onSession = (session) => {
-        drainStream(session.getStream())
-            .then(() => {
-                completed++;
-            })
-            .catch(() => {
-                aborted++;
-            });
-    };
+  sessionManager.onSession = (session) => {
+    drainStream(session.getStream())
+      .then(() => {
+        completed++;
+      })
+      .catch(() => {
+        aborted++;
+      });
+  };
 
-    /* ---------- Senders ---------- */
+  /* ---------- Senders ---------- */
 
-    const senderA = new AtonashiSender(transportA);
-    const senderB = new AtonashiSender(transportA);
+  const senderA = new AtonashiSender(transportA);
+  const senderB = new AtonashiSender(transportA);
 
-    const streamA = createTestStream('A', 5, 2); // abort mid-way
-    const streamB = createTestStream('B', 5);    // completes normally
+  const streamA = createTestStream('A', 5, 2); // abort mid-way
+  const streamB = createTestStream('B', 5);    // completes normally
 
-    /* ---------- Start Transfers Concurrently ---------- */
+  /* ---------- Start Transfers Concurrently ---------- */
 
-    const pA = senderA.start(streamA).catch(() => { });
-    const pB = senderB.start(streamB);
+  const pA = senderA.start(streamA).catch(() => { });
+  const pB = senderB.start(streamB);
 
-    await Promise.allSettled([pA, pB]);
+  await Promise.allSettled([pA, pB]);
 
-    /* ---------- Assertions ---------- */
+  /* ---------- Assertions ---------- */
 
-    if (aborted !== 1) {
-        throw new Error(
-            `FAIL: Expected 1 aborted session, got ${aborted}`
-        );
-    }
+  if (aborted !== 1) {
+    throw new Error(
+      `FAIL: Expected 1 aborted session, got ${aborted}`
+    );
+  }
 
-    if (completed !== 1) {
-        throw new Error(
-            `FAIL: Expected 1 completed session, got ${completed}`
-        );
-    }
+  if (completed !== 1) {
+    throw new Error(
+      `FAIL: Expected 1 completed session, got ${completed}`
+    );
+  }
 
-    if (sessionManager.getSessionCount() !== 0) {
-        throw new Error(
-            `FAIL: SessionManager leaked sessions (${sessionManager.getSessionCount()})`
-        );
-    }
+  if (sessionManager.getSessionCount() !== 0) {
+    throw new Error(
+      `FAIL: SessionManager leaked sessions (${sessionManager.getSessionCount()})`
+    );
+  }
 
-    await assertSenderCancellationRaceIsSafe();
+  await assertSenderCancellationRaceIsSafe();
 
-    /* ---------- Cleanup ---------- */
+  /* ---------- Cleanup ---------- */
 
-    receiver.destroy();
-    sessionManager.destroy();
-    transportA.destroy();
-    transportB.destroy();
+  receiver.destroy();
+  sessionManager.destroy();
+  transportA.destroy();
+  transportB.destroy();
 
-    console.log('--- ABORT ISOLATION TEST PASSED ---');
+  console.log('--- ABORT ISOLATION TEST PASSED ---');
 }
 
 /* ---------- Optional Auto-run ---------- */
 
 if (typeof window !== 'undefined') {
-    runAbortTest().catch(console.error);
+  runAbortTest().catch(console.error);
 }

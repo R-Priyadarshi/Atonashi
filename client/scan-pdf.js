@@ -1,5 +1,5 @@
 /**
- * ATONASHI — The pages of a scan as one PDF (Stage 53).
+ * The pages of a scan as one PDF.
  *
  * A PDF of pictures and nothing else: no title, no dates, no name of the program, nothing that
  * says who made it, when or with what. Written here in full, so that nothing else can slip in.

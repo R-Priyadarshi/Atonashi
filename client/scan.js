@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Scanning a paper: the arithmetic (Stage 53).
+ * Scanning a paper: the arithmetic.
  *
  * Finds the four corners of a paper in a photo, tells the shape it really has, lays it flat
  * and gives it the look of a page from a scanner. Pixels in, pixels out: it knows no page and
@@ -18,7 +18,7 @@ const MOST_LINES = 45;
 // Enough for a camera that shows where it looks, several times a second.
 const QUICK_LINES = 22;
 // The longer side of a finished page, 300 dots to the inch on A4.
-export const PAGE_SIDE = 3508;
+const PAGE_SIDE = 3508;
 // What a phone's camera sees, where the photo itself does not tell: its focal length, as a
 // share of the photo's longer side.
 const USUAL_FOCAL = 0.8;

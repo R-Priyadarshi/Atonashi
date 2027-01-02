@@ -1,15 +1,9 @@
 /**
- * ATONASHI — Transport Backpressure Test
+ * The line is full
  *
- * PURPOSE:
- * Validate that `AtonashiTransport.send()`:
- * - waits when `channel.bufferedAmount` is above the high watermark
- * - resumes when `onbufferedamountlow` fires
- * - unblocks and fails deterministically on `destroy()`
- * - waits sooner while a call or a screen shares the channel (Stage 49)
- *
- * This is a regression test for Stage 2.1 backpressure correctness and Stage 4
- * send serialization invariants.
+ * `AtonashiTransport.send()` waits while the browser's buffer is above its mark, goes on once it has
+ * drained, ends with an error when the connection is taken down, and waits sooner while a call or a
+ * screen shares the line. One thing goes out after another.
  */
 
 import { AtonashiTransport } from '../transport.js';
@@ -50,13 +44,13 @@ export async function runTransportBackpressureTest() {
   const frame = new Uint8Array([1, 2, 3]);
   const p = transport.send(frame);
 
-  // Ensure it is actually waiting for backpressure (should not send immediately).
+  // It waits, and has sent nothing.
   await sleep(50);
   if (sent.length !== 0) {
     throw new Error(`FAIL: expected 0 sends while backpressured, got ${sent.length}`);
   }
 
-  // Drain buffer and signal low-watermark event.
+  // The buffer drains, and the browser says so.
   transport.channel.bufferedAmount = 0;
   if (typeof transport.channel.onbufferedamountlow === 'function') {
     transport.channel.onbufferedamountlow();
@@ -83,7 +77,7 @@ export async function runTransportBackpressureTest() {
   await beside;
   transport.channel.live = false;
 
-  // Destroy must unblock any waiting send and fail deterministically.
+  // Taking the connection down ends a send that waits.
   transport.channel.bufferedAmount = 1024 * 1024 * 1024;
   const p2 = transport.send(new Uint8Array([9]));
   await sleep(20);
@@ -92,7 +86,7 @@ export async function runTransportBackpressureTest() {
   let ok = false;
   try {
     await p2;
-  } catch (err) {
+  } catch {
     ok = true;
   }
 

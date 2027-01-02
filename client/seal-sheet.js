@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Sealed files, on the page (Stage 45)
+ * Sealed files, on the page
  *
  * The sheet that seals files and opens sealed ones; client/sealed.js does the sealing. It
  * needs no room, no other device and no server: nothing leaves the device but the file the

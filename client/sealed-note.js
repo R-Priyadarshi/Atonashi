@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Sealed notes (Stage 46, with an end since Stage 54)
+ * Sealed notes
  *
  * A short text locked with seven words into a link: a password, an account number, an
  * address. The locked note is the link's fragment, the part after '#', which a browser never

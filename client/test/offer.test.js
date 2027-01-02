@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Offers (Stage 33)
+ * Offers
  *
  * The offer a batch of files is announced with: what is written, what a receiving device
  * reads and refuses, and what an accepted offer lets in afterwards.

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-/* eslint-disable no-console */
 /**
- * ATONASHI — the pictures an installed app and a shared link need, drawn from the source
+ * The pictures an installed app and a shared link need, drawn from the app itself
  *
  * Writes into client/:
  * - icon-192.png, icon-512.png: the logo (favicon.svg) as it is, corners see-through.
@@ -12,10 +11,10 @@
  * - social.jpg: what chat apps and social sites show with the link: the top of the landing page,
  *   with a call on its two devices and the name in place of the buttons.
  *
- * Run it after the logo, the dashboard's first screen, or the top of the landing page changes:
+ * Run it after the logo, the dashboard's first screen or the top of the landing page changes:
  *   npm run build:app-images
  * The sizes are named in client/manifest.webmanifest and in the head of client/index.html, and
- * the layout gate checks they match.
+ * the layout suite checks that they match.
  */
 
 const fs = require('fs');

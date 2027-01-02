@@ -1,3 +1,10 @@
+/**
+ * The page in another language
+ *
+ * A text is found by where it stands, then by itself, then by its pieces, and a name somebody gave
+ * stays as it is. The Hindi catalogue is whole: each sentence the app can say has one.
+ */
+
 import fs from 'node:fs';
 import { LANGUAGES, dateText, timeText, translate, translator } from '../i18n.js';
 import * as hindi from '../lang/hi.js';
@@ -142,11 +149,11 @@ function testDates() {
 }
 
 export async function runI18nTest() {
-  console.log('--- STARTING LANGUAGES TEST (STAGE 42) ---');
+  console.log('--- STARTING LANGUAGES TEST ---');
   testTranslator();
   testCatalogue();
   testRareLines();
   testBootKnowsTheLanguages();
   testDates();
-  console.log('--- LANGUAGES TEST (STAGE 42) PASSED ---');
+  console.log('--- LANGUAGES TEST PASSED ---');
 }

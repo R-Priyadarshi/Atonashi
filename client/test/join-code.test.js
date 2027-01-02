@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Join codes (Stage 33)
+ * Join codes
  *
  * The code read out loud: how it is made, shown and read back, and the check digit that
  * catches a mistyped digit or two swapped neighbours before anything is sent.
@@ -127,7 +127,7 @@ async function testRunInputs() {
   const [ma, mb] = await keys(run(code, nonceA, nonceB, certA, 'sha-256 66:66:66'), run(code, nonceB, nonceA, certB, 'sha-256 77:77:77'));
   eq(ma === mb, false, 'a relay in the middle leaves the two devices with different keys');
 
-  // Stage 38: an invite link's own secret runs the same check, in a context of its own, so
+  // An invite link's own secret runs the same check, in a context of its own, so
   // a run for a link and one for a code never agree, even on the same secret.
   const secret = 'Zm9yIGEgbGluayBvbmx5AA';
   const linkRun = (local, peer, localCert, peerCert, kind = 'link') => joinCodeRun({ code: secret, localNonce: local, peerNonce: peer, localCert, peerCert, kind });
@@ -138,7 +138,7 @@ async function testRunInputs() {
   eq(hex(la.ci) === hex(a.ci), false, 'a link run is bound to a context of its own');
   const [xa, xb] = await keys(la, linkRun(nonceB, nonceA, certB, certA, 'code'));
   eq(xa === xb, false, 'a link run and a code run never agree');
-  // Stage 53: two guests are introduced with a secret of their own, in a third context.
+  // Two guests are introduced with a secret of their own, in a third context.
   const [ga, gb] = await keys(linkRun(nonceA, nonceB, certA, certB, 'guests'), linkRun(nonceB, nonceA, certB, certA, 'guests'));
   eq(ga, gb, 'the same introduction gives two guests the same key');
   for (const kind of ['code', 'link']) {

@@ -1,5 +1,5 @@
 /**
- * ATONASHI — The small window (Stage 53)
+ * The small window
  *
  * Keeps a call in sight while something else is used. Chrome, Edge and Firefox on a computer give a
  * page a small window of its own that stays on top: the whole call goes into it, buttons and all, and

@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Atonashi's relay on the app server (Stage 43)
+ * Atonashi's relay on the app server
  *
  * The desk (relay-desk.js): tickets that work once per side and run out, the waiting cap,
  * the daily allowance and its UTC day. The rooms (signaling-core.js 'relay'): tickets for the
@@ -154,7 +154,7 @@ async function tickets(open) {
   return { ...p, a, b };
 }
 
-// How a page shows its ticket (client/relay.js), and how one did that was opened before Stage 56.
+// How a page shows its ticket (client/relay.js), and how one did that was opened before 2027.
 const shown = (t) => ['/relay', [RELAY_PROTOCOL, t.session, t.token]];
 const shownInAddress = (t) => [`/relay?s=${t.session}&t=${t.token}`];
 
@@ -183,7 +183,7 @@ async function testRooms() {
   });
 
   // Without a relay, both devices hear so.
-  await withServer({ relay: false }, async ({ open, base }) => {
+  await withServer({ relay: false }, async ({ open }) => {
     const { host, guest, guestId } = await pair(open);
     host.send(JSON.stringify({ type: 'relay', to: guestId }));
     assert.strictEqual((await next(host, 'relay-unavailable')).reason, 'off');

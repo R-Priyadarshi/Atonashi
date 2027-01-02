@@ -1,16 +1,14 @@
 /**
- * ATONASHI — Application-Layer Crypto (Stage 6, CANONICAL)
+ * What is sent, sealed on the devices
  *
- * PURPOSE:
- * - Provide optional app-layer encryption even if signaling is compromised.
+ * On top of WebRTC's own encryption, so that it stays closed to a server that puts itself
+ * in between.
  *
- * DESIGN:
- * - Per-transfer AES-256-GCM
- * - Key derived via PBKDF2(passphrase, salt=transferId)
- * - Per-chunk nonce = transferId(8) || chunkIndex(4)  => 12 bytes
- * - Per-chunk AAD binds ciphertext to protocol header fields
+ * - AES-256-GCM, a key of its own for every transfer, one chunk at a time
+ * - Nonce of a chunk = transferId(8) || chunkIndex(4), 12 bytes
+ * - Its AAD binds it to the fields of its frame
  *
- * NONCE DOMAINS (one key per transfer, so every index may be used at most once):
+ * Nonces. A transfer has one key, so every index may be used at most once:
  * - 0x00000000 .. MAX_CHUNK_INDEX   payload chunks (sender -> receiver)
  * - 0xFFFFFFFE                      delivery receipt (receiver -> sender)
  * - 0xFFFFFFFF                      transfer metadata (sender -> receiver)
@@ -18,7 +16,7 @@
  * key, so they must never share a nonce: reusing one in GCM exposes the XOR of
  * both plaintexts and the authentication key.
  *
- * CONNECTION BINDING (Stage 25, what the app uses):
+ * Keys, each for one connection:
  * - Each device draws a fresh 16-byte nonce for every connection and tells the
  *   other one (not secret).
  * - Link secret = PBKDF2(passphrase, salt = label || lowerNonce || higherNonce).
@@ -28,22 +26,18 @@
  * - So a key belongs to one connection, one direction and one transfer. A frame
  *   recorded on an earlier connection, or sent back to the device that made it,
  *   is under a key the receiver never derives.
- * - `deriveAesGcmKey` (salt = transferId only) remains for the engine's own
- *   tests; it binds nothing and the app must not use it.
  *
- * QUANTUM-SAFE (Stage 37):
+ * Safe from a quantum computer:
  * - When both devices can, they agree on a further 32-byte secret over the data channel
  *   (ML-KEM-768 and X25519 together, client/pq-link.js) and it joins the link secret.
  *   Someone who records the connection today and breaks its X25519 later, with a
  *   quantum computer, still cannot work out the keys.
  * - With it, a link secret exists without a passphrase too, so files between devices
  *   that set none are encrypted all the same.
- * - Fingerprints of files (Stage 37) travel under their own key per direction, each
+ * - Fingerprints of files travel under their own key per direction, each
  *   with a random nonce.
  *
- * ZERO-MEMORY:
- * - No persistence. The link secret lives in memory for one connection.
- * - Encrypt/decrypt chunk-by-chunk
+ * Nothing is kept: the link secret lives in memory for one connection.
  */
 
 const MSG_CHUNK = 0x02;
@@ -161,39 +155,6 @@ function makeMetaAad(transferId, flags = 0) {
   return aad;
 }
 
-async function deriveAesGcmKey(passphrase, transferId, { iterations = DEFAULT_PBKDF2_ITERATIONS } = {}) {
-  _requireWebCrypto();
-
-  const p = sanitizePassphrase(passphrase);
-  if (!p) throw new Error('Passphrase required');
-  if (!(transferId instanceof Uint8Array) || transferId.length !== 8) {
-    throw new Error('Invalid transferId');
-  }
-
-  const it = Number.isFinite(iterations) ? Math.max(10_000, Math.floor(iterations)) : DEFAULT_PBKDF2_ITERATIONS;
-
-  const material = await crypto.subtle.importKey(
-    'raw',
-    _enc.encode(p),
-    'PBKDF2',
-    false,
-    ['deriveKey']
-  );
-
-  return crypto.subtle.deriveKey(
-    {
-      name: 'PBKDF2',
-      salt: transferId,
-      iterations: it,
-      hash: 'SHA-256',
-    },
-    material,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['encrypt', 'decrypt']
-  );
-}
-
 function isLinkNonce(value) {
   return value instanceof Uint8Array && value.length === LINK_NONCE_BYTES;
 }
@@ -286,7 +247,7 @@ async function deriveLinkSecret(passphrase, localNonce, peerNonce, { iterations 
     ));
   }
 
-  // Without the quantum-safe secret the key is the passphrase's alone, as before Stage 37,
+  // Without the quantum-safe secret the key is the passphrase's alone,
   // so a device without it still agrees with this one.
   const secret = pqSecret ? concatBytes(LINK_PQ_LABEL, bits, pqSecret) : bits;
   try {
@@ -325,7 +286,7 @@ async function deriveTransferKey(linkSecret, senderNonce, receiverNonce, transfe
 }
 
 /**
- * Stage 37: the key for the fingerprints one device tells the other, one per direction
+ * The key for the fingerprints one device tells the other, one per direction
  * and connection. A fingerprint may be told again after a reconnection, so each note has
  * a random nonce rather than a counter.
  */
@@ -381,7 +342,7 @@ async function openFingerprint(key, fileId, sealed) {
 }
 
 /**
- * Stage 52: the key for what one device tells the other about the page they share, one per
+ * The key for what one device tells the other about the page they share, one per
  * direction and connection.
  */
 function deriveBoardKey(linkSecret, senderNonce, receiverNonce) {
@@ -539,13 +500,11 @@ async function decryptReceipt(key, transferId, flags, ciphertextU8) {
 
 export {
   GCM_TAG_BYTES,
-  DEFAULT_PBKDF2_ITERATIONS,
   MAX_CHUNK_INDEX,
   LINK_NONCE_BYTES,
   sanitizePassphrase,
   createLinkNonce,
   newX25519Key,
-  isLinkNonce,
   sameBytes,
   compareBytes,
   concatBytes,
@@ -557,10 +516,7 @@ export {
   deriveBoardKey,
   sealBoardMessage,
   openBoardMessage,
-  PQ_SECRET_BYTES,
-  FINGERPRINT_BYTES,
   SEALED_FINGERPRINT_BYTES,
-  deriveAesGcmKey,
   encryptChunk,
   decryptChunk,
   encryptMeta,

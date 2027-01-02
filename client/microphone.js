@@ -1,9 +1,9 @@
 /**
- * ATONASHI — The microphone (Stage 52)
+ * The microphone
  *
  * What a call and a recording take from this device's microphone: how the browser is asked for
  * it, how loud it goes on, whether anything comes from it at all, whether another voice is made of
- * it on the way (Stage 53, disguise.js), and what to tell the person when it, or the camera, cannot
+ * it on the way (disguise.js), and what to tell the person when it, or the camera, cannot
  * be had.
  *
  * A browser asked to keep a voice at one loudness may do so by turning down the microphone of the

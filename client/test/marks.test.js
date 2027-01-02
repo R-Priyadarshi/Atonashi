@@ -1,7 +1,6 @@
 /**
- * ATONASHI — The drawings of the dashboard (Stage 53, client/marks.js)
+ * The drawings of the dashboard (client/marks.js)
  *
- * COVERS:
  * 1. Every drawing index.html asks for is there, and none is there that nobody asks for.
  * 2. A device is drawn as what its name says it is.
  */
@@ -14,7 +13,7 @@ function assert(condition, message) {
 }
 
 export async function runMarksTest() {
-  console.log('--- TEST: the drawings of the dashboard (Stage 53) ---');
+  console.log('--- TEST: the drawings of the dashboard ---');
 
   const page = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const asked = new Set([...page.matchAll(/data-mark="([^"]*)"/g)].map(([, name]) => name));

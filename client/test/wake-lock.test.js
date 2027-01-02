@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Screen wake lock during transfers (Stage 26)
+ * Screen wake lock during transfers
  *
  * The lock is asked for only while something is transferring, released when nothing
  * is, asked for again when the page becomes visible, and never breaks a browser that

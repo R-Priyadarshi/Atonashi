@@ -1,9 +1,9 @@
 'use strict';
 
-// Test-only (Stage 42). Every text a page puts on screen while a suite runs, with a hint of
+// Test-only. Every text a page puts on screen while a suite runs, with a hint of
 // where it was, for `scripts/lang-check.cjs` to look up in each translation. On only when
 // E2E_TEXT_PROBE names the file to write; the suites run as they always do otherwise.
-// Since Stage 54 also which of them a browser's own translator would read, for the same check
+// Also which of them a browser's own translator would read, for the same check
 // to find any with the name of a file in it.
 
 const fs = require('node:fs');

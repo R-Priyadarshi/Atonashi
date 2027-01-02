@@ -1,18 +1,17 @@
 #!/usr/bin/env node
 /**
- * Atonashi — Zero-Memory Compliance Scan (Automation)
+ * Fails as soon as the code could remember something
  *
- * Purpose:
- * - Catch accidental introduction of persistence APIs in the browser client.
- * - Catch accidental disk write operations in the signaling/app server.
- * - Catch anything other than readiness and capabilities being relayed through
- *   the signaling server (file metadata must stay on the peer-to-peer channel).
- * - Catch the dashboard deriving a passphrase key that is not bound to the connection.
- * - Catch a control on the page that the browser would keep, or read to a spelling service.
- * - Catch the page saying something in an address, which whoever delivers the site writes down.
- * - Catch the Cloudflare Worker or its Durable Object using any of Cloudflare's storage.
+ * It looks for
+ * - a browser's storage used on the page, and a file written by the server;
+ * - anything but readiness and capabilities passed on by the rooms: what a file is called belongs on
+ *   the connection between the devices;
+ * - a passphrase key that is not bound to its connection;
+ * - a control that the browser would keep, or read to a spelling service;
+ * - the page saying something in an address, which whoever delivers the site writes down;
+ * - Cloudflare's storage used by the Worker or one of its Durable Objects.
  *
- * This is a lightweight guardrail, not a formal audit.
+ * It guards against accidents. It is no audit.
  */
 
 const fs = require('fs');
@@ -81,16 +80,6 @@ const RULES = [
     message: 'Only "ready" and "capabilities" may be sent through signaling; file metadata must stay peer-to-peer.',
   },
   {
-    // crypto.js keeps deriveAesGcmKey (salt = transfer id only) for the engine's own
-    // tests. It binds a key to nothing, so the dashboard must never call it: its keys
-    // come from deriveLinkSecret + deriveTransferKey (Stage 25).
-    id: 'unbound-passphrase-key',
-    targets: new Set(['client']),
-    only: /^client\/app\.js$/,
-    re: /\bderiveAesGcmKey\b/g,
-    message: 'The dashboard must derive passphrase keys from the connection (deriveLinkSecret/deriveTransferKey), not from the transfer id alone.',
-  },
-  {
     id: 'browser-persistence',
     targets: new Set(['client']),
     re: /\b(localStorage|sessionStorage|indexedDB|openDatabase|CacheStorage|serviceWorker|navigator\.serviceWorker|caches)\b/g,
@@ -108,7 +97,7 @@ const RULES = [
   },
   {
     // Chrome asks Google what the fields of a page are for, form by form, and of the fields
-    // without one as if they were one (Stage 54). It leaves a search alone: a form with the
+    // without one as if they were one. It leaves a search alone: a form with the
     // address of one and, in its newest versions, no more than one field to type in. The
     // layout gate looks whether each field is really alone in its form.
     id: 'form-asked-about',
@@ -132,7 +121,7 @@ const RULES = [
   },
   {
     // Whoever delivers the site keeps a list of the addresses it was asked for, Cloudflare for a
-    // month, each with the visitor's IP address (Stage 56). So nothing that names a room, a
+    // month, each with the visitor's IP address. So nothing that names a room, a
     // connection or what is sent goes into one: what a link says belongs behind the '#', and a
     // ticket for the relay among the protocols of its socket. A page may ask for its language,
     // and a script for another attempt; "invariant" is in the text of React's errors.

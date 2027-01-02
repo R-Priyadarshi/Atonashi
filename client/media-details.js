@@ -16,7 +16,6 @@
 const WINDOW = 64 * 1024;
 // A file needing more reading than this to be checked is reported as not fully checked.
 const READ_BUDGET = 256 * 1024 * 1024;
-const CONCURRENCY = 4;
 // The most a PNG's compressed XMP is unpacked to, to be checked.
 const INFLATE_LIMIT = 16 * 1024 * 1024;
 
@@ -1032,23 +1031,4 @@ export async function cleanMedia(file, want) {
   const removed = CATEGORIES.filter((category) => state.removed.has(category));
   if (!edits.list.length) return { file, kind, removed, failed: state.failed };
   return { file: edits.applyToFile(file), kind, removed, failed: state.failed };
-}
-
-/** cleanMedia() for many files, a few at a time, in their order. */
-export async function cleanMediaFiles(files, want) {
-  const results = new Array(files.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < files.length) {
-      const i = next;
-      next += 1;
-      try {
-        results[i] = await cleanMedia(files[i], want);
-      } catch {
-        results[i] = { file: files[i], kind: '', removed: [], failed: true };
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, files.length) }, worker));
-  return results;
 }

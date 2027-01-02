@@ -1,11 +1,8 @@
 /**
- * ATONASHI — Signaling on Node's `ws` (the app server, the dev runners and the tests)
+ * The rooms on Node's `ws`, for the app server, the dev runners and the tests
  *
- * The rooms and their rules live in signaling-core.js, which the Cloudflare Worker runs
- * too (cloudflare/worker/worker.js). This file only opens the WebSocket server they run on.
- *
- * This module is testable and does not attach process signal handlers.
- * The CLI entrypoint lives in server/index.js.
+ * The rules live in signaling-core.js, which the Cloudflare Worker runs too
+ * (cloudflare/worker/worker.js). This file only opens the WebSocket server they run on.
  */
 
 const http = require('http');
@@ -23,7 +20,7 @@ function upgradeUrl(req) {
 }
 
 /**
- * `relay`: whether Atonashi's relay runs at /relay (Stage 43; on unless false).
+ * `relay`: whether Atonashi's relay runs at /relay (on unless false).
  * `relayMessagesPerDay`: what it may pass in a UTC day (relay-desk.js); 0, the default, for
  * no limit.
  */
@@ -96,7 +93,4 @@ function createSignalingServer(options = {}) {
   };
 }
 
-module.exports = {
-  ...core,
-  createSignalingServer,
-};
+module.exports = { createSignalingServer };

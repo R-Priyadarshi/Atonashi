@@ -1,5 +1,5 @@
 /**
- * ATONASHI — The shared page, on the screen (Stage 52)
+ * The shared page, on the screen
  *
  * A sheet of paper, the same on every device whatever its theme, so that "the red line" is red for
  * everybody. Lines are drawn as shapes and stay sharp at every size; words are text, with a field
@@ -42,7 +42,7 @@ const FULL = 'The page is full: erase something, or clear it.';
 const FINGERS = 'Two fingers make the page larger and move it.';
 
 /** The shape of a line: smooth from one middle between two places to the next, or a dot. */
-export function pathOf(p) {
+function pathOf(p) {
   if (p.length === 2) return `M${p[0]} ${p[1]}h1`;
   let path = `M${p[0]} ${p[1]}`;
   for (let k = 2; k + 2 < p.length; k += 2) path += `Q${p[k]} ${p[k + 1]} ${(p[k] + p[k + 2]) / 2} ${(p[k + 1] + p[k + 3]) / 2}`;

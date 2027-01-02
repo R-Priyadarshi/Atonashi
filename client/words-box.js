@@ -1,5 +1,5 @@
 /**
- * ATONASHI — The words of a sealed file or note, on the page (Stage 52)
+ * The words of a sealed file or note, on the page
  *
  * The sheets for sealed files and for sealed notes both show the words something is sealed
  * with, whole or split among three people (client/split-words.js), and both read the words

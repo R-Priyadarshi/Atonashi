@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Who may use Atonashi's relay, and how much of it is left today (Stage 43)
+ * Who may use Atonashi's relay, and how much of it is left today
  *
  * When two devices cannot reach each other directly, or one of them hides its address, the
  * device that offers the connection asks the rooms for a relay session (signaling-core.js,
@@ -55,7 +55,7 @@ function isRelayToken(value) {
 
 /**
  * The ticket that came with an upgrade to /relay, by the protocols the page asks for. It is in the
- * address (?s=&t=) where the page was opened before Stage 56: a host writes addresses down, and by the
+ * address (?s=&t=) where the page was opened before 2027: a host writes addresses down, and by the
  * session in them both devices of a connection stood there together.
  */
 function relayTicket(protocols, url) {

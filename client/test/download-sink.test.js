@@ -1,10 +1,8 @@
 /**
- * ATONASHI — Download Sink Test (Stage 23)
+ * Files held for a download
  *
- * GOAL:
- * Download mode is the one place received bytes are held instead of streamed
- * through. Prove that it is bounded, that it gives memory back, and that the
- * file it hands over is byte-identical to what arrived.
+ * The one place where received bytes are held and not passed on. It keeps to its budget, it gives
+ * memory back, and the file it hands over is what arrived, byte for byte.
  */
 
 import {
@@ -155,7 +153,7 @@ async function testHeapStaysFlatWhileCollecting() {
 }
 
 export async function runDownloadSinkTest() {
-  console.log('--- STARTING DOWNLOAD SINK TEST (STAGE 23) ---');
+  console.log('--- STARTING DOWNLOAD SINK TEST ---');
 
   await testRoundTripIsByteExact();
   testBudgetIsEnforcedWhileStreaming();
@@ -163,5 +161,5 @@ export async function runDownloadSinkTest() {
   testBudgetSizing();
   await testHeapStaysFlatWhileCollecting();
 
-  console.log('--- DOWNLOAD SINK TEST (STAGE 23) PASSED ---');
+  console.log('--- DOWNLOAD SINK TEST PASSED ---');
 }

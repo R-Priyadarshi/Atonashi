@@ -1,7 +1,6 @@
 /**
- * ATONASHI — A button that works while it is held (Stage 53, client/hold-button.js)
+ * A button that works while it is held (client/hold-button.js)
  *
- * COVERS:
  * 1. A finger or the mouse: on from the press until that same one is up, also where it has moved
  *    off the button; a second finger changes nothing, and the other mouse buttons do nothing.
  * 2. Space and Enter: on while they are down, however often the keyboard repeats them.

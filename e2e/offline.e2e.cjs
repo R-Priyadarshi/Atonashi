@@ -1,6 +1,5 @@
-/* eslint-disable no-console */
 /**
- * Connecting without internet (Stage 36).
+ * Connecting without internet
  *
  * Two devices that cannot reach Atonashi's server can still connect: each shows
  * the other a QR code holding what its browser needs to be reached, and the

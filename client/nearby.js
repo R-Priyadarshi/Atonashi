@@ -1,4 +1,4 @@
-// Atonashi nearby devices (Stage 32): the connection that lets devices on the same network
+// Atonashi nearby devices: the connection that lets devices on the same network
 // see each other while Atonashi's first screen is open (server/nearby.js). It carries random
 // names and a kind of device, and the room one device hands to another once it is accepted.
 // Nothing outlives it.
@@ -41,7 +41,7 @@ export class NearbyClient {
     this.wanted = false;
     this.failures = 0;
     this.retryTimer = null;
-    // Stage 46: why the server will not show this device nearby ('tor'), for the page's life.
+    // Why the server will not show this device nearby ('tor'), for the page's life.
     this.unavailable = '';
     this._reset();
   }
@@ -170,7 +170,7 @@ export class NearbyClient {
         s.on = true;
         break;
       }
-      // Stage 46: the server does not group this device with others, as it comes through Tor,
+      // The server does not group this device with others, as it comes through Tor,
       // whose users share a few addresses with strangers far away. Nothing more is asked.
       case 'nearby-off': {
         this.unavailable = msg.reason === 'tor' ? 'tor' : 'off';

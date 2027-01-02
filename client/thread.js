@@ -1,5 +1,5 @@
 /**
- * ATONASHI — The thread between the devices (Stage 53)
+ * The thread between the devices
  *
  * The mark of the app is two devices and the line between them. At the head of the dashboard and in a call,
  * that line is drawn as it is at this moment. It grows out of this device when a room opens, the other device's

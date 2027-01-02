@@ -1,19 +1,12 @@
 /**
- * Atonashi secure dev runner (HTTPS + WSS).
+ * Runs Atonashi for the devices on this network, over HTTPS
  *
- * Why this exists:
- * - File System Access APIs (showDirectoryPicker) require a secure context.
- * - HTTP over a LAN IP is NOT a secure context, so saving received files won't work.
+ * A browser lets a page write into a folder only in a secure context, and http:// with an address
+ * of the network is none. TLS_KEY_PATH and TLS_CERT_PATH name a certificate; without them one is
+ * made with `openssl` and put into .atonashi-dev-tls/, and each browser asks once whether to
+ * trust it.
  *
- * Starts:
- * - HTTPS static client server (default https://0.0.0.0:3000)
- * - WSS signaling (same origin by default)
- *
- * TLS:
- * - If TLS_KEY_PATH and TLS_CERT_PATH are set, uses them.
- * - Otherwise auto-generates a self-signed dev cert into `.atonashi-dev-tls/` (requires `openssl`).
- *
- * No request logging. No persistence. No payload diagnostics.
+ * Nothing is logged and nothing is kept.
  */
 
 const https = require('https');

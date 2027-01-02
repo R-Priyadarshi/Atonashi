@@ -1,5 +1,5 @@
 /**
- * The Cloudflare copy against the app server (Stage 35).
+ * The Cloudflare copy against the app server.
  *
  * Runs the site as Cloudflare Pages serves it, with the Worker that keeps the rooms behind it,
  * in Cloudflare's own runtime on this machine (`wrangler pages dev` and `wrangler dev`, no
@@ -41,7 +41,7 @@ function securityHeadersOf(res) {
 async function checkFiles(cf, node) {
   const files = listStaticFiles(path.join(ROOT, 'client'));
   assert.ok(files.length >= 40, `only ${files.length} files`);
-  // Every file, and the Privacy and Terms pages at the addresses Pages gives them (Stage 44).
+  // Every file, and the Privacy and Terms pages at the addresses Pages gives them.
   const urls = [...files.map((file) => (file === 'index.html' ? '/' : `/${file}`)), '/privacy', '/terms'];
   for (const url of urls) {
     const [a, b] = await Promise.all([fetch(cf.base + url), fetch(node.base + url)]);
@@ -60,7 +60,7 @@ async function checkFiles(cf, node) {
 async function checkNotServed(cf) {
   // `wrangler pages deploy` leaves _headers, _routes.json and _worker.js out of what it uploads,
   // but `pages dev` answers for them all the same, so they are not asked for here.
-  for (const url of ['/nope', '/test/run-all.js', '/premium-dashboard/package.json', '/package.json', '/.gitignore', '/signal']) {
+  for (const url of ['/nope', '/test/run-all.js', '/landing/package.json', '/package.json', '/.gitignore', '/signal']) {
     const res = await fetch(cf.base + url);
     assert.strictEqual(res.status, 404, `${url}: ${res.status}`);
     assert.strictEqual(await res.text(), 'Not Found', url);
@@ -105,7 +105,7 @@ function open(cf, { base = cf.base, origin = base, answerPings = true, address, 
     const headers = { Origin: origin, ...(address ? { 'CF-Connecting-IP': address } : {}), ...more };
     const ws = new WebSocket(`${base.replace('http', 'ws')}/signal`, { headers });
     const page = { ws, inbox: [], waiters: [], pings: 0, closed: null };
-    // The answer that opens a socket on the site asks for no reports either (Stage 54).
+    // The answer that opens a socket on the site asks for no reports either.
     ws.on('upgrade', (res) => {
       if (base !== cf.base) return;
       for (const name of ['Report-To', 'NEL']) {
@@ -189,9 +189,9 @@ async function checkRooms(cf) {
   c.ws.close();
 }
 
-// Stage 43: Atonashi's relay through the site, as on the app server (server/test/relay.test.js):
+// Atonashi's relay through the site, as on the app server (server/test/relay.test.js):
 // each session its own object, the tickets checked by the rooms that handed them out. A ticket
-// goes among the socket's protocols; from a page opened before Stage 56 it came in the address.
+// goes among the socket's protocols; from a page opened before 2027 it came in the address.
 function openRelay(cf, ticket, { inAddress = false } = {}) {
   return new Promise((resolve, reject) => {
     const address = `${cf.base.replace('http', 'ws')}/relay`;
@@ -333,7 +333,7 @@ async function checkNearby(cf) {
   for (const page of pages) page.ws.close();
 }
 
-// Stage 46: the site says a visitor came through Tor in Ephera-Tor, from Cloudflare's own mark
+// The site says a visitor came through Tor in Ephera-Tor, from Cloudflare's own mark
 // (country T1), and a visitor cannot say so itself: the header it writes is taken off. Told
 // so, the rooms show that device to nobody nearby.
 async function checkTor(cf) {

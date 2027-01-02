@@ -1,6 +1,6 @@
 /**
- * ATONASHI — What the light sheet asks for, done in the worker or, where a browser has none for
- * it, in the page (Stage 53).
+ * What the light sheet asks for, done in the worker or, where a browser has none for
+ * it, in the page.
  */
 
 import { CodeReader } from './light-reader.js';

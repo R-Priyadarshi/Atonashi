@@ -1,7 +1,6 @@
 /**
- * ATONASHI — No howl between two devices in one room (Stage 52)
+ * No howl between two devices in one room
  *
- * COVERS:
  * 1. What people say is never turned down, by one of them or by two at once.
  * 2. Between two devices in one room a voice does not come round for long, however loud one of them
  *    plays, and is turned down no further than that needs. It is said once it stays soft.

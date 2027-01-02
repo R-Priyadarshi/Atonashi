@@ -1,9 +1,9 @@
 /**
- * ATONASHI — Liveness (Stage 33)
+ * Liveness
  *
  * A device that vanishes without closing anything is noticed after LIVENESS_QUIET_MS
  * without a byte from it. What counts as hearing from it, what does not, and what the
- * transport does when the link has gone quiet. And that no beat goes alone (Stage 51).
+ * transport does when the link has gone quiet. And that no beat goes alone.
  */
 
 import { AtonashiTransport, LinkLiveness, LIVENESS_QUIET_MS, answersAtOnce } from '../transport.js';
@@ -40,7 +40,7 @@ function testQuiet() {
   const none = new LinkLiveness(0);
   eq(none.sample(new Map(), LIVENESS_QUIET_MS), false, 'no pairs at all is silence');
 
-  // Stage 51: it may be asked to be less quiet from some moment on, and bytes that were still on
+  // It may be asked to be less quiet from some moment on, and bytes that were still on
   // their way then change nothing about that.
   const asked = new LinkLiveness(0, 30_000);
   asked.sample(pairs({ a: 1 }), 5000);
@@ -86,7 +86,7 @@ async function testTransport() {
     t._liveness = new LinkLiveness(performance.now() - LIVENESS_QUIET_MS * 2);
     t._liveness.sample(pairs({ p: 5 }), performance.now() - LIVENESS_QUIET_MS * 2);
     await t._beat();
-    eq(sent.length, 2, 'beats go out in twos (Stage 51)');
+    eq(sent.length, 2, 'beats go out in twos');
     t.answer();
     eq(sent.length, 4, 'and so does an answer');
     eq(sent.every((frame) => frame[0] === MSG_ALIVE), true, 'and they are beats');
@@ -130,7 +130,7 @@ async function testTransport() {
     t.destroy();
   }
 
-  // Stage 51: a relayed link whose device was gone from the server is asked for a word. Until the
+  // A relayed link whose device was gone from the server is asked for a word. Until the
   // answer it may be quiet for no longer than a direct one, whatever was still on its way.
   for (const answers of [true, false]) {
     const t = new AtonashiTransport(null, []);
@@ -154,7 +154,7 @@ async function testTransport() {
 
 function testOldFirefox() {
   const firefox = (version) => `Mozilla/5.0 (X11; Linux x86_64; rv:${version}.0) Gecko/20100101 Firefox/${version}.0`;
-  eq(answersAtOnce(firefox(99)), false, 'an old Firefox sends a beat a second and no more (Stage 51)');
+  eq(answersAtOnce(firefox(99)), false, 'an old Firefox sends a beat a second and no more');
   eq(answersAtOnce(firefox(145)), false, 'and so does the last of the old ones');
   for (const browser of [
     firefox(146),

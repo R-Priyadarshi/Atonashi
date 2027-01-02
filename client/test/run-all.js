@@ -1,3 +1,9 @@
+/**
+ * All unit tests, one after another
+ *
+ * The first one that fails ends the run.
+ */
+
 import { runConcurrencyTest } from './concurrency.test.js';
 import { runAbortTest } from './abort.test.js';
 import { runChannelDeathTest } from './channel-death.test.js';

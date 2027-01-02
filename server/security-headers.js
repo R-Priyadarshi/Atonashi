@@ -1,9 +1,9 @@
 /**
- * ATONASHI — The headers every response carries, wherever Atonashi is served from: the app
- * server (server/serve.js) and the Cloudflare copy (cloudflare/, whose `_headers` file is
- * written from this one by scripts/build-cloudflare.cjs).
+ * The headers every response carries
  *
- * Kept conservative so as not to break WebRTC. No identifying headers.
+ * The app server sends them (server/serve.js), and the Cloudflare copy does: its `_headers` file is
+ * written from this one (scripts/build-cloudflare.cjs). Strict, as far as WebRTC allows, and none
+ * that tells what the server is.
  */
 
 // Narrow, and still allows ws/wss signaling and module scripts.
@@ -31,7 +31,7 @@ const SECURITY_HEADERS = Object.freeze({
   // Whoever carries the page may ask a browser to report every connection to this site that
   // fails, to an address of their own, and to remember that: Cloudflare asks it for a week. An
   // answer that carries these two itself is left as it is, and nought days take back what a
-  // browser was asked before (Stage 54).
+  // browser was asked before.
   'Report-To': '{"max_age":0}',
   NEL: '{"max_age":0}',
 });
@@ -40,7 +40,6 @@ const SECURITY_HEADERS = Object.freeze({
 const STRICT_TRANSPORT_SECURITY = 'max-age=31536000';
 
 module.exports = {
-  CONTENT_SECURITY_POLICY,
   SECURITY_HEADERS,
   STRICT_TRANSPORT_SECURITY,
 };

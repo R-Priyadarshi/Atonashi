@@ -1,9 +1,7 @@
 /**
- * ATONASHI — Receiver Backpressure Overflow Test (Stage 3.3)
+ * Nobody reads what arrives
  *
- * PURPOSE:
- * Prove that if the receiver consumer does not read, the per-session stream
- * buffering remains bounded by aborting deterministically (no unbounded queue).
+ * The queue of a session has a limit: the transfer ends there, and the queue does not grow.
  */
 
 import { AtonashiReceiver, MSG_START, MSG_CHUNK } from '../receiver.js';
@@ -46,7 +44,7 @@ export async function runReceiverBackpressureOverflowTest() {
 
   const transferId = new Uint8Array(8);
   crypto.getRandomValues(transferId);
-  transferId[0] &= 0x7f; // Stage 9: regular transfer domain only.
+  transferId[0] &= 0x7f; // Regular transfer domain only.
 
   let session = null;
   let reader = null;

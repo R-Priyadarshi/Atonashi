@@ -1,5 +1,5 @@
 /**
- * ATONASHI — A press is answered on its button (Stage 53)
+ * A press is answered on its button
  *
  * What a press came to is said where the finger is: for two seconds the button reads "Copied" or
  * "Sent", then its own words again. It gets no narrower meanwhile, so that nothing beside it moves.

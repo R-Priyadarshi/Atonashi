@@ -1,7 +1,6 @@
 /**
- * ATONASHI — Quantum-Safe Link Test (Stage 37)
+ * A secret that is quantum-safe
  *
- * GOAL:
  * The offer and answer of client/pq-link.js give both devices the same 32-byte secret, and
  * anything that tampers with the exchange leaves them with different ones (so nothing
  * opens) or ends it:
@@ -167,7 +166,7 @@ async function testKeyFailureIsRetried() {
 }
 
 export async function runPqLinkTest() {
-  console.log('--- STARTING QUANTUM-SAFE LINK TEST (STAGE 37) ---');
+  console.log('--- STARTING QUANTUM-SAFE LINK TEST ---');
 
   await testBothSidesAgree();
   await testSecretIsTheMix();
@@ -176,5 +175,5 @@ export async function runPqLinkTest() {
   await testBadInputIsRefused();
   await testKeyFailureIsRetried();
 
-  console.log('--- QUANTUM-SAFE LINK TEST (STAGE 37) PASSED ---');
+  console.log('--- QUANTUM-SAFE LINK TEST PASSED ---');
 }

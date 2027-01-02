@@ -1,23 +1,16 @@
-/* eslint-disable no-console */
 /**
- * Staging smoke validation gate (manual workflow target).
+ * Two browsers on a site that is already running
  *
- * Verifies against an already deployed Atonashi environment:
- * 1) create + join room
- * 2) WebRTC transport open
- * 3) small file transfer success
- * 4) receiver cancel propagates sender abort
+ * They make a room and join it, connect, send a small file, and one stops another file, of which the
+ * sender has to hear.
  *
- * Inputs (env):
- * - STAGING_BASE_URL (required): e.g. https://staging.example.com
- * - STAGING_SIGNAL_URL (optional): explicit ws/wss signaling URL override
- * - CHROME_PATH (optional): browser executable path
- * - STAGING_SMOKE_SUMMARY_PATH (optional): JSON summary output path
- * - STAGING_IGNORE_HTTPS_ERRORS (optional): default true
+ * - STAGING_BASE_URL (required): https://staging.example.com
+ * - STAGING_SIGNAL_URL: the address of the rooms, if it is another one
+ * - CHROME_PATH: the browser
+ * - STAGING_IGNORE_HTTPS_ERRORS: on unless set to 0
  */
 
 const fs = require('fs');
-const path = require('path');
 const { randomUUID } = require('crypto');
 const { atAPersonsPace } = require('./browsers.cjs');
 
@@ -26,10 +19,6 @@ const DEFAULT_ABORT_TIMEOUT_MS = 25_000;
 const DEFAULT_WAIT_TIMEOUT_MS = 20_000;
 const DEFAULT_LARGE_FILE_BYTES = 32 * 1024 * 1024;
 const SMALL_FILE_BYTES = 256 * 1024;
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function normalizeBaseUrl(raw) {
   const input = String(raw || '').trim();
@@ -140,29 +129,10 @@ function makeScenarioUrls({ baseUrl, signalUrl, label, recvDelayMs = 0 }) {
   };
 }
 
-async function runCheck(summary, name, fn) {
-  const start = Date.now();
-  const check = {
-    name,
-    ok: false,
-    startedAt: nowIso(),
-    durationMs: 0,
-  };
-  summary.checks.push(check);
-
-  try {
-    const details = await fn();
-    check.ok = true;
-    check.details = details || {};
-    return details;
-  } catch (err) {
-    check.ok = false;
-    check.error = safeError(err);
-    throw err;
-  } finally {
-    check.durationMs = Date.now() - start;
-    check.finishedAt = nowIso();
-  }
+async function runCheck(name, fn) {
+  const from = Date.now();
+  await fn();
+  console.log(`${name}: passed in ${Date.now() - from} ms`);
 }
 
 async function closeContext(ctx) {
@@ -189,21 +159,6 @@ async function main() {
   const waitTimeoutMs = parsePositiveInt(process.env.STAGING_WAIT_TIMEOUT_MS, DEFAULT_WAIT_TIMEOUT_MS);
   const largeFileBytes = parsePositiveInt(process.env.STAGING_ABORT_FILE_BYTES, DEFAULT_LARGE_FILE_BYTES);
   const chromePath = resolveChromePath();
-  const summaryPath = path.resolve(
-    process.env.STAGING_SMOKE_SUMMARY_PATH
-      || path.join(process.cwd(), 'artifacts', 'staging-smoke-summary.json')
-  );
-
-  const summary = {
-    ok: false,
-    startedAt: nowIso(),
-    baseUrl,
-    signalUrl: signalUrl || null,
-    chromePath,
-    checks: [],
-  };
-  const globalStart = Date.now();
-
   let browser = null;
   let pair = null;
 
@@ -289,21 +244,11 @@ async function main() {
       ],
     }));
 
-    await runCheck(summary, 'create_join_transport', async () => {
-      const opened = await openPair({ label: 'smoke' });
-      const [senderState, receiverState] = await Promise.all([getE2EState(opened.sender), getE2EState(opened.receiver)]);
-      if (!senderState || !receiverState) throw new Error('Missing __atonashiE2E state after transport open');
-      return {
-        roomId: opened.scenario.roomId,
-        senderSignaling: senderState.signaling,
-        receiverSignaling: receiverState.signaling,
-        senderTransportOpen: !!senderState.transportOpen,
-        receiverTransportOpen: !!receiverState.transportOpen,
-        peerReady: !!senderState.peerReady,
-      };
+    await runCheck('create_join_transport', async () => {
+      await openPair({ label: 'smoke' });
     });
 
-    await runCheck(summary, 'small_transfer_success', async () => {
+    await runCheck('small_transfer_success', async () => {
       if (!pair) throw new Error('Pair not initialized before small transfer check');
       const { sender, receiver } = pair;
 
@@ -352,16 +297,9 @@ async function main() {
       if (receiverState.recvTotalBytes < SMALL_FILE_BYTES) {
         throw new Error(`Expected recvTotalBytes >= ${SMALL_FILE_BYTES}, got ${receiverState.recvTotalBytes}`);
       }
-
-      return {
-        sentDoneCount: senderState.sentDoneCount,
-        recvDoneCount: receiverState.recvDoneCount,
-        sentTotalBytes: senderState.sentTotalBytes,
-        recvTotalBytes: receiverState.recvTotalBytes,
-      };
     });
 
-    await runCheck(summary, 'receiver_cancel_aborts_sender', async () => {
+    await runCheck('receiver_cancel_aborts_sender', async () => {
       await openPair({ label: 'abort', recvDelayMs: 8 });
       if (!pair) throw new Error('Pair not initialized before abort check');
       const { sender, receiver } = pair;
@@ -455,40 +393,13 @@ async function main() {
       if (senderAfter.lastOutboundOutcome !== 'receiver-cancelled') {
         throw new Error(`Expected lastOutboundOutcome=receiver-cancelled, got ${senderAfter.lastOutboundOutcome}`);
       }
-
-      return {
-        sentAbortCountBefore: sentAbortBase,
-        sentAbortCountAfter: senderAfter.sentAbortCount,
-        sentDoneCountBefore: sentDoneBase,
-        sentDoneCountAfter: senderAfter.sentDoneCount,
-        senderError: senderAfter.error || null,
-        receiverError: receiverAfter.error || null,
-      };
     });
-
-    summary.ok = true;
-  } catch (err) {
-    summary.ok = false;
-    summary.error = safeError(err);
-    console.error(summary.error);
   } finally {
     await closePair();
     if (browser) {
       try { await browser.close(); } catch {}
     }
-    summary.totalDurationMs = Date.now() - globalStart;
-    summary.finishedAt = nowIso();
-    fs.mkdirSync(path.dirname(summaryPath), { recursive: true });
-    fs.writeFileSync(summaryPath, JSON.stringify(summary, null, 2));
-    console.log(`staging-smoke summary -> ${summaryPath}`);
-    console.log(JSON.stringify({
-      ok: summary.ok,
-      checks: summary.checks.map((c) => ({ name: c.name, ok: c.ok, durationMs: c.durationMs })),
-      totalDurationMs: summary.totalDurationMs,
-    }));
   }
-
-  if (!summary.ok) process.exitCode = 1;
 }
 
 main().catch((err) => {

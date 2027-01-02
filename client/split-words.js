@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Seven words among three people (Stage 52)
+ * Seven words among three people
  *
  * The seven words of a sealed file or note, split so that any two of three people can open it
  * together and one alone learns nothing about them. This is Shamir's way (1979): the words are

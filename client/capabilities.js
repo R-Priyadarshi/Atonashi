@@ -1,114 +1,113 @@
 /**
- * Capability negotiation utilities.
- *
- * This is a control-plane contract only. No payload data is persisted.
+ * What two devices tell each other they can do, before anything is sent
  */
 
-export const CAPABILITIES_SCHEMA_VERSION = 1;
-export const DEFAULT_PROTOCOL_VERSION = 1;
-export const DEFAULT_MIN_SUPPORTED_VERSION = 1;
+const CAPABILITIES_SCHEMA_VERSION = 1;
+const DEFAULT_PROTOCOL_VERSION = 1;
+const DEFAULT_MIN_SUPPORTED_VERSION = 1;
 
 const MAX_VERSION = 65535;
 const MAX_FEATURES = 64;
 const MAX_REQUIRED_FEATURES = 16;
+// The reason until each device knows what the other one can do.
+export const NOT_COMPARED = 'The two devices have not compared their versions yet';
+
 const FEATURE_RE = /^[a-z0-9][a-z0-9._-]{0,31}$/;
 
 export const DEFAULT_FEATURES = Object.freeze([
   'capabilities-v1',
   'ready-v1',
-  'meaning-v1',
   'receipt-v1',
-  // Receipts are encrypted in their own nonce/AAD domain (Stage 21).
+  // Receipts are encrypted in their own nonce/AAD domain.
   'receipt-v2',
   'secure-passphrase-v1',
-  // Receiver-driven flow window with MSG_ACK (Stage 22). Optional: a peer
+  // Receiver-driven flow window with MSG_ACK. Optional: a peer
   // that does not advertise it is sent no ACK frames and no window is applied.
   'flow-v1',
   // Passphrase keys are bound to the connection and the direction, a transfer id is
-  // accepted once, and an encrypted transfer must state its size (Stage 25).
+  // accepted once, and an encrypted transfer must state its size.
   'link-binding-v1',
-  // A transfer cut off by a dropped connection continues where it stopped (Stage 26).
+  // A transfer cut off by a dropped connection continues where it stopped.
   // Optional: with a peer that does not advertise it, an interrupted file is sent again.
   'resume-v1',
-  // A short text travels like a file marked `kind: 'text'` and is shown, never saved
-  // (Stage 32). Optional: a peer that does not advertise it is sent no text.
+  // A short text travels like a file marked `kind: 'text'` and is shown, never saved.
+  // Optional: a peer that does not advertise it is sent no text.
   'text-v1',
   // A batch of files is offered first and sent once the receiving device accepts it; that
-  // device then takes only what it accepted (Stage 33). Optional: a peer that does not
+  // device then takes only what it accepted. Optional: a peer that does not
   // advertise it is sent files as before, once it has chosen where they go.
   'offer-v1',
-  // Beats, MSG_ALIVE: every second, so that a device that vanishes is noticed in seconds
-  // (Stage 33), and in answer to the last word of an exchange (Stage 51, transport.js).
+  // Beats, MSG_ALIVE: every second, so that a device that vanishes is noticed in seconds,
+  // and in answer to the last word of an exchange (transport.js).
   // Optional: a peer that does not advertise it is sent none.
   'alive-v1',
-  // Join codes, checked with CPace over reserved-domain META frames (Stage 33). Those
+  // Join codes, checked with CPace over reserved-domain META frames. Those
   // frames go only to a peer that advertises this, or that has sent one itself.
   'code-v1',
   // A quantum-safe secret (ML-KEM-768 with X25519) agreed over the data channel joins every
-  // key, with or without a passphrase (Stage 37). Optional: with a peer that does not
+  // key, with or without a passphrase. Optional: with a peer that does not
   // advertise it, keys are made as before, and the page says the connection is not
   // quantum-safe.
   'pq-v1',
   // Each device tells the other the SHA-256 of every file it sent or saved, and both show
-  // whether they match (Stage 37). Optional: a peer that does not advertise it is told none.
+  // whether they match. Optional: a peer that does not advertise it is told none.
   'fingerprint-v1',
   // An invite link carries a secret of its own that never reaches the server, and a device
-  // that came with one checks the connection with it, by CPace, before anything else
-  // (Stage 38). A device holding one refuses a peer that does not advertise this.
+  // that came with one checks the connection with it, by CPace, before anything else.
+  // A device holding one refuses a peer that does not advertise this.
   'link-key-v1',
-  // A photo or a message can be sent to be seen once and never saved (Stage 38). Optional:
+  // A photo or a message can be sent to be seen once and never saved. Optional:
   // a peer that does not advertise it is sent neither.
   'view-once-v1',
-  // Show only also takes a video, a voice note or a text file (Stage 45). Optional: a peer
+  // Show only also takes a video, a voice note or a text file. Optional: a peer
   // that advertises only view-once-v1 is sent photos to see once, and nothing else.
   'view-media-v1',
-  // A device can watch the other one's screen, negotiated over the connection itself
-  // (Stage 45). Optional: a peer that does not advertise it is never asked to watch.
+  // A device can watch the other one's screen, negotiated over the connection itself.
+  // Optional: a peer that does not advertise it is never asked to watch.
   'screen-v1',
-  // A live call, negotiated over the connection itself as a screen is (Stage 46). Optional: a
+  // A live call, negotiated over the connection itself as a screen is. Optional: a
   // peer that does not advertise it is never called.
   'call-v1',
-  // Calls and screens also go through Atonashi's own relay (Stage 49, client/live-relay.js).
+  // Calls and screens also go through Atonashi's own relay (client/live-relay.js).
   // Optional: with a peer that does not advertise it, a connection through the relay is
   // offered neither.
   'live-relay-v1',
-  // This device can be told that a call has more than two in it (Stage 49). Optional: a peer
+  // This device can be told that a call has more than two in it. Optional: a peer
   // that does not advertise it is called alone.
   'group-call-v1',
   // While something comes in, this device confirms every chunk it has taken, or through the
-  // relay all of them at least four times a second, and at the end the last (Stage 51). Optional:
+  // relay all of them at least four times a second, and at the end the last. Optional:
   // a peer that only advertises flow-v1 confirms whole groups of chunks, so each thing it is
   // sent keeps to a fixed window, and its row counts what was handed over.
   'flow-v2',
   // A page the devices write and draw on together, in messages sealed with this connection's keys
-  // (Stage 52, client/board-session.js). Optional: a peer that does not advertise it is not asked.
+  // (client/board-session.js). Optional: a peer that does not advertise it is not asked.
   'board-v1',
   // In a call this device turns down what it plays when that comes round between two devices in one
-  // room (Stage 52, client/howl.js). Optional: for a peer that does not advertise it, the device
+  // room (client/howl.js). Optional: for a peer that does not advertise it, the device
   // that sends does it.
   'howl-v1',
   // What is sent can be printed on this device and not kept: photos, texts and Atonashi's own
-  // scans (Stage 53, client/print-only.js). Optional: a peer that does not advertise it is sent
+  // scans (client/print-only.js). Optional: a peer that does not advertise it is sent
   // nothing to print.
   'print-v1',
   // This device prints any other PDF so too: Chrome, Edge and Firefox do on a computer.
   'print-pdf-v1',
   // This device knows a call in which one talks only while a button is held, and one that goes one
-  // way, from a room that is watched (Stage 53). Optional: a peer that does not advertise it is
+  // way, from a room that is watched. Optional: a peer that does not advertise it is
   // called in the ordinary way only.
   'call-ways-v1',
   // In a room of several devices, this one can be connected with the other guests as well, through
-  // introductions by the device that opened the room (Stage 53, circle.js). Optional: a peer that
+  // introductions by the device that opened the room (circle.js). Optional: a peer that
   // does not advertise it goes on sending to that device only.
   'circle-v1',
-  // A call between two goes on by itself once a connection that broke is back (Stage 55). Optional:
+  // A call between two goes on by itself once a connection that broke is back. Optional:
   // with a peer that does not advertise it, a call ends with its connection.
   'call-goes-on-v1',
 ]);
 
 export const FEATURE_FLOW_CONTROL = 'flow-v1';
 export const FEATURE_CONFIRMS = 'flow-v2';
-export const FEATURE_LINK_BINDING = 'link-binding-v1';
 export const FEATURE_RESUME = 'resume-v1';
 export const FEATURE_TEXT = 'text-v1';
 export const FEATURE_OFFER = 'offer-v1';
@@ -137,9 +136,9 @@ export function peerSupportsFeature(peerCaps, feature) {
   return caps.features.includes(feature);
 }
 
-// Required, not optional: a peer that could opt out of the Stage 25 binding could be
+// Required, not optional: a peer that could opt out of the binding could be
 // talked into the older, unbound keys by whoever relays the capability messages.
-export const DEFAULT_REQUIRED_FEATURES = Object.freeze([
+const DEFAULT_REQUIRED_FEATURES = Object.freeze([
   'capabilities-v1',
   'link-binding-v1',
 ]);
@@ -158,7 +157,7 @@ function sanitizeFeatureName(value) {
   return s;
 }
 
-export function sanitizeFeatureList(value, { limit = MAX_FEATURES } = {}) {
+function sanitizeFeatureList(value, { limit = MAX_FEATURES } = {}) {
   if (!Array.isArray(value)) return [];
   const out = [];
   const seen = new Set();
@@ -262,7 +261,7 @@ export function evaluateCapabilityCompatibility(localCaps, peerCaps) {
     return {
       ok: false,
       negotiatedVersion: null,
-      reason: 'Protocol negotiation pending',
+      reason: NOT_COMPARED,
       code: 'pending',
     };
   }
@@ -273,7 +272,7 @@ export function evaluateCapabilityCompatibility(localCaps, peerCaps) {
     return {
       ok: false,
       negotiatedVersion: null,
-      reason: `Protocol version mismatch (local ${formatRange(local)} / peer ${formatRange(peer)})`,
+      reason: `The devices speak different versions (${formatRange(local)} here, ${formatRange(peer)} there)`,
       code: 'version_mismatch',
     };
   }
@@ -290,7 +289,7 @@ export function evaluateCapabilityCompatibility(localCaps, peerCaps) {
     return {
       ok: false,
       negotiatedVersion: null,
-      reason: `Peer missing required feature(s): ${missingPeer.join(', ')}`,
+      reason: `The other device cannot do what this one needs: ${missingPeer.join(', ')}`,
       code: 'peer_missing_required',
     };
   }
@@ -304,7 +303,7 @@ export function evaluateCapabilityCompatibility(localCaps, peerCaps) {
     return {
       ok: false,
       negotiatedVersion: null,
-      reason: `Local missing required feature(s): ${missingLocal.join(', ')}`,
+      reason: `This device cannot do what the other one needs: ${missingLocal.join(', ')}`,
       code: 'local_missing_required',
     };
   }
@@ -312,7 +311,7 @@ export function evaluateCapabilityCompatibility(localCaps, peerCaps) {
   return {
     ok: true,
     negotiatedVersion: overlapMax,
-    reason: `Protocol compatible (v${overlapMax})`,
+    reason: `Both devices understand each other (version ${overlapMax})`,
     code: 'ok',
   };
 }

@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Sealed files (Stage 45)
+ * Sealed files
  *
  * A file locked with seven words, to go any way the person likes (a chat, an email, a USB
  * stick) and to be opened in Atonashi with the same words. It is sealed and opened on the

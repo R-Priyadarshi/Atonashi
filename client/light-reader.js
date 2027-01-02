@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Reads the codes another screen flashes (Stage 53).
+ * Reads the codes another screen flashes.
  *
  * vendor/jsQR.js looks for any code in one picture and gives up on a grainy or slightly soft one,
  * which is what most webcams make. This reader knows more: the code is one of a few sizes, it lies

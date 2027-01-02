@@ -1,5 +1,5 @@
 /**
- * ATONASHI — The Cloudflare copy of the app server (Stage 35)
+ * The Cloudflare copy of the app server
  *
  * Cloudflare Pages serves the site at https://atonashi.pages.dev: the files in dist/
  * (scripts/build-cloudflare.cjs puts them there, with the headers of
@@ -12,7 +12,7 @@
  * storage Cloudflare gives it: when the last socket closes, Cloudflare drops the object and
  * nothing of it remains.
  *
- * Stage 43: /relay, Atonashi's own relay, is one more object per relay session (RelayPipe),
+ * /Relay, Atonashi's own relay, is one more object per relay session (RelayPipe),
  * made where the first of its two devices reaches Cloudflare. It joins the two sockets whose
  * tickets the rooms handed out (server/relay-desk.js) and passes each sealed message on as
  * it is, like server/relay.js on the app server. It too keeps nothing.
@@ -187,7 +187,7 @@ export class Signaling extends DurableObject {
         remoteAddress: request.headers.get('CF-Connecting-IP') || '',
         encrypted: url.protocol === 'https:',
       },
-      // Stage 46: Cloudflare marks a visitor through Tor (below, and the site's _worker.js).
+      // Cloudflare marks a visitor through Tor (below, and the site's _worker.js).
       tor: request.headers.get(TOR_HEADER) === '1',
     });
     return new Response(null, { status: 101, webSocket: page });
@@ -195,7 +195,7 @@ export class Signaling extends DurableObject {
 }
 
 /**
- * One relay session (Stage 43): the two devices' sockets, by the side of their tickets, 'a'
+ * One relay session: the two devices' sockets, by the side of their tickets, 'a'
  * and 'b'. The sockets use Cloudflare's hibernation, so the object is billed only while it
  * passes a message on, and between messages it may be dropped from memory. What it needs
  * stays with the sockets, in memory, for as long as they are open: the side of each is its
@@ -314,7 +314,7 @@ function runtimeConfigFor(env) {
 // site's address, so only a visit to the workers.dev address itself is moved.
 const SITE = 'https://atonashi.pages.dev';
 
-// Stage 46: a visitor through Tor, which Cloudflare marks with the country code T1. The site's
+// A visitor through Tor, which Cloudflare marks with the country code T1. The site's
 // _worker.js (scripts/build-cloudflare.cjs) says so in this header, which it takes from no
 // visitor; here Cloudflare's own mark is read as well, where it reaches the Worker. The rooms
 // do not show such a visitor to others as nearby, as its address is shared with strangers.
@@ -341,7 +341,7 @@ export default {
       return rooms(env).fetch(markTor(request));
     }
 
-    // Stage 43: one relay session's socket goes to that session's own object. The ticket is
+    // One relay session's socket goes to that session's own object. The ticket is
     // checked there, by the rooms that handed it out.
     if (pathname === '/relay') {
       const { session } = relayTicket(request.headers.get(PROTOCOLS_HEADER), new URL(request.url));

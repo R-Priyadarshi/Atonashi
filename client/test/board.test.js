@@ -1,5 +1,5 @@
 /**
- * ATONASHI — The shared page (Stage 52, client/board.js, client/board-session.js, crypto.js)
+ * The shared page (client/board.js, client/board-session.js, crypto.js)
  *
  * 1. However the same changes arrive, and however often, every device ends with the same page:
  *    a room of four drawing, writing, erasing, undoing and pointing at random over connections of
@@ -355,7 +355,7 @@ async function twoPages() {
   // A page left over from before stays between those who saw it.
   const room = new Room(2);
   await room.all();
-  const [maker, one, two] = room.devices;
+  const [maker, one] = room.devices;
   maker.session.draw(0, 1234, 100);
   maker.session.drawn();
   await room.settle();

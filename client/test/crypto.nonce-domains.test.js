@@ -1,20 +1,17 @@
 /**
- * ATONASHI — Crypto Nonce Domain Test (Stage 21)
+ * No nonce is used twice
  *
- * GOAL:
- * One AES-GCM key is derived per transfer, so every message encrypted under it
- * must use its own nonce. This proves the three message kinds that share a
- * transfer key (payload chunks, transfer META, delivery receipt) can never
- * collide, and that a ciphertext from one domain cannot be opened as another.
+ * A transfer has one AES-GCM key, so each message under it needs a nonce of its own. The three
+ * kinds that share the key, the chunks, the description of the file and the receipt, never meet,
+ * and none of them opens as another.
  *
- * REGRESSION:
- * The receipt used to be encrypted with the META nonce. Two different
- * plaintexts under one (key, nonce) pair leak their XOR; with the receipt text
- * being predictable, that exposed the file name to anyone inside the channel.
+ * The receipt once used the nonce of the description. Two texts under one key and one nonce give
+ * away their XOR, and since the receipt's text is easy to guess, that showed the file's name to
+ * anyone inside the channel.
  */
 
+import { linkKeys } from './link-keys.js';
 import {
-  deriveAesGcmKey,
   encryptChunk,
   decryptChunk,
   encryptMeta,
@@ -53,15 +50,15 @@ async function rejects(fn, label) {
 }
 
 export async function runCryptoNonceDomainTest() {
-  console.log('--- STARTING CRYPTO NONCE DOMAIN TEST (STAGE 21) ---');
+  console.log('--- STARTING CRYPTO NONCE DOMAIN TEST ---');
 
-  const passphrase = 'a1b2-c3d4-e5f6-a7b8-c9d0-e1f2';
+  const link = await linkKeys('a1b2-c3d4-e5f6-a7b8-c9d0-e1f2');
   const transferId = makeTransferId();
   const flags = 0x01;
 
   // Sender and receiver derive the key independently, exactly like the app.
-  const senderKey = await deriveAesGcmKey(passphrase, transferId, { iterations: 10_000 });
-  const receiverKey = await deriveAesGcmKey(passphrase, transferId, { iterations: 10_000 });
+  const senderKey = await link.a.outbound(transferId);
+  const receiverKey = await link.b.inbound(transferId);
 
   const metaPlain = enc.encode(JSON.stringify({ v: 1, name: 'quarterly-plan-confidential.pdf', type: 'application/pdf', size: 48213377 }));
   const receiptPlain = enc.encode(JSON.stringify({ v: 1, kind: 'receipt', status: 'ok', sink: 'saved', bytes: 48213377 }));
@@ -89,7 +86,7 @@ export async function runCryptoNonceDomainTest() {
   // 4. A receipt is bound to its transfer and its flags.
   await rejects(() => decryptReceipt(senderKey, transferId, 0x00, receiptCt), 'receipt with altered flags');
   const otherId = makeTransferId();
-  const otherKey = await deriveAesGcmKey(passphrase, otherId, { iterations: 10_000 });
+  const otherKey = await link.a.outbound(otherId);
   await rejects(() => decryptReceipt(otherKey, otherId, flags, receiptCt), 'receipt replayed onto another transfer');
 
   // 5. Payload chunks can never reach the reserved control indices.
@@ -100,9 +97,7 @@ export async function runCryptoNonceDomainTest() {
     throw new Error('FAIL: chunk at MAX_CHUNK_INDEX did not round-trip');
   }
   for (const reserved of [MAX_CHUNK_INDEX + 1, 0xfffffffe, 0xffffffff, 0x100000000, -1, 1.5, NaN]) {
-    // eslint-disable-next-line no-await-in-loop
     await rejects(() => encryptChunk(senderKey, transferId, reserved, chunk), `encryptChunk(${reserved})`);
-    // eslint-disable-next-line no-await-in-loop
     await rejects(() => decryptChunk(senderKey, transferId, reserved, lastCt), `decryptChunk(${reserved})`);
   }
 
@@ -113,5 +108,5 @@ export async function runCryptoNonceDomainTest() {
     throw new Error('FAIL: chunk 0 shares a keystream with a control frame');
   }
 
-  console.log('--- CRYPTO NONCE DOMAIN TEST (STAGE 21) PASSED ---');
+  console.log('--- CRYPTO NONCE DOMAIN TEST PASSED ---');
 }

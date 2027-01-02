@@ -1,4 +1,12 @@
-/* eslint-disable no-console */
+/**
+ * What people see, at every size
+ *
+ * Opens the landing page and the dashboard from 320 pixels up, in both themes, in English and in
+ * Hindi, and measures: nothing stands over the edge, nothing covers anything else, cards beside each
+ * other are level, every button can be reached. Two devices then go through a whole session. Also
+ * here: the intro, the installed app, what a search engine reads, and that a page asks nobody but the
+ * site for anything.
+ */
 
 const assert = require('assert');
 const fs = require('fs');
@@ -17,7 +25,7 @@ const VIEWPORTS = [320, 360, 390, 430, 768];
 const LANDING_WIDE_VIEWPORTS = [900, 1024, 1180, 1280, 1440];
 // Two columns of cards, from their narrowest on.
 const DASHBOARD_WIDE_VIEWPORTS = [861, 1024, 1440];
-// Stage 52: what the shared page has to fit, and a call beside it or beside another's screen:
+// What the shared page has to fit, and a call beside it or beside another's screen:
 // phones upright and held sideways, tablets both ways round, and computers.
 const SHARED_VIEWPORTS = [
   [320, 568], [360, 740], [390, 664], [430, 932], [568, 320], [667, 331], [844, 390], [932, 430],
@@ -113,13 +121,12 @@ async function readLayout(page, mode) {
     const checkSiblingOverlaps = (selector) => {
       const parent = document.querySelector(selector);
       if (!parent || !visible(parent)) return;
-      // A modal dialog (Stage 40), or a view that covers the page as one (Stage 45, Stage 52),
+      // A modal dialog, or a view that covers the page as one,
       // sits over the page by design, not beside its siblings; so does a call, docked at the
-      // window's foot with room kept for it at the page's end (Stage 46), and its last word
-      // (Stage 53). What is inside each is checked like the rest. The button to what has arrived
-      // out of sight (Stage 50) is over the page until it has been used, and its place is checked
-      // where an offer is. A question lies over the head of the shared page until it is answered
-      // (Stage 52).
+      // window's foot with room kept for it at the page's end, and its last word.
+      // What is inside each is checked like the rest. The button to what has arrived
+      // out of sight is over the page until it has been used, and its place is checked
+      // where an offer is. A question lies over the head of the shared page until it is answered.
       const children = [...parent.children].filter((child) => visible(child) && !child.matches(':modal, [aria-modal="true"], #board-view, #board-question, #call-view, #call-over, #way-there'));
       for (let first = 0; first < children.length; first += 1) {
         for (let second = first + 1; second < children.length; second += 1) {
@@ -226,7 +233,7 @@ async function readLayout(page, mode) {
       }
     }
 
-    // Stage 53: words that the box around them cuts off, without the three dots that say so, and
+    // Words that the box around them cuts off, without the three dots that say so, and
     // an example in an empty field that does not fit it. What is being typed or drawn just now
     // is not looked at.
     const pen = document.createElement('canvas').getContext('2d');
@@ -270,7 +277,7 @@ async function readLayout(page, mode) {
       })
       .map(describe);
 
-    // Stage 54: Chrome asks Google about every form but a search, which has the address of one and,
+    // Chrome asks Google about every form but a search, which has the address of one and,
     // in its newest versions, no more than one field to type in.
     const typedInto = 'textarea, [type="text"], [type="search"]';
     const asked = [...document.querySelectorAll('input, select, textarea')]
@@ -293,7 +300,7 @@ async function readLayout(page, mode) {
 }
 
 // The landing page's HTML is in index.html from the start. It works once its script has taken
-// it over and marked the root (premium-dashboard/src/embed.jsx).
+// it over and marked the root (landing/src/embed.jsx).
 const LANDING_READY = '#landing-react-root[data-ready]';
 
 // Runs in the page before anything else does: a record of when the landing page was ready and
@@ -399,7 +406,7 @@ async function assertShownInGuide(page, id, label) {
   await page.waitForFunction(look, id, { timeout: 8_000 }).catch(() => { throw new Error(`${label}: ${id} is not shown`); });
 }
 
-// Stage 53: everything it does, by name and in whole rows, and the same names again in the
+// Everything it does, by name and in whole rows, and the same names again in the
 // comparison. Each leads to its entry in the guide, which opens there and says which one it is; the
 // address and the way back stay as they were.
 async function assertOverview(page, label) {
@@ -490,9 +497,7 @@ async function assertLandingContent(page, label, { example = false } = {}) {
   const names = new Set();
   let size = null;
   for (const pick of [1, 2, 3, 4, 0]) {
-    // eslint-disable-next-line no-await-in-loop
     await page.locator('#hero .scene-picks button').nth(pick).click();
-    // eslint-disable-next-line no-await-in-loop
     const now = await scenes();
     const only = [0, 1, 2, 3, 4].map((i) => i === pick);
     assert.deepStrictEqual([now.on, now.pressed], [[only, only], only], `${label}: the example's scene ${pick}`);
@@ -529,7 +534,7 @@ async function assertLandingContent(page, label, { example = false } = {}) {
     await page.waitForTimeout(300);
   }
 
-  // Stage 53: on a phone the long lists open with three facts each and a button for the rest,
+  // On a phone the long lists open with three facts each and a button for the rest,
   // which stands nearer to its own list than to what comes after it.
   const folds = await page.evaluate(() => [...document.querySelectorAll('.fact-toggle')].map((button) => {
     const list = document.getElementById(button.getAttribute('aria-controls'));
@@ -563,7 +568,7 @@ async function assertLandingContent(page, label, { example = false } = {}) {
 // Text that leaves the card it sits in, or is squeezed into a sliver one word wide, is a
 // layout failure the checks above do not see: nothing overflows the page. Works on
 // geometry alone, so sections that have not faded in yet are covered too.
-// Stage 48: the landing page's bar is one row, and no button in it breaks a word; where the
+// The landing page's bar is one row, and no button in it breaks a word; where the
 // name and the buttons do not both fit, the name gives way.
 async function assertLandingBar(page, label) {
   const bar = await page.evaluate(() => {
@@ -724,7 +729,7 @@ function fakeDevices() {
   navigator.mediaDevices.enumerateDevices = async () => [{ kind: 'videoinput' }, { kind: 'videoinput' }, { kind: 'audioinput' }];
 }
 
-// Stage 52: in a call, the microphone muted in the device's settings and the camera in use by
+// In a call, the microphone muted in the device's settings and the camera in use by
 // another app, which the call says; and both in order again, for the next press on the camera.
 async function trouble(device, on) {
   await device.evaluate((muted) => {
@@ -882,7 +887,7 @@ async function assertTopBar(page, width, label) {
 
 // The cards keep to one grid: each is as wide as the page's column, or half of it where two
 // stand side by side, and two side by side start and end level (one above another counts as
-// one). The bar's mark stands where they start.
+// one). Any two rows are equally far apart. The bar's mark stands where they start.
 async function assertCardsLevel(page, label) {
   await settled(page);
   const off = await page.evaluate(() => {
@@ -913,6 +918,12 @@ async function assertCardsLevel(page, label) {
         found.push(row.map((c) => `${c.name} ${[c.left, c.right, c.top, c.bottom].map(Math.round).join(' ')}`).join(' | '));
       }
     }
+    // What is hidden leaves no gap behind.
+    const gap = parseFloat(getComputedStyle(document.querySelector('#dashboard-shell > .shell')).rowGap);
+    rows.slice(1).forEach(({ cards: [card] }, i) => {
+      const apart = card.top - rows[i].bottom;
+      if (!near(apart, gap)) found.push(`${card.name} ${Math.round(apart)} px under the row above it`);
+    });
     // From a large phone on, a button says what it does in one line, in any font. A device nearby
     // is drawn, and has its name and its kind under each other: each of them is in one line.
     const said = [...document.querySelectorAll('#dashboard-shell .btn, .topbar .btn')]
@@ -938,7 +949,7 @@ async function noteFrom(page, baseUrl, daysAgo) {
   return new URL(`#note=${token}`, baseUrl).href;
 }
 
-// Stage 50: on a computer the cards stand two by two. With the server there and without it,
+// On a computer the cards stand two by two. With the server there and without it,
 // waiting for a device, and with one connected and photos chosen, on both sides.
 async function runDashboardWide(browser, baseUrl, width) {
   const label = `dashboard ${width}px`;
@@ -1009,7 +1020,7 @@ async function runDashboardWide(browser, baseUrl, width) {
   }
 }
 
-// Stage 53: a window is as wide as somebody draws it, and a row can be too narrow for its words between two of the
+// A window is as wide as somebody draws it, and a row can be too narrow for its words between two of the
 // widths above and nowhere else. Both pages are drawn out here from a small phone to a large screen: the landing page
 // with all of its guide open, and the dashboard before a device is there, while it is waited for, and with one.
 async function runEveryWidth(browser, baseUrl, language) {
@@ -1146,9 +1157,9 @@ async function runViewport(browser, baseUrl, width) {
     assertLayout(await readLayout(page, 'dashboard'), `dashboard start ${width}px`);
     await assertTopBar(page, width, `dashboard start ${width}px`);
     await assertCardsLevel(page, `dashboard start ${width}px`);
-    // With the server there, connecting without internet (Stage 36) comes after both choices,
+    // With the server there, connecting without internet comes after both choices,
     // and the page as a whole stays short. (Where Create a room ends depends on the font: at
-    // 320px, DejaVu Sans puts it below a 900px screen, as it did before Stage 36.)
+    // 320px, DejaVu Sans puts it below a 900px screen.)
     const start = await page.evaluate(() => {
       const box = (selector) => document.querySelector(selector).getBoundingClientRect();
       return {
@@ -1166,22 +1177,15 @@ async function runViewport(browser, baseUrl, width) {
     assert(start.offlineTop >= start.choicesEnd, `dashboard start ${width}px: connecting without internet starts at ${start.offlineTop}px, before the two choices end (${start.choicesEnd}px)`);
     assert(start.sealedTop >= start.choicesEnd, `dashboard start ${width}px: sealed files start at ${start.sealedTop}px, before the two choices end (${start.choicesEnd}px)`);
     assert(start.lightTop >= start.choicesEnd, `dashboard start ${width}px: sending by light starts at ${start.lightTop}px, before the two choices end (${start.choicesEnd}px)`);
-    // Stage 48: Live waits after the cards, greyed out, until a device is connected.
+    // Live waits after the cards, greyed out, until a device is connected.
     assert(start.soonTop > start.aloneEnd && start.soon.length === 6 && start.soon.every(Boolean), `dashboard start ${width}px: the waiting Live card: ${JSON.stringify(start)}`);
-    // Stage 44 added the Privacy and Terms links under it, a tap tall: about 48px at 320px.
-    // Stage 45 added the sealed file's card after both choices: at 320px the page is 3,203px
-    // in the system font and 3,276px in DejaVu Sans. Stage 46 added Seal a note to it: 3,310px
-    // and 3,383px. Stage 48 added the waiting Live card after the sealed file's: 3,717px and 3,791px.
-    // Stage 50 set the cards closer to their words: 3,516px and 3,638px. Stage 52 added Write and
-    // draw to the waiting Live card, the last one: 3,567px and 3,714px. Stage 53 added the card of
-    // Send by light, and Hold to talk and Watch a room to the Live card: 3,867px and 4,146px. Its
-    // drawings made that 4,071px and 4,224px, and what comes first is nearer: the button that starts
-    // a room ends at 593px at most, where it was 846 to 1,017px on a phone.
+    // At 320px the page is 4,071px tall in the system font and 4,224px in DejaVu Sans, and the
+    // button that starts a room ends at 593px at most.
     assert(start.firstEnd <= 640, `dashboard start ${width}px: the first action ends at ${start.firstEnd}px; it must not be buried`);
     assert(start.height < 4300, `dashboard start ${width}px: page is ${start.height}px tall`);
     if (SCREENSHOTS) await page.screenshot({ path: path.join(ROOT, 'output', 'playwright', `dashboard-start-${width}.png`), fullPage: true });
 
-    // 1b. Stage 45: the sealed file's window fits this width, both ways round, with words.
+    // 1b. The sealed file's window fits this width, both ways round, with words.
     await page.locator('#seal-start').click();
     await page.locator('#seal-view').waitFor({ state: 'visible' });
     await page.locator('#seal-input').setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') }]);
@@ -1189,7 +1193,7 @@ async function runViewport(browser, baseUrl, width) {
     await assertVisible(page, ['#seal-view .segmented', '#seal-words', '#seal-copy-words', '#seal-new-words', '#seal-split', '#seal-go', '#seal-close'], `sealed file ${width}px`);
     assert((await page.locator('#seal-view .sheet-panel').boundingBox()).width <= 560, `sealed file ${width}px: the window is wider than its 560px`);
     assertLayout(await readLayout(page, 'dashboard'), `sealed file ${width}px`);
-    // Stage 52: its words split among three people, and the field for a second person's.
+    // Its words split among three people, and the field for a second person's.
     await page.locator('label:has(#seal-split)').click();
     await assertVisible(page, ['#seal-shares li:nth-child(1) .btn', '#seal-shares li:nth-child(3) .seal-words-value', '#seal-shares-hint', '#seal-new-words', '#seal-go'], `words split among three ${width}px`);
     assertLayout(await readLayout(page, 'dashboard'), `words split among three ${width}px`);
@@ -1201,7 +1205,7 @@ async function runViewport(browser, baseUrl, width) {
     await page.locator('#seal-close').click();
     await page.locator('#seal-view').waitFor({ state: 'hidden' });
 
-    // 1c. Stage 46: the sealed note's window fits this width, sealed and opened again.
+    // 1c. The sealed note's window fits this width, sealed and opened again.
     await page.locator('#note-start').click();
     await page.locator('#note-view').waitFor({ state: 'visible' });
     await page.locator('#note-text').fill('The door code is 4071, and the spare key is under the blue pot by the gate.');
@@ -1282,7 +1286,7 @@ async function runViewport(browser, baseUrl, width) {
         await assertHidden(device, ['#passphrase', '#security-copy', '#security-more'], `${who} verified ${width}px`);
         assert.strictEqual(await device.locator('#security-toggle').textContent(), 'Details', `${who} verified ${width}px: fold button`);
         assert.strictEqual(await device.locator('#security-toggle').getAttribute('aria-expanded'), 'false', `${who} verified ${width}px: fold state`);
-        // Stage 53: the code and the line that says it was checked are enough there; the other
+        // The code and the line that says it was checked are enough there; the other
         // ways to check it wait under Details.
         await device.locator('#security-checked').waitFor({ state: 'visible', timeout: 10_000 });
         await assertVisible(device, ['#security-code'], `${who} verified ${width}px`);
@@ -1296,7 +1300,7 @@ async function runViewport(browser, baseUrl, width) {
       await peer.locator('#security-toggle').click();
       await assertHidden(peer, ['#passphrase'], `peer closed the encryption card ${width}px`);
 
-      // Stage 53: "Who is sending?" has its answers under it: the way to each of the three cards,
+      // "Who is sending?" has its answers under it: the way to each of the three cards,
       // on the first screen of a phone, where the cards are under each other.
       if (width <= 860) {
         for (const lang of ['en', 'hi']) {
@@ -1341,7 +1345,7 @@ async function runViewport(browser, baseUrl, width) {
       await accept.waitFor({ state: 'visible', timeout: 15_000 });
       await assertVisible(peer, ['#transfers .offer', '#transfers .offer-names'], `peer offered a batch ${width}px`);
       assertLayout(await readLayout(peer, 'dashboard'), `peer offered a batch ${width}px`);
-      // Stage 50: from the top of the page, a button at the foot of the screen goes to it.
+      // From the top of the page, a button at the foot of the screen goes to it.
       await peer.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
       const way = peer.locator('#way-there');
       await way.waitFor({ state: 'visible', timeout: 10_000 });
@@ -1458,7 +1462,7 @@ async function runViewport(browser, baseUrl, width) {
         await peer.screenshot({ path: path.join(ROOT, 'output', 'playwright', `dashboard-received-${width}.png`), fullPage: true });
       }
 
-      // 4b. Stage 40: the camera window and the black-out window fit this width.
+      // 4b. The camera window and the black-out window fit this width.
       await page.evaluate(() => {
         const canvas = document.createElement('canvas');
         canvas.width = 640;
@@ -1486,8 +1490,8 @@ async function runViewport(browser, baseUrl, width) {
       assertLayout(await readLayout(page, 'dashboard'), `black out ${width}px`);
       await page.locator('#editor-cancel').click();
 
-      // 4b'. Stage 45: the other device watches this one's screen at this width, with a button
-      // for its sound (Stage 49), and Stop watching ends it on both.
+      // 4b'. The other device watches this one's screen at this width, with a button
+      // for its sound, and Stop watching ends it on both.
       for (const device of [page, peer]) await device.evaluate(fakeDevices);
       await page.waitForFunction(() => !document.querySelector('#show-screen').disabled, null, { timeout: 10_000 });
       // Both sit in the Live card with the messages, which comes after Send in one column, and
@@ -1511,7 +1515,7 @@ async function runViewport(browser, baseUrl, width) {
       await peer.locator('#screen-stop-watching').click();
       await page.waitForFunction(() => document.querySelector('#show-screen').textContent === 'Show my screen', null, { timeout: 10_000 });
 
-      // 4b''. Stage 46: a call at this width, in English and in Hindi: ringing on the other
+      // 4b''. A call at this width, in English and in Hindi: ringing on the other
       // device, then live with both cameras on. It is docked at the window's foot, and the page
       // keeps room at its end so that the call covers nothing for good.
       const callFits = (device, selectors) => async (what) => {
@@ -1555,7 +1559,7 @@ async function runViewport(browser, baseUrl, width) {
       await peer.waitForFunction(() => document.querySelector('#call-view').hidden, null, { timeout: 10_000 });
       assert.strictEqual(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--call-room').trim()), '0px', `after the call ${width}px: room is still kept for it`);
 
-      // 4b'''. Stage 49: a third device, and a call of three at this width, in English and in
+      // 4b'''. A third device, and a call of three at this width, in English and in
       // Hindi: rung with others, then live with every camera on, two of them side by side, and a
       // line with a button for each device on the one that made the room.
       const thirdContext = await browser.newContext({ viewport: { width, height: 900 } });
@@ -1628,7 +1632,7 @@ async function runViewport(browser, baseUrl, width) {
         await thirdContext.close();
       }
 
-      // 4c. Stage 41: the speed limit and the zip choice fit this width, and so does Pause,
+      // 4c. The speed limit and the zip choice fit this width, and so does Pause,
       // beside the overall line or under it, with the line still on the first screen.
       await assertVisible(page, ['#speed-limit'], `speed limit ${width}px`);
       await assertVisible(peer, ['#zip-batches-row', '#speed-limit'], `zip choice ${width}px`);
@@ -1711,11 +1715,11 @@ async function runViewport(browser, baseUrl, width) {
   }
 }
 
-// Stage 52: the page two devices write and draw on, in every window and both languages: asked for,
+// The page two devices write and draw on, in every window and both languages: asked for,
 // open on both, with something that arrived under it, rung, and beside a call; and a call beside
 // the other's screen. `tall`: opened on a phone held upright, which makes a page of that shape.
 // Every button can be reached and says all it has to, and nothing lies on the page or the screen.
-// Since Stage 53 also each kind of call by itself, with what More holds.
+// Each kind of call by itself as well, with what More holds.
 // A call that rings and can be answered: for its first moment it takes no press, which was on its way elsewhere.
 const rings = (device) => device.waitForFunction(() => /^call-view(?=.*is-ringing)(?!.*is-new)/.test(document.querySelector('#call-view').className), null, { timeout: 10_000 });
 
@@ -1863,7 +1867,7 @@ async function runSharedPage(browser, baseUrl, tall) {
     await guest.waitForFunction(() => document.querySelector('#call-view').hidden, null, { timeout: 10_000 });
     await fits(guest, 'a screen', { within: ['#screen-view'], shown: ['#screen-video', '#screen-point', '#screen-stop-watching'], ...screen(0.34) });
 
-    // Stage 53: the other two kinds of a call have a button to hold.
+    // The other two kinds of a call have a button to hold.
     await press(guest, '#screen-stop-watching');
     await press(host, '#write-draw');
     for (const [start, what] of [['#hold-talk', 'a walkie-talkie'], ['#watch-room', 'a room that is watched']]) {
@@ -1884,7 +1888,7 @@ async function runSharedPage(browser, baseUrl, tall) {
       await host.waitForFunction(() => document.querySelector('#call-view').hidden, null, { timeout: 10_000 });
     }
 
-    // Stage 55: a call whose connection broke, and is not back yet. The other device takes in no offer.
+    // A call whose connection broke, and is not back yet. The other device takes in no offer.
     await guest.waitForFunction(() => document.querySelector('#talk-live').disabled === false, null, { timeout: 20_000 });
     await press(guest, '#talk-live');
     await rings(host);
@@ -1919,7 +1923,7 @@ async function runSharedPage(browser, baseUrl, tall) {
   }
 }
 
-// Stage 53: the windows of the camera, of scanning, of blacking out, of sending by light and of a
+// The windows of the camera, of scanning, of blacking out, of sending by light and of a
 // room to watch, step by step, in both languages, and in low windows too: a browser's own bars take
 // their part of the screen. What each step is for is in view, nothing lies on its picture, the title
 // stands where it does in the others, and no word is cut off.
@@ -2120,7 +2124,7 @@ async function runWindows(browser, baseUrl) {
   }
 }
 
-// Stage 53: whoever presses a button sees what comes of it, without looking for it up or down the
+// Whoever presses a button sees what comes of it, without looking for it up or down the
 // page, and a new step begins at its beginning. Each button is pressed where it first comes into
 // the window from below, and twice, as many people press: it comes to the same as once. Only what
 // is switched on and off is pressed once.
@@ -2385,7 +2389,7 @@ async function runReducedMotion(browser, baseUrl) {
     await page.waitForTimeout(900);
     assert.strictEqual(await line(), before, 'reduced motion: the example moves');
     assert(/^4 of 5 files · 45%$/.test(before), `reduced motion: the example is not the still moment, got "${before}"`);
-    // Stage 53: with motion off every picture stands finished, so words that a picture would cut
+    // With motion off every picture stands finished, so words that a picture would cut
     // off at the end of its movement show here; while it moves they cannot be judged.
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 844 });
@@ -2397,7 +2401,7 @@ async function runReducedMotion(browser, baseUrl) {
   }
 }
 
-// Stage 53: a name of the overview opened in a tab of its own. Once the intro has given way, the
+// A name of the overview opened in a tab of its own. Once the intro has given way, the
 // page stands at its entry in the guide.
 async function runGuideLink(browser, baseUrl) {
   for (const viewport of [{ width: 390, height: 664 }, { width: 1366, height: 768 }]) {
@@ -2527,10 +2531,8 @@ async function runPartMissing(browser, baseUrl) {
     ['a join link in Hindi', '?lang=hi#roomId=part-missing&autojoin=1', /पूरा लोड नहीं हुआ/, '.app-shell-dashboard'],
   ]) {
     const label = `a part of the app missing, ${what}`;
-    // eslint-disable-next-line no-await-in-loop
     const context = await browser.newContext({ viewport: { width: 320, height: 568 } });
     try {
-      /* eslint-disable no-await-in-loop */
       const page = await context.newPage();
       let missing = true;
       await page.route('**/live-relay.js*', (route) => (missing ? route.abort() : route.continue()));
@@ -2554,9 +2556,7 @@ async function runPartMissing(browser, baseUrl) {
       await notice.getByRole('button').click();
       await page.locator(view).waitFor({ state: 'visible', timeout: 10_000 });
       assert.strictEqual(await notice.count(), 0, `${label}: the message is still there after loading again`);
-      /* eslint-enable no-await-in-loop */
     } finally {
-      // eslint-disable-next-line no-await-in-loop
       await context.close();
     }
   }
@@ -2582,7 +2582,7 @@ async function runDashboardLink(browser, baseUrl) {
       || entry.includes('-600-')
     ));
     assert.deepStrictEqual(unneeded, [], 'dashboard link fetched what only the landing page, the intro or a QR code needs');
-    // Stage 53: the name and the headings here have the landing page's letters, from one file.
+    // The name and the headings here have the landing page's letters, from one file.
     assert.strictEqual(requests.paths().filter((entry) => entry.includes('sora')).length, 1, 'dashboard link: files of the font of the headings');
     assert.deepStrictEqual(await readFontProblems(page), [], 'dashboard link: fonts');
     // Its HTML is in the page, for anything that reads HTML, but out of sight and not working.
@@ -2756,7 +2756,7 @@ async function runPageHead(browser, baseUrl) {
     }, sitemapText);
     assert.strictEqual(sitemap.wellFormed, true, 'sitemap.xml is not well-formed XML');
     assert.strictEqual(sitemap.namespace, 'http://www.sitemaps.org/schemas/sitemap/0.9', 'sitemap.xml: namespace');
-    // The page, and the Privacy and Terms pages (Stage 44).
+    // The page, and the Privacy and Terms pages.
     assert.deepStrictEqual(sitemap.locations, [head.canonical, `${head.canonical}privacy`, `${head.canonical}terms`], 'sitemap.xml: addresses');
     assert(
       sitemap.lastmod.length === 3 && sitemap.lastmod.every((day) => /^\d{4}-\d{2}-\d{2}$/.test(day) && Date.parse(day) <= Date.now()),
@@ -2771,7 +2771,6 @@ async function runPageHead(browser, baseUrl) {
     assert.strictEqual(fontFiles.length, 3, `page head: font files named in fonts.css: ${fontFiles.join(', ')}`);
     const kinds = { '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
     for (const file of [...head.icons, '/social.jpg', ...fontFiles]) {
-      // eslint-disable-next-line no-await-in-loop
       const response = await fetch(`${baseUrl}${file.slice(1)}`);
       const body = Buffer.from(await response.arrayBuffer());
       assert.strictEqual(response.status, 200, `page head: ${file} is not served`);
@@ -2803,7 +2802,7 @@ async function runPageHead(browser, baseUrl) {
 
 const GOOGLEBOT_SMARTPHONE = 'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
 
-// Stage 44: the Privacy and Terms pages. Each is one column that fits a phone, asks for nothing
+// The Privacy and Terms pages. Each is one column that fits a phone, asks for nothing
 // but its own files, and reads in Hindi as a whole, from the address, the device, or its switch. The app's links open them in a tab of their own, in the
 // language the app is in.
 async function runPrivacyAndTerms(browser, baseUrl) {
@@ -3063,7 +3062,7 @@ async function runSearchEngineView(browser, baseUrl) {
   }
 }
 
-// A join link from before Stage 56, with its room in the query, is not a page to keep in a search
+// A join link from before 2027, with its room in the query, is not a page to keep in a search
 // index, nor another address for the home page. One of today has the home page's own address.
 // And a visit that opens on the dashboard never shows the landing page's HTML, not even before
 // the app's script has run: app.js is held back here.
@@ -3081,13 +3080,9 @@ async function runDashboardVisitsBeforeTheApp(browser, baseUrl) {
       ['#roomId=a-room-from-a-link&autojoin=1', 'max-image-preview:large', 1],
       ['?dashboard=1', 'max-image-preview:large', 1],
     ]) {
-      // eslint-disable-next-line no-await-in-loop
       await page.goto(`${baseUrl}${address}`, { waitUntil: 'load' });
-      // eslint-disable-next-line no-await-in-loop
       assert.deepStrictEqual(await readHead(), { robots, canonical }, `${address}: what it tells search engines`);
-      // eslint-disable-next-line no-await-in-loop
       assert.strictEqual(await page.locator('#landing-shell').isVisible(), false, `${address}: the landing page shows before the app has started`);
-      // eslint-disable-next-line no-await-in-loop
       assert.strictEqual(await page.locator('#guide-title').isVisible(), true, `${address}: no dashboard`);
     }
     console.log('PASS join links and dashboard links before the app starts');
@@ -3096,7 +3091,7 @@ async function runDashboardVisitsBeforeTheApp(browser, baseUrl) {
   }
 }
 
-// Stage 31: Atonashi can be installed as an app.
+// Atonashi can be installed as an app.
 
 // The pixel size written in a PNG or JPEG file.
 function readImageSize(buffer) {
@@ -3141,11 +3136,9 @@ async function runInstallableApp(browser, baseUrl) {
   assert.strictEqual(manifest.scope, '/', 'install: scope');
   assert.strictEqual(manifest.display, 'standalone', 'install: a window of its own');
   for (const picture of [...manifest.icons, ...manifest.screenshots]) {
-    // eslint-disable-next-line no-await-in-loop
     const file = await fetch(new URL(picture.src.replace(/^\//, ''), baseUrl));
     assert.strictEqual(file.status, 200, `install: ${picture.src}`);
     assert.strictEqual(file.headers.get('content-type'), picture.type, `install: ${picture.src} type`);
-    // eslint-disable-next-line no-await-in-loop
     const size = readImageSize(Buffer.from(await file.arrayBuffer()));
     assert(size && size.type === picture.type, `install: ${picture.src} is not a ${picture.type}`);
     assert.strictEqual(`${size.width}x${size.height}`, picture.sizes, `install: ${picture.src} size`);
@@ -3178,10 +3171,8 @@ async function runInstallableApp(browser, baseUrl) {
     assert.deepStrictEqual(parsed.errors, [], 'install: Chrome found errors in the app description');
     let verdict = [];
     for (let attempt = 0; attempt < 30; attempt += 1) {
-      // eslint-disable-next-line no-await-in-loop
       verdict = (await cdp.send('Page.getInstallabilityErrors')).installabilityErrors;
       if (verdict.length === 0) break;
-      // eslint-disable-next-line no-await-in-loop
       await page.waitForTimeout(100);
     }
     assert.deepStrictEqual(verdict, [], 'install: Chrome says Atonashi cannot be installed');
@@ -3196,16 +3187,12 @@ async function runInstallableApp(browser, baseUrl) {
   // The landing page's button: only while the browser offers to install, and only where the bar
   // keeps to one row with it (not on phones, not between 768 and 1023 px).
   for (const [width, shown] of [[390, false], [640, true], [768, false], [1024, true], [1440, true]]) {
-    // eslint-disable-next-line no-await-in-loop
     const context = await browser.newContext({ viewport: { width, height: 800 } });
-    // eslint-disable-next-line no-await-in-loop
     await context.addInitScript(() => { window.__ATONASHI_TEST_SKIP_PRELOADER__ = true; });
-    // eslint-disable-next-line no-await-in-loop
     const page = await context.newPage();
     const errors = collectErrors(page);
     const label = `install, landing page at ${width}px`;
     try {
-      /* eslint-disable no-await-in-loop */
       await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
       await waitForLanding(page);
       await page.evaluate(() => document.fonts.ready);
@@ -3225,23 +3212,18 @@ async function runInstallableApp(browser, baseUrl) {
         await button.waitFor({ state: 'detached' });
       }
       assert.deepStrictEqual(errors, [], `${label}: errors`);
-      /* eslint-enable no-await-in-loop */
     } finally {
-      // eslint-disable-next-line no-await-in-loop
       await context.close();
     }
   }
 
   // The dashboard's button: not on phones, and never while a room is open.
   for (const [width, shown] of [[390, false], [640, true], [768, true], [1280, true]]) {
-    // eslint-disable-next-line no-await-in-loop
     const context = await browser.newContext({ viewport: { width, height: 800 } });
-    // eslint-disable-next-line no-await-in-loop
     const page = await context.newPage();
     const errors = collectErrors(page);
     const label = `install, dashboard at ${width}px`;
     try {
-      /* eslint-disable no-await-in-loop */
       await page.goto(`${baseUrl}?dashboard=1`, { waitUntil: 'domcontentloaded' });
       await page.locator('#launchpad-host').waitFor({ state: 'visible' });
       await page.evaluate(() => document.fonts.ready);
@@ -3271,16 +3253,14 @@ async function runInstallableApp(browser, baseUrl) {
         assert.strictEqual(await button.isVisible(), false, `${label}: offered while a room is open`);
       }
       assert.deepStrictEqual(errors, [], `${label}: errors`);
-      /* eslint-enable no-await-in-loop */
     } finally {
-      // eslint-disable-next-line no-await-in-loop
       await context.close();
     }
   }
   console.log('PASS installable as an app');
 }
 
-// Stage 42: the landing page and the dashboard in Hindi. A browser set to Hindi gets it by
+// The landing page and the dashboard in Hindi. A browser set to Hindi gets it by
 // itself, ?lang=en keeps English, and the switch in the bar changes it either way. Hindi
 // lines run longer than English ones, so every layout check is made again.
 const HINDI_VIEWPORTS = [320, 390, 1280];
@@ -3377,7 +3357,7 @@ async function runHindi(browser, baseUrl, width) {
     await assertTopBar(page, width, `${label}, dashboard start`);
     await assertCardsLevel(page, `${label}, dashboard start`);
     assert.deepStrictEqual(await englishLeft('main.app'), [], `${label}: English left on the dashboard`);
-    // Stage 45: the sealed file's window, in Hindi too.
+    // The sealed file's window, in Hindi too.
     await page.locator('#seal-start').click();
     await page.locator('#seal-view').waitFor({ state: 'visible' });
     await page.locator('#seal-input').setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') }]);
@@ -3385,7 +3365,7 @@ async function runHindi(browser, baseUrl, width) {
     await settled();
     await checkLayout('sealed file', 'dashboard');
     assert.deepStrictEqual(await englishLeft('#seal-view'), [], `${label}: English left in the sealed file's window`);
-    // Stage 52: its words split among three people, and one person's words typed in.
+    // Its words split among three people, and one person's words typed in.
     await page.locator('label:has(#seal-split)').click();
     await checkLayout('words split among three', 'dashboard');
     assert.deepStrictEqual(await englishLeft('#seal-view'), [], `${label}: English left beside the words of three people`);
@@ -3396,7 +3376,7 @@ async function runHindi(browser, baseUrl, width) {
     assert.deepStrictEqual(await englishLeft('#seal-view'), [], `${label}: English left beside one person's words`);
     await page.locator('#seal-close').click();
     await page.locator('#seal-view').waitFor({ state: 'hidden' });
-    // Stage 46: the sealed note's window, in Hindi too.
+    // The sealed note's window, in Hindi too.
     await page.locator('#note-start').click();
     await page.locator('#note-view').waitFor({ state: 'visible' });
     await page.locator('#note-text').fill('दरवाज़े का कोड 4071 है, और चाबी नीले गमले के नीचे है।');
@@ -3441,7 +3421,7 @@ async function runHindi(browser, baseUrl, width) {
   }
 }
 
-// Stage 54. Chrome asks Google what the fields of a page are for, so that it can offer to fill
+// Chrome asks Google what the fields of a page are for, so that it can offer to fill
 // them in, unless their form is a search. No page is told of it. It stands in Chrome's own log of
 // the network, where whatever it does because of a page carries the page's mark. The same visit
 // with ordinary forms asks, or this Chrome never does, as one built without Google's services.
@@ -3555,7 +3535,7 @@ async function runUnderAPointer(browser, baseUrl) {
   }
 }
 
-// Stage 54. Each field of one line is alone in its form. Enter would send that, and the browser take
+// Each field of one line is alone in its form. Enter would send that, and the browser take
 // note of it; and Chrome on Android, which went on to the next field by itself, finds none in there.
 // So the key does what a phone's keyboard calls it: it goes on to the next, or puts the keyboard
 // away. On a computer the field it is pressed in stays as it is.
@@ -3624,34 +3604,27 @@ async function run() {
     browser = atAPersonsPace(await chromium.launch({ headless: true, executablePath: findChrome() }));
     for (const width of VIEWPORTS) {
       // Keep each viewport isolated so generated session credentials cannot leak between cases.
-      // eslint-disable-next-line no-await-in-loop
       await runViewport(browser, `http://127.0.0.1:${port}/`, width);
     }
     for (const width of DASHBOARD_WIDE_VIEWPORTS) {
-      // eslint-disable-next-line no-await-in-loop
       await runDashboardWide(browser, `http://127.0.0.1:${port}/`, width);
     }
     for (const width of LANDING_WIDE_VIEWPORTS) {
-      // eslint-disable-next-line no-await-in-loop
       await runLandingOnly(browser, `http://127.0.0.1:${port}/`, width);
     }
 
     const base = `http://127.0.0.1:${port}/`;
     for (const width of HINDI_VIEWPORTS) {
-      // eslint-disable-next-line no-await-in-loop
       await runHindi(browser, base, width);
     }
     for (const language of ['en', 'hi']) {
-      // eslint-disable-next-line no-await-in-loop
       await runEveryWidth(browser, base, language);
     }
     for (const tall of [false, true]) {
-      // eslint-disable-next-line no-await-in-loop
       await runSharedPage(browser, base, tall);
     }
     await runWindows(browser, base);
     for (const size of STEP_VIEWPORTS) {
-      // eslint-disable-next-line no-await-in-loop
       await runSteps(browser, base, size);
     }
     await runIntroAtSize(browser, base, { width: 1440, height: 900 });

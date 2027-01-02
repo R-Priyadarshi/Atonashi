@@ -1,3 +1,10 @@
+/**
+ * What two devices can do together
+ *
+ * Each says which versions it knows, what it can do and what it needs. They work together where the
+ * versions overlap and each has what the other needs; nonsense counts as nothing.
+ */
+
 import {
   buildLocalCapabilities,
   sanitizeCapabilities,
@@ -26,7 +33,7 @@ export async function runCapabilitiesNegotiationTest() {
   assert(ok.ok === true, `Expected compatible result, got ${JSON.stringify(ok)}`);
   assert(ok.negotiatedVersion === 1, 'Expected negotiated version 1');
 
-  // Stage 25: a build without connection-bound keys is refused in both directions. If
+  // A build without connection-bound keys is refused in both directions. If
   // the binding were optional, whoever relays the capability messages could remove it.
   assert(local.features.includes('link-binding-v1'), 'Expected link-binding-v1 to be advertised');
   assert(local.requiredFeatures.includes('link-binding-v1'), 'Expected link-binding-v1 to be required');
@@ -45,9 +52,9 @@ export async function runCapabilitiesNegotiationTest() {
   assert(seenFromOld.ok === false && seenFromOld.code === 'local_missing_required',
     `Expected the older build to see itself as incompatible, got ${JSON.stringify(seenFromOld)}`);
 
-  // Stage 49: calls through the relay and calls of several are extras. A build from before them
+  // Calls through the relay and calls of several are extras. A build from before them
   // is met as before, and is called, but not in those two ways.
-  // So are the page for everybody and the guard against a howl (Stage 52).
+  // So are the page for everybody and the guard against a howl.
   const extras = [FEATURE_LIVE_RELAY, FEATURE_GROUP, FEATURE_BOARD, FEATURE_HOWL];
   const before49 = sanitizeCapabilities({
     ...local,
@@ -106,7 +113,7 @@ export async function runCapabilitiesNegotiationTest() {
   assert(localMissingRequired.ok === false, 'Expected local missing required feature mismatch');
   assert(localMissingRequired.code === 'local_missing_required', `Unexpected code: ${localMissingRequired.code}`);
 
-  // Stage 53: a device of Stage 52 reads the first 32 names only. All it knows is among them, and
+  // A device of December 2026 reads the first 32 names only. All it knows is among them, and
   // what it does not know is asked for by nobody.
   const names = local.features;
   const added = ['print-v1', 'print-pdf-v1', 'call-ways-v1', 'circle-v1', 'call-goes-on-v1'];

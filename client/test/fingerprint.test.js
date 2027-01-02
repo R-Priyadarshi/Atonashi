@@ -1,7 +1,6 @@
 /**
- * ATONASHI — Fingerprint Test (Stage 37)
+ * Fingerprints of files
  *
- * GOAL:
  * Both devices show the same short fingerprint for a file only when they hold the same
  * bytes, and only the other device of this connection can tell this one what it holds:
  *
@@ -152,7 +151,7 @@ async function testQuantumSafeSecret() {
 }
 
 export async function runFingerprintTest() {
-  console.log('--- STARTING FINGERPRINT TEST (STAGE 37) ---');
+  console.log('--- STARTING FINGERPRINT TEST ---');
 
   await testPublishedVectors();
   await testAnySplitGivesTheSameDigest();
@@ -160,5 +159,5 @@ export async function runFingerprintTest() {
   await testSealedFingerprintOpensOnlyWhereItBelongs();
   await testQuantumSafeSecret();
 
-  console.log('--- FINGERPRINT TEST (STAGE 37) PASSED ---');
+  console.log('--- FINGERPRINT TEST PASSED ---');
 }

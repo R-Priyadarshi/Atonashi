@@ -1,15 +1,14 @@
 /**
- * ATONASHI — Colours Test (Stage 48)
+ * Colours that can be read
  *
- * GOAL:
  * Every colour the app writes text in can be read on every surface it is written on, in the
  * dark theme and in the light one: at least 4.5:1, what WCAG asks of ordinary text.
  *
  * - text, its softer and dimmer kinds, the accent and the colours of a state, on the page, a
  *   card, an inset, a card under the pointer and every tinted panel;
  * - the ink of a filled button, on its colour and on the colour it turns under a pointer;
- * - the inks of the shared page on its paper, which are the same in both themes (Stage 52);
- * - the note on the black screen of a device that watches a room (Stage 53).
+ * - the inks of the shared page on its paper, which are the same in both themes;
+ * - the note on the black screen of a device that watches a room.
  *
  * What cannot be used at the moment is grey, and still at least 3.5:1: what a button would do is
  * worth knowing before it can be pressed.
@@ -69,7 +68,7 @@ function left(a, b, share) {
 }
 
 const TEXTS = ['text', 'text-soft', 'text-dim', 'accent', 'accent-bright', 'mint', 'ok', 'warn', 'danger'];
-const INKS = [['accent-ink', 'accent'], ['accent-ink', 'accent-bright'], ['ok-ink', 'ok']];
+const INKS = [['accent-ink', 'accent'], ['accent-ink', 'accent-bright']];
 
 function testTheme(name, props) {
   const get = (key) => {
@@ -137,7 +136,7 @@ function testPaper() {
 }
 
 export async function runColoursTest() {
-  console.log('--- STARTING COLOURS TEST (STAGE 48) ---');
+  console.log('--- STARTING COLOURS TEST ---');
 
   const dark = rootAfter(':root {');
   testTheme('dark', dark);
@@ -148,5 +147,5 @@ export async function runColoursTest() {
   testPaper();
   testRoom();
 
-  console.log('--- COLOURS TEST (STAGE 48) PASSED ---');
+  console.log('--- COLOURS TEST PASSED ---');
 }

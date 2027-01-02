@@ -1,9 +1,9 @@
-// Stage 49: a call of more than two devices ("Talk live", app.js).
+// A call of more than two devices ("Talk live", app.js).
 //
-// Devices that came into a room are connected to the one that made it, never to each other, so
-// that one joins them: it gives each device the voices of all the others, mixed into one, and
-// their pictures side by side in one. This happens on that device and in its memory only; what
-// it gives goes over each connection sealed as in a call of two, and no server hears any of it.
+// In a call, the devices that came into a room hear and see each other through the one that made
+// it: it gives each device the voices of all the others, mixed into one, and their pictures side
+// by side in one. This happens on that device and in its memory only; what it gives goes over each
+// connection sealed as in a call of two, and no server hears any of it.
 
 import { beat, unbeat } from './live-relay.js';
 

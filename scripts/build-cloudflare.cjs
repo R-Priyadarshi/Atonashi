@@ -52,8 +52,8 @@ const NO_REPORTS = Object.fromEntries(['Report-To', 'NEL'].map((name) => [name, 
 const PAGES_WORKER = `// Pages runs this only for ${WORKER_PATHS.join(', ')} (_routes.json), and
 // passes each to the Worker that keeps the rooms. Everything else is a file.
 // A visitor through Tor, which Cloudflare marks with the country code T1, is said to be one in
-// Ephera-Tor, and no other visitor can say so (Stage 46). Every answer, a socket's too, takes
-// back what a browser was asked to report (server/security-headers.js, Stage 54).
+// Ephera-Tor, and no other visitor can say so. Every answer, a socket's too, takes
+// back what a browser was asked to report (server/security-headers.js).
 const NO_REPORTS = ${JSON.stringify(NO_REPORTS)};
 export default {
   async fetch(request, env) {
@@ -103,5 +103,3 @@ function main() {
 }
 
 if (require.main === module) main();
-
-module.exports = { headersFile };

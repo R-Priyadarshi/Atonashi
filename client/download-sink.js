@@ -1,23 +1,14 @@
 /**
- * ATONASHI — In-Memory Download Sink (Stage 23)
+ * Files held in memory until they are downloaded
  *
- * WHY THIS EXISTS:
- * Streaming a received file straight to disk needs the File System Access API,
- * which only some browsers ship. Everywhere else the only way to hand a file to
- * the person is a browser download of a Blob, and a Blob has to be complete
- * before it can be downloaded.
+ * Writing a file to disk as it comes needs the File System Access API, which only some browsers
+ * have. Everywhere else the one way to hand a file to a person is the download of a Blob, and a
+ * Blob has to be complete first.
  *
- * WHAT IT IS (AND IS NOT):
- * - An explicit, opt-in receive mode chosen by the receiving person.
- * - RAM only: nothing is written to disk, a database or browser storage by
- *   Atonashi. The bytes live in a Blob the browser manages for this tab.
- * - Bounded: one hard byte budget shared by every held file. Exceeding it
- *   fails closed before or during the transfer; it never grows unbounded.
- * - Session scoped: every held file is released on removal, on disconnect and
- *   on page unload.
- *
- * The transfer engine itself is untouched: sessions stay O(1). Accumulation
- * happens only here, in the sink the receiver asked for.
+ * So this is a way to receive that the person chooses. The bytes lie in a Blob that the browser
+ * keeps for this tab, and Atonashi writes them nowhere. All files held share one budget; one that
+ * would go over it is refused, or ended on the way. Each is let go once it is removed, when the
+ * devices part and when the page closes. In every other mode a file passes through in pieces.
  */
 
 const MIB = 1024 * 1024;

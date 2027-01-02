@@ -1,3 +1,10 @@
+/**
+ * The intro: the mark drawn once, and then the page
+ *
+ * It is the loading screen as well, so it stays until the landing page is there, and gives way when
+ * that never comes. One press skips it. preloader-boot.js decides whether a visit has one.
+ */
+
 (function startAtonashiPreloader() {
   'use strict';
 
@@ -40,7 +47,7 @@
   }
 
   // The landing page's HTML is in the page from the start; it works once its script has taken
-  // it over and marked the root data-ready (premium-dashboard/src/embed.jsx).
+  // it over and marked the root data-ready (landing/src/embed.jsx).
   function landingReady() {
     return !!document.querySelector('#landing-react-root[data-ready]');
   }
@@ -99,7 +106,7 @@
     root.classList.add('atonashi-preloader-revealing');
     preloader.classList.add('is-exiting');
     sendMarkHome();
-    // The page's pictures begin to move from here (premium-dashboard/src/usePlay.js).
+    // The page's pictures begin to move from here (landing/src/usePlay.js).
     window.dispatchEvent(new CustomEvent('atonashi:preloader-opening'));
 
     if (reducedMotion) {

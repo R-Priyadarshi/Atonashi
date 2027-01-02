@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Keep the screen on while a transfer runs (Stage 26)
+ * Keep the screen on while a transfer runs
  *
  * A phone that locks its screen mid-transfer suspends the page, and the transfer
  * stops. While at least one transfer is running (or waiting to resume), this asks the
@@ -11,10 +11,9 @@
  */
 
 class TransferWakeLock {
-  constructor({ nav = globalThis.navigator, doc = globalThis.document, onChange = null } = {}) {
+  constructor({ nav = globalThis.navigator, doc = globalThis.document } = {}) {
     this._nav = nav || null;
     this._doc = doc || null;
-    this._onChange = typeof onChange === 'function' ? onChange : null;
     this._wanted = false;
     this._sentinel = null;
     this._pending = false;
@@ -57,18 +56,12 @@ class TransferWakeLock {
     return !this._doc || this._doc.visibilityState === undefined || this._doc.visibilityState === 'visible';
   }
 
-  _emit() {
-    if (!this._onChange) return;
-    try { this._onChange(this); } catch {}
-  }
-
   async _sync() {
     if (!this._wanted) {
       const sentinel = this._sentinel;
       this._sentinel = null;
       if (sentinel) {
         try { await sentinel.release(); } catch {}
-        this._emit();
       }
       return;
     }
@@ -85,14 +78,10 @@ class TransferWakeLock {
     }
     this._pending = false;
 
-    if (!sentinel) {
-      this._emit();
-      return;
-    }
+    if (!sentinel) return;
     if (!this._wanted) {
       // Transfers ended while the request was in flight.
       try { await sentinel.release(); } catch {}
-      this._emit();
       return;
     }
 
@@ -100,10 +89,8 @@ class TransferWakeLock {
     try {
       sentinel.addEventListener('release', () => {
         if (this._sentinel === sentinel) this._sentinel = null;
-        this._emit();
       });
     } catch {}
-    this._emit();
   }
 }
 

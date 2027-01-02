@@ -1,6 +1,5 @@
-/* eslint-disable no-console */
 /**
- * Cross-browser transfer gate.
+ * A different browser on each side
  *
  * Every other E2E suite drives Chrome on both ends. This one puts a different
  * engine on each side (Chromium, Firefox, WebKit) and drives the real UI the
@@ -14,44 +13,44 @@
  * proof, flow control, receipts and download mode interoperate between
  * engines, not just between two copies of the same one.
  *
- * Then each pairing shows a screen both ways (Stage 45): the description that asks for the
+ * Then each pairing shows a screen both ways: the description that asks for the
  * picture goes over the connection itself, and two engines have to agree on it. The browser's
  * own screen picker cannot be answered in a test, so the screen is a moving canvas, whose
  * picture has to move on the other side, and Chromium's has a sound, another in each ear, as
- * only Chrome and Edge take it (Stage 49). WebKit's test build sends no frames of a canvas over
+ * only Chrome and Edge take it. WebKit's test build sends no frames of a canvas over
  * a direct connection, so where it shows its screen the check ends at the picture being sent.
  *
- * Then each pairing talks live both ways (Stage 46): one rings, the other answers, each hears
+ * Then each pairing talks live both ways: one rings, the other answers, each hears
  * the other, whose microphone is a tone of its own, and sees its camera, a canvas; both are off
- * once the call ends. Every packet of its sound is of one size (Stage 49). Then each shows its
- * screen once more: a second picture on a connection can stay blank where the first did not
- * (Stage 48), and a screen after a call must not take the call's place on it (Stage 49).
+ * once the call ends. Every packet of its sound is of one size. Then each shows its
+ * screen once more: a second picture on a connection can stay blank where the first did not,
+ * and a screen after a call must not take the call's place on it.
  *
- * Before that screen come the two other ways to call (Stage 53). With a walkie-talkie each hears
+ * Before that screen come the two other ways to call. With a walkie-talkie each hears
  * the other while that one holds the button, and only then. The room that one of them is in is seen
  * and heard by the other, which is heard there while it holds the button. The connection breaks under
- * that room, and under a call after it (Stage 55): both go on by themselves and are heard, a direct
+ * that room, and under a call after it: both go on by themselves and are heard, a direct
  * call also where only the relay is left, and directly again.
  *
- * Then both have one page open (Stage 52): each draws and writes on it, one puts a picture there
+ * Then both have one page open: each draws and writes on it, one puts a picture there
  * and saves it, the other points. It is the same in both, and gone once it is closed.
  *
  * Then each engine connects once more as the host with its address hidden, so through
- * Atonashi's relay (Stage 43), to the next engine: the same files, screens and calls both ways,
- * packed, sealed and played by the page itself (Stage 49), and WebKit's pictures among them.
- * There the two also call each other in one room (Stage 52): what the other engine plays of the
+ * Atonashi's relay, to the next engine: the same files, screens and calls both ways,
+ * packed, sealed and played by the page itself, and WebKit's pictures among them.
+ * There the two also call each other in one room: what the other engine plays of the
  * voice comes round again, which it notices, turns down and says; and apart it is loud again. Then
  * each engine calls one whose page cannot turn anything down, as on an iPhone, and does it itself.
  *
  * Then a Firefox set up as Tor Browser is at its Safer level (WebRTC, the camera and the
  * microphone off; fingerprinting resisted, which gives pages blank pictures; no JIT) connects
  * to each engine through Atonashi's relay, as the host and as the device that joins, and the
- * same files go both ways (Stage 46). It watches the other's screen, and hears it (Stage 49).
+ * same files go both ways. It watches the other's screen, and hears it.
  *
- * Then each engine hosts a call of three (Stage 49), with one device connected directly and one
+ * Then each engine hosts a call of three, with one device connected directly and one
  * that hides its address: each hears the other two and not itself, and sees them. After the call,
- * and in a room where nobody hides anything, the two guests are connected with each other (Stage
- * 53): through the one in the middle and directly, with one security code of the two and a file
+ * and in a room where nobody hides anything, the two guests are connected with each other:
+ * through the one in the middle and directly, with one security code of the two and a file
  * both ways.
  *
  * And a note sealed in each engine, the Tor-like Firefox among them, opens in every other.
@@ -224,7 +223,7 @@ async function runFrontDoor({ baseUrl, engine }) {
       );
 
       // 3. Back on the dashboard. What draws and reads QR codes is fetched once the connect
-      //    screen is up, since connecting without internet (Stage 36) has no way to fetch it
+      //    screen is up, since connecting without internet has no way to fetch it
       //    later, and once only; the invite's code is drawn with it.
       await press(page.locator('#hero').getByRole('button', { name: 'Start a private room' }));
       await page.locator('.app-shell-dashboard').waitFor({ state: 'visible', timeout: 5_000 });
@@ -445,7 +444,7 @@ function countSound() {
 }
 
 /**
- * Stage 53: the buttons at the foot of a window stay in reach and take the focus step by step. The
+ * The buttons at the foot of a window stay in reach and take the focus step by step. The
  * window itself does not move for that, which Safari's engine does when room for them is asked of
  * the window, so its title stays where it is. On the low screen of a phone, where it could move.
  */
@@ -480,7 +479,7 @@ async function windowStays({ baseUrl, engine }) {
 }
 
 /**
- * Stage 53: a page opened again with Back starts afresh. Browsers bring back what was ticked, chosen
+ * A page opened again with Back starts afresh. Browsers bring back what was ticked, chosen
  * or typed, from what they keep on the disk, and the tick for "Hide my address" then stood on a page
  * that did not hide it.
  */
@@ -653,7 +652,7 @@ async function heardWhileHeld(what, talker, listener, relayed) {
   await hears(`${heard} once it let go`, listener.page, [], silent);
 }
 
-// The connection of a room breaks, which goes on by itself and is heard at once (Stage 55), long after the
+// The connection of a room breaks, which goes on by itself and is heard at once, long after the
 // last press on the page that watches it: Safari's engine starts no sound without one. Each question of a
 // test lends the page a press, so nothing is asked from well before the break until the room is back.
 async function roomGoesOn(what, room, watcher, relayed) {
@@ -671,7 +670,7 @@ async function roomGoesOn(what, room, watcher, relayed) {
   await hears(`${what}, back after a break`, watcher.page, sendsWell(room, relayed) ? [room.tone] : null);
 }
 
-// The two other ways to call (Stage 53): a walkie-talkie, and a device left in a room, which the
+// The two other ways to call: a walkie-talkie, and a device left in a room, which the
 // other one sees and hears.
 async function heldCalls(label, a, b, relayed) {
   const talkie = `${label}: a walkie-talkie`;
@@ -722,7 +721,7 @@ function tapConnection() {
   };
 }
 
-// The connection breaks in the middle of a call, which goes on by itself once it is back (Stage 55), from a
+// The connection breaks in the middle of a call, which goes on by itself once it is back, from a
 // direct one also where only the relay is left, and back again. Before that one is ended in the very moment
 // it is answered, as the first thing asked for on a connection: what that leaves behind stands in the way of
 // nothing.
@@ -1013,7 +1012,7 @@ async function runPair({ baseUrl, host, joiner, byCode, hideAddress = false }) {
 
   try {
     // 1. Host creates a room, with its address hidden when asked: with no TURN server that
-    //    goes through Atonashi's relay (Stage 43), whose sealing two engines have to agree on.
+    //    goes through Atonashi's relay, whose sealing two engines have to agree on.
     await makeRoom(baseUrl, hostSide, hideAddress);
 
     if (byCode) await joinByCode(baseUrl, hostSide, joinSide);
@@ -1136,7 +1135,7 @@ async function runOneRoom({ baseUrl, talker, player }) {
   }
 }
 
-// Everyone sends to everyone (Stage 53): turned on by the device that made the room, joined by both
+// Everyone sends to everyone: turned on by the device that made the room, joined by both
 // guests. Each has the other as its second device, with one security code of the two, and a file
 // goes to that one alone, both ways.
 async function sendToEachOther(label, middle, guests) {
@@ -1309,7 +1308,7 @@ async function launchTorLike(playwright, baseUrl) {
 
 // A note sealed in one engine opens in every other: the same words, the same bytes, and any two
 // people's words where its seven were split among three. And in its own from a pasted link, with
-// nothing pressed but Enter (Stage 54).
+// nothing pressed but Enter.
 async function sealedNotesAcross(baseUrl, engines) {
   const NOTE = 'Account 0123 4567 8901, IFSC SBIN0000001\nखाता — 🔐 and a second line';
   const pages = new Map();

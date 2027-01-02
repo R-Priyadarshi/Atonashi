@@ -1,5 +1,5 @@
 /**
- * ATONASHI — What a file really is (Stage 38)
+ * What a file really is
  *
  * A received file is called out when its name or its first bytes show a program dressed up
  * as something else, and never for an honest name. Only real photos count as photos.
@@ -83,7 +83,7 @@ function testPhotos() {
   eq(photoType(windowsProgram()), '', 'a program');
 }
 
-// Stage 45: what Show only can play, and the texts it can show.
+// What Show only can play, and the texts it can show.
 function testMedia() {
   const box = (brand) => bytes([0, 0, 0, 0x20], 'ftyp', brand, [0, 0, 0, 0]);
   eq(mediaType(box('isom')), 'video/mp4', 'MP4');

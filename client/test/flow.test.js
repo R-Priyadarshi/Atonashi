@@ -1,11 +1,9 @@
 /**
- * ATONASHI — What Is on Its Way Test (Stage 51)
+ * What is on its way (client/flow.js, on a pretend line with a pretend clock)
  *
- * GOAL:
  * What a connection has on its way follows what it carries: enough to keep a long line full,
  * never so much that a router, or the browser itself, has to throw some of it away.
  *
- * COVERS (client/flow.js, on a pretend line with a pretend clock):
  * 1. A long line is filled, and little more than what is on the road waits in front of it. The
  *    longer the road, the more is added in each round trip.
  * 2. Between near devices no more than 384 KB is ever on its way, a clock that rounds included.
@@ -27,8 +25,8 @@
  *    nothing.
  */
 
-import { AtonashiSender, MSG_CHUNK } from '../sender.js';
-import { MSG_ALIVE } from '../receiver.js';
+import { AtonashiSender } from '../sender.js';
+import { MSG_ALIVE, MSG_CHUNK } from '../receiver.js';
 import { AtonashiTransport } from '../transport.js';
 import { Flow, Share } from '../flow.js';
 
@@ -101,7 +99,6 @@ class Line {
       const { time, happens } = this.events.shift();
       this.now = Math.max(this.now, time);
       happens();
-      // eslint-disable-next-line no-await-in-loop
       await settled();
     }
     if (until !== Infinity) this.now = until;
@@ -121,7 +118,6 @@ class Line {
     (async () => {
       for (let sent = 0; sent * CHUNK < bytes; sent++) {
         const size = Math.min(CHUNK, bytes - sent * CHUNK);
-        // eslint-disable-next-line no-await-in-loop
         while (!share.room(size)) await share.wait();
         if (share === this.over) return;
         const pushes = share.take(size);
@@ -153,7 +149,6 @@ async function testLongerRoadFillsFaster() {
   let trips = 0;
   while (line.flow.window < OCEAN.rate * OCEAN.trip && trips < 100) {
     trips += 1;
-    // eslint-disable-next-line no-await-in-loop
     await line.run(trips * OCEAN.trip);
   }
   assert(trips <= 21, `a very long line was full only after ${trips} round trips`);
@@ -165,9 +160,7 @@ async function testNearLineHoldsLittle() {
   // 200 MB/s, half a millisecond away, and the same with clocks that tell whole and 100 ms.
   for (const tick of [0, 1, 100]) {
     const line = new Line({ rate: 200 * KB, trip: 0.5, tick });
-    // eslint-disable-next-line no-await-in-loop
     line.send(64 * MB);
-    // eslint-disable-next-line no-await-in-loop
     await line.run();
     assert(line.most <= 384 * KB, `${line.most / KB} KB were on their way between near devices (clock of ${tick} ms)`);
     assert(line.now < 1.1 * (64 * MB) / line.rate, `a near line was not filled (clock of ${tick} ms)`);
@@ -248,13 +241,10 @@ async function testLongerRoadIsNoticed() {
   for (const [road, longer] of [[FAR, 160], [{ rate: 4 * FAR.rate, trip: 0.4, tick: 1 }, 25]]) {
     const line = new Line(road);
     const file = line.send(2000 * MB);
-    // eslint-disable-next-line no-await-in-loop
     await line.run(10_000);
     line.trip = longer;
-    // eslint-disable-next-line no-await-in-loop
     await line.run(40_000);
     const before = file.confirmedBytes;
-    // eslint-disable-next-line no-await-in-loop
     await line.run(50_000);
     const share = (file.confirmedBytes - before) / (10_000 * road.rate);
     assert(share > 0.9, `a road that took ${road.trip} ms and then ${longer} carried ${Math.round(100 * share)} % of what it could`);
@@ -296,15 +286,11 @@ async function testNoBurstAfterwards() {
   ]) {
     const line = new Line(FAR);
     line.send(1000 * MB);
-    // eslint-disable-next-line no-await-in-loop
     await line.run(100 * FAR.trip);
     const before = line.flow.window;
-    // eslint-disable-next-line no-await-in-loop
     await line.run(101 * FAR.trip + 1);
     line.queued = 0;
-    // eslint-disable-next-line no-await-in-loop
     await happens(line);
-    // eslint-disable-next-line no-await-in-loop
     await line.run(12_000);
     assert(line.queued <= FAR_QUEUE, `${when} ${Math.round(line.queued / KB)} KB waited in front of the line, more than ${Math.round(FAR_QUEUE / KB)}`);
     assert(Math.abs(line.flow.window / before - 1) < waver, `${when} the same road counted as another: ${Math.round(line.flow.window / KB)} KB may be on their way, ${Math.round(before / KB)} before`);
@@ -316,7 +302,6 @@ async function testQueueIsNoRoad() {
   for (const waver of [[0], [0, 30, 60, 10, 50, 20, 40]]) {
     const line = new Line({ ...SLOW, waver });
     line.send(1000 * MB);
-    // eslint-disable-next-line no-await-in-loop
     await line.run(60_000);
     assert(line.queued <= SLOW_QUEUE, `within a minute ${Math.round(line.queued / KB)} KB waited in front of a slow line, more than ${Math.round(SLOW_QUEUE / KB)} (${waver.length} kinds of answers)`);
   }
@@ -328,20 +313,16 @@ async function testSecondFileFillsTheRoad() {
       const line = new Line(road);
       line.careful = 3;
       line.send(40 * MB);
-      // eslint-disable-next-line no-await-in-loop
       await line.run();
       const from = line.now + pause;
       line.now = from;
       line.late = late;
       line.queued = 0;
       const file = line.send(40 * MB);
-      // eslint-disable-next-line no-await-in-loop
       await line.run(from + 3 * road.trip);
       const share = file.confirmedBytes / (2 * road.trip * road.rate);
-      // eslint-disable-next-line no-await-in-loop
       await line.run(from + 12 * road.trip);
       const full = file.bytes + CHUNK > line.flow.window;
-      // eslint-disable-next-line no-await-in-loop
       await line.run();
       const when = `a second file ${pause ? 'after a break' : 'at once'}, ${road.trip} ms away, timers ${late} ms late`;
       assert(line.queued <= queue, `${when}: ${Math.round(line.queued / KB)} KB waited in front of the line, more than ${Math.round(queue / KB)}`);
@@ -434,7 +415,6 @@ async function testSenderPushes() {
     for (let file = 0; file < 2; file++) {
       sender = new AtonashiSender(transport, { flow, flowWindowChunks: 48 });
       let left = 1;
-      // eslint-disable-next-line no-await-in-loop
       await sender.start(new ReadableStream({
         pull(controller) {
           if (left === 0) controller.close();
@@ -456,7 +436,6 @@ async function testMessagesSayNothingOfTheLine() {
   const messages = async (count) => {
     for (let i = 0; i < count; i++) {
       line.send(200, { ahead: true });
-      // eslint-disable-next-line no-await-in-loop
       await line.run();
     }
   };
@@ -496,9 +475,7 @@ async function testBusyPageSlowsNothing() {
   for (const at of [300, 1500]) {
     const line = new Line(FAR);
     line.send(12 * MB);
-    // eslint-disable-next-line no-await-in-loop
     await line.busy(at, 500);
-    // eslint-disable-next-line no-await-in-loop
     await line.run();
     const best = FAR_IDEAL + 500;
     assert(line.now < 1.2 * best, `a page busy for half a second after ${at} ms made a file take ${Math.round(line.now)} ms, at best ${Math.round(best)}`);
@@ -586,7 +563,7 @@ async function testPageBesideTheRelay() {
 }
 
 export async function runFlowTest() {
-  console.log('--- STARTING WHAT IS ON ITS WAY TEST (STAGE 51) ---');
+  console.log('--- STARTING WHAT IS ON ITS WAY TEST ---');
 
   await testLongLineIsFilled();
   await testLongerRoadFillsFaster();
@@ -609,5 +586,5 @@ export async function runFlowTest() {
   await testWithoutFlow();
   await testPageBesideTheRelay();
 
-  console.log('--- WHAT IS ON ITS WAY TEST (STAGE 51) PASSED ---');
+  console.log('--- WHAT IS ON ITS WAY TEST PASSED ---');
 }

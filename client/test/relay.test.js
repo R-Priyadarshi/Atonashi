@@ -1,7 +1,6 @@
 /**
- * ATONASHI — Atonashi's relay, the devices' side (Stage 43)
+ * Atonashi's relay, the devices' side
  *
- * GOAL:
  * Two RelayChannels (client/relay.js) joined by a relay that is played here: they agree on
  * keys, carry frames both ways intact and in order, and give each other matching
  * certificates for the security code. Whatever a relay does to the traffic ends the
@@ -11,7 +10,7 @@
  * - a reveal that does not keep the commitment, or two sessions joined together;
  * - text other than the one "ready", or a second one.
  *
- * Sound and pictures of a call (Stage 49) come sealed the same way, in order with the frames,
+ * Sound and pictures of a call come sealed the same way, in order with the frames,
  * to whoever takes them; while they go, files wait for a nearly empty queue.
  *
  * Also: a ping is answered at once, a socket that drains says so, what was handed over
@@ -77,7 +76,7 @@ class PlayedRelay {
     const relay = this;
     this.Socket = class {
       constructor(url, protocols) {
-        // The ticket is no part of the address, which a host writes down (Stage 56).
+        // The ticket is no part of the address, which a host writes down.
         assert(url === URL_BASE, `the relay's address says ${url}`);
         assert(protocols.length === 3 && protocols[0] === RELAY_PROTOCOL, 'the ticket among the protocols');
         this.binaryType = 'blob';
@@ -361,7 +360,7 @@ async function testPingDrainClose() {
   });
 }
 
-// Stage 49: what client/live-relay.js sends and takes.
+// What client/live-relay.js sends and takes.
 async function testLive() {
   const relay = new PlayedRelay();
   await withRelay(relay, async () => {
@@ -438,7 +437,7 @@ async function testTransport() {
     await A.flushed(500);
     assert(A.channel.bufferedAmount === 0, 'flushed');
 
-    // Stage 51: asked for a word at once, it may be no quieter than a direct connection until it
+    // Asked for a word at once, it may be no quieter than a direct connection until it
     // has answered, and it answers (what else counts is in liveness.test.js).
     A.startLiveness(bytes(1, 7));
     A.channel.ping();
@@ -451,7 +450,7 @@ async function testTransport() {
     direct.startLiveness(bytes(1, 7));
     direct.expectWord();
     assert(direct._liveness.quietMs === LIVENESS_QUIET_MS, 'a direct connection says a word every second anyway');
-    // Stage 53: how much a message may hold, for what is carried on to another guest (circle.js).
+    // How much a message may hold, for what is carried on to another guest (circle.js).
     assert(A.mostBytes === RELAY_MAX_FRAME_BYTES, 'as much as the relay takes');
     for (const [says, most] of [[262_144, 131_055], [65_536, 65_536], [undefined, 65_536]]) {
       direct.pc = { sctp: { maxMessageSize: says }, close() {} };
@@ -499,7 +498,7 @@ function testSharedRules() {
 }
 
 export async function runRelayTest() {
-  console.log('\n=== ATONASHI RELAY TEST (Stage 43) ===\n');
+  console.log('\n=== ATONASHI RELAY TEST ===\n');
   testSharedRules();
   await testRoundTrip();
   await testTampering();

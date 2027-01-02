@@ -1,5 +1,5 @@
 /**
- * ATONASHI — ML-KEM-768
+ * ML-KEM-768
  *
  * client/sha3.js against NIST's FIPS 202 examples, client/mlkem.js against NIST's ACVP
  * vectors for ML-KEM-768 (a few of each kind, in fixtures/mlkem768-acvp.json, which says

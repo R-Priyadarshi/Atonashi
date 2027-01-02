@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Draws QR codes that flash by (Stage 53).
+ * Draws QR codes that flash by.
  *
  * vendor/qrcode-generator.js tries eight masks for every code, which no phone does ten times a
  * second. Codes sent by light are all of one size, so all that is not data is worked out once: the

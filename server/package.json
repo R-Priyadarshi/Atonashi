@@ -1,5 +1,5 @@
 {
-  "name": "server",
+  "name": "atonashi-server",
   "version": "1.0.0",
   "private": true,
   "description": "Atonashi signaling and app server",
@@ -7,7 +7,6 @@
   "scripts": {
     "test": "node test/run-all.js"
   },
-  "keywords": [],
   "author": "R Priyadarshi",
   "license": "UNLICENSED",
   "dependencies": {

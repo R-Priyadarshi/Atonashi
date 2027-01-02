@@ -1,4 +1,4 @@
-// Stage 40: the security code as four words, to be read aloud over a call.
+// The security code as four words, to be read aloud over a call.
 //
 // The code on the screen is eight characters from a 32-letter alphabet, 40 bits. The same 40
 // bits, written in base 1,296, are four words from the list below (1,296^4 is more than

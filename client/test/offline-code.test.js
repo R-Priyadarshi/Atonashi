@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Codes for connecting without internet (Stage 36)
+ * Codes for connecting without internet
  *
  * A code carries what the other browser needs from a description and nothing else; what
  * it is made into again holds the same credentials, fingerprint and addresses; and a code

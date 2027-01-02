@@ -1,19 +1,15 @@
 /**
- * ATONASHI — WebRTC Transport Core (Canonical)
+ * The connection to another device
  *
- * ZERO-MEMORY GUARANTEES:
- * - Frame streaming only (no full buffers)
- * - No persistence
- * - No logs / metrics
- * - Deterministic teardown
- * - Safe under concurrent senders
+ * It carries whole frames both ways, over WebRTC or through Atonashi's relay, and lets several
+ * senders share the line by weight. Nothing is collected, logged or kept.
  */
 
 import { RelayChannel, RELAY_QUIET_MS, RELAY_MAX_FRAME_BYTES } from './relay.js';
 
 // Pause sending when buffer exceeds this threshold
 const BUFFER_HIGH_WATERMARK = 4 * 1024 * 1024;
-// Stage 49: through the relay, files share one queue with a call or a screen, and leave it room.
+// Through the relay, files share one queue with a call or a screen, and leave it room.
 const LIVE_HIGH_WATERMARK = 128 * 1024;
 
 // What every connection between two browsers takes in one message.
@@ -22,12 +18,12 @@ const LEAST_MESSAGE_BYTES = 64 * 1024;
 // Resume sending when buffer drops below this threshold
 const BUFFER_LOW_THRESHOLD = 2 * 1024 * 1024;
 
-// Stage 33: a device that vanishes without closing anything (lid shut, network gone) is
+// A device that vanishes without closing anything (lid shut, network gone) is
 // noticed after LIVENESS_QUIET_MS without a byte from it, not after the 10 to 30 seconds
 // the browser takes. A beat goes out every LIVENESS_BEAT_MS and the other device's
 // connection answers each one at once, so a link that works is never that quiet. Bytes
 // count, not frames: a 64 KB frame on a slow link arrives over seconds.
-// Stage 51: beats go in twos, and so does the answer to the last word of an exchange. A browser
+// Beats go in twos, and so does the answer to the last word of an exchange. A browser
 // says at once that a second packet has arrived, or when it sends one itself, but of a lone one up
 // to 200 ms later. The browser that sent it takes it for lost after 400 ms, and from then on starts
 // with one packet at a time. On a road of 190 ms a single beat could cripple the connection before
@@ -48,7 +44,7 @@ function answersAtOnce(userAgent) {
 
 const ANSWERS_AT_ONCE = answersAtOnce(globalThis.navigator?.userAgent);
 
-// Stage 36: how long a description for a QR code may wait for this device's addresses.
+// How long a description for a QR code may wait for this device's addresses.
 const GATHER_WAIT_MS = 5000;
 
 // How long to wait before each new try at a description the browser refused (_startOver).
@@ -123,7 +119,7 @@ function tellCodecs(sdp, which, codecs, word, value) {
 }
 
 /**
- * Stage 49: a description of the connection, as it goes to the other device and as it is taken
+ * A description of the connection, as it goes to the other device and as it is taken
  * from it, so that nobody on the way can tell what is said in a call. Browsers write the loudness
  * of every packet of sound beside it, outside its seal, and make a packet larger or smaller with
  * the words in it. Here the loudness stays out, and every packet is of one size (from Firefox by
@@ -133,14 +129,14 @@ function evenSound(sdp) {
   return tellCodecs(sdp.replace(/^a=extmap:.*audio-level.*\r?\n/gm, ''), /^m=audio /, 'opus', 'cbr', 1);
 }
 
-// Stage 49: Chrome and Safari take sound in one channel unless their description asks for two. A
+// Chrome and Safari take sound in one channel unless their description asks for two. A
 // screen's sound may be music: the parts that only receive sound are those.
 function inStereo(sdp) {
   return tellCodecs(sdp, /^m=audio [\s\S]*^a=recvonly/m, 'opus', 'stereo', 1);
 }
 
 /**
- * Stage 52: a browser takes a connection for a slow one until it has seen how much goes through.
+ * A browser takes a connection for a slow one until it has seen how much goes through.
  * Chrome then begins a camera's picture at a quarter of its width, and is still at half of it ten
  * seconds later. Told that START_KBPS go through, it begins with the whole picture; where less
  * does, it finds that out at once, as it does anyway. A browser that does not know the word goes
@@ -175,7 +171,7 @@ class AtonashiTransport {
 
     this.pc = null;
     this.channel = null;
-    // Stage 43: true once the connection goes through Atonashi's relay (openRelay).
+    // True once the connection goes through Atonashi's relay (openRelay).
     this.relay = false;
 
     this.destroyed = false;
@@ -188,7 +184,6 @@ class AtonashiTransport {
     this._resumeSend = null;
 
     // Optional test harness hook (loopback mode)
-    // eslint-disable-next-line no-unused-vars
     this.onSend = null;
 
     // Multi-listener event model (no component may "steal" transport callbacks)
@@ -206,26 +201,26 @@ class AtonashiTransport {
     this.onClose = null;
     this.onError = null;
     this.onState = null;
-    // Stage 46: the connection has no description under way any more (app.js).
+    // The connection has no description under way any more (app.js).
     this.onSignalingStable = null;
 
-    // Stage 4: Fair scheduling across concurrent sendStream() calls.
+    // Fair scheduling across concurrent sendStream() calls.
     this._producers = [];
     this._totalWeight = 0;
     this._schedulerRunning = false;
 
-    // Stage 5-ish hardening: ICE candidates can arrive before remoteDescription.
+    // ICE candidates can arrive before remoteDescription.
     // Queue in memory only; drained as soon as remoteDescription is set.
     this._pendingIce = [];
     // Every candidate the other device sent, for a peer connection that has to start over.
     this._remoteIce = [];
     this._descriptionRetries = 0;
 
-    // Stage 5: transient disconnect is normal on some networks.
+    // Transient disconnect is normal on some networks.
     // Avoid immediate teardown; allow recovery before destroy.
     this._iceBadTimer = null;
 
-    // Stage 33: the beat and the watch for silence (startLiveness).
+    // The beat and the watch for silence (startLiveness).
     this._beatTimer = null;
     this._beatFrame = null;
     this._beatBusy = false;
@@ -323,7 +318,7 @@ class AtonashiTransport {
       };
 
       // An offer from the device that made the room wins over one of this device's own that is
-      // not answered yet (Stage 46): this one is taken back first, as every browser allows.
+      // not answered yet: this one is taken back first, as every browser allows.
       if (!fresh && this.pc.signalingState === 'have-local-offer') await this.pc.setLocalDescription({ type: 'rollback' });
       // An offer this browser cannot read fails here, and would again: not retried.
       await this.pc.setRemoteDescription({ type: 'offer', sdp: agreed(offer.sdp) });
@@ -359,7 +354,7 @@ class AtonashiTransport {
     await this._drainPendingIce();
   }
 
-  // Stage 36, without internet: a description goes to the other device whole, in a QR
+  // Without internet: a description goes to the other device whole, in a QR
   // code, so it waits until this device has found its addresses. Without ICE servers that
   // takes a moment; past GATHER_WAIT_MS it goes with the ones it has.
   async gatheredDescription() {
@@ -383,7 +378,7 @@ class AtonashiTransport {
   }
 
   // A last small frame, ahead of anything queued, from a page about to drop the connection
-  // (Stage 36: a goodbye with no server to carry it). True once the browser has taken it.
+  // (a goodbye with no server to carry it). True once the browser has taken it.
   sendAtOnce(frame) {
     if (this.destroyed || !this.channel || this.channel.readyState !== 'open') return false;
     try {
@@ -422,7 +417,7 @@ class AtonashiTransport {
     }
   }
 
-  /* ---------------- Atonashi's relay (Stage 43) ---------------- */
+  /* ---------------- Atonashi's relay ---------------- */
 
   // No longer tries to reach the other device directly: the peer connection is closed
   // without a word, and the connection waits for a relay ticket (openRelay).
@@ -433,7 +428,7 @@ class AtonashiTransport {
   }
 
   // Carries the connection through Atonashi's relay (client/relay.js) from here on. `way`: its
-  // address, or since Stage 53 a socket through the device that opened the room (circle.js).
+  // address, or a socket through the device that opened the room (circle.js).
   openRelay(way, ticket) {
     if (this.destroyed) return;
     this._closePeerConnection();
@@ -500,11 +495,7 @@ class AtonashiTransport {
   }
 
   /**
-   * Send a single framed message.
-   *
-   * IMPORTANT:
-   * - Transport does NOT split frames.
-   * - Framing/chunking belongs to the protocol layer (sender.js).
+   * Sends one frame as it is. Frames are made, and kept small enough, in sender.js.
    */
   async send(frame) {
     return this._enqueueSend(async () => {
@@ -564,7 +555,7 @@ class AtonashiTransport {
   }
 
   /**
-   * Starts the beat and the watch for silence (Stage 33). `beat` is a frame the other
+   * Starts the beat and the watch for silence. `beat` is a frame the other
    * device has said it takes. A browser that does not count bytes per candidate pair gets
    * no watch; the slower signs below still end a dead link there.
    */
@@ -575,7 +566,7 @@ class AtonashiTransport {
     this._beatTimer = setInterval(() => { this._beat(); }, LIVENESS_BEAT_MS);
   }
 
-  /** Tells the other browser at once that all it sent has arrived (Stage 51). */
+  /** Tells the other browser at once that all it sent has arrived. */
   answer() {
     if (ANSWERS_AT_ONCE) this._sendBeats(2);
   }
@@ -614,7 +605,7 @@ class AtonashiTransport {
 
   /**
    * The other device was gone from the server for a moment, and this connection may be gone with
-   * it (Stage 51). Through the relay that would show only after RELAY_QUIET_MS, as asking costs
+   * it. Through the relay that would show only after RELAY_QUIET_MS, as asking costs
    * messages. It is asked once now, and until it answers may be no quieter than a direct one.
    */
   expectWord() {
@@ -755,8 +746,8 @@ class AtonashiTransport {
         return;
       }
 
-      // "failed" usually requires ICE restart. If the app doesn't recover,
-      // tear down deterministically after a short grace window.
+      // From "failed" only an ICE restart brings it back. If none does within a short while, the
+      // connection is taken down.
       if (state === 'failed') {
         this._iceBadTimer = setTimeout(() => {
           if (this.destroyed || !this.pc) return;
@@ -869,7 +860,7 @@ class AtonashiTransport {
     return next;
   }
 
-  /* ---------------- Stage 4: Scheduler ---------------- */
+  /* ---------------- Scheduler ---------------- */
 
   _recalcTotalWeight() {
     let total = 0;
@@ -911,7 +902,7 @@ class AtonashiTransport {
     let yieldedForInFlight = false;
 
     while (!this.destroyed && this._producers.length > 0) {
-      // Ensure all producers have at most one pending read.
+      // Each of them has one read under way, and no more.
       for (const p of this._producers) {
         this._ensureProducerRead(p);
       }

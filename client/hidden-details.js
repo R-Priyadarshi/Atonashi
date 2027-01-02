@@ -1,5 +1,5 @@
 /**
- * ATONASHI — What a file says besides its content, taken out before it is sent (Stage 37).
+ * What a file says besides its content, taken out before it is sent.
  *
  * Each file goes to the cleaner of its kind, found from its own bytes, never its name:
  * photos and videos (client/media-details.js), PDFs (client/pdf-details.js), and Word,

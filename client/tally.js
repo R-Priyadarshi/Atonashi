@@ -359,7 +359,6 @@ function describeRun(snapshot, {
 }
 
 export {
-  MAX_RUN_FILES,
   isRunId,
   readRunFields,
   RunTally,

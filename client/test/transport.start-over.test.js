@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Starting over (Stage 33)
+ * Starting over
  *
  * A browser that refuses a description it has just made, on a peer connection never used,
  * gets a new peer connection and makes the step again, up to twice and after a wait, with

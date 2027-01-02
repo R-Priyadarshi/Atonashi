@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Resume after a dropped connection (Stage 26)
+ * Resume after a dropped connection
  *
  * A transfer cut off by a dropped connection continues from where the receiver
  * stopped, once the same room is connected again and the new connection has passed

@@ -1,5 +1,5 @@
 /**
- * ATONASHI — The shared page: what is on it (Stage 52)
+ * The shared page: what is on it
  *
  * A page that several devices write and draw on at once. Each holds all of it in memory and tells
  * the others what it changes. Nothing says which change came first, and nothing needs to: in

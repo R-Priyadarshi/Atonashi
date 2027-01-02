@@ -1,5 +1,5 @@
 /**
- * ATONASHI — CPace (Stage 33)
+ * CPace
  *
  * The balanced PAKE of draft-irtf-cfrg-cpace-21, suite CPACE-X25519-SHA512, in the
  * initiator-responder setting. Two devices that know the same short code end up with the

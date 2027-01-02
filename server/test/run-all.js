@@ -1,3 +1,7 @@
+/**
+ * All server tests, one after another
+ */
+
 const { runSignalingTestSuite } = require('./signaling.test');
 const { runSignalingStressTestSuite } = require('./signaling.stress.test');
 const { runSignalingFuzzTestSuite } = require('./signaling.fuzz.test');

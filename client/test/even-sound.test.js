@@ -1,7 +1,6 @@
 /**
- * ATONASHI — What two devices tell each other about a connection (Stages 49 and 52)
+ * What two devices tell each other about a connection
  *
- * GOAL:
  * - it asks for packets of sound of one size, and leaves out the loudness that browsers write
  *   beside each, however they order the lines, so that nobody on the way learns what is said;
  * - it says how much a picture may begin with, for each way to pack one and for nothing else;

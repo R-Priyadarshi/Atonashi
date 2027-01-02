@@ -1,6 +1,6 @@
 /**
- * ATONASHI — The arithmetic of a scan, away from the page, so that the camera's picture never
- * stops for it (Stage 53). Nothing is kept once it is sent.
+ * The arithmetic of a scan, away from the page, so that the camera's picture never
+ * stops for it. Nothing is kept once it is sent.
  */
 
 import { answer } from './helper.js';

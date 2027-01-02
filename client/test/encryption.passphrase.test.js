@@ -1,18 +1,16 @@
 /**
- * ATONASHI — Encryption Test: Passphrase Mode (Stage 6)
+ * Encryption with a passphrase
  *
- * GOAL:
- * Prove app-layer encryption works end-to-end without buffering:
- *
- * Sender (AES-GCM per protocol chunk) -> Transport -> Receiver -> Session stream (ciphertext)
- *   -> decrypt in consumer -> verify plaintext bytes match expected stream
+ * A stream is sealed piece by piece, goes through the transport, the receiver and its session, and
+ * is opened piece by piece by whoever reads it. What comes out is what went in.
  */
 
 import { AtonashiTransport } from '../transport.js';
 import { AtonashiSender } from '../sender.js';
 import { AtonashiReceiver } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
-import { deriveAesGcmKey, decryptChunk } from '../crypto.js';
+import { decryptChunk } from '../crypto.js';
+import { linkKeys } from './link-keys.js';
 
 function createPatternStream(totalBytes, chunkBytes = 8192) {
   let offset = 0;
@@ -36,11 +34,11 @@ function createPatternStream(totalBytes, chunkBytes = 8192) {
   });
 }
 
-async function drainDecryptAndVerify(session, passphrase, totalBytes) {
+async function drainDecryptAndVerify(session, keys, totalBytes) {
   const stream = session.getStream();
   if (!stream) throw new Error('Missing session stream');
 
-  const key = await deriveAesGcmKey(passphrase, session.transferId);
+  const key = await keys.inbound(session.transferId);
   const reader = stream.getReader();
 
   let chunkIndex = 0;
@@ -75,7 +73,7 @@ async function drainDecryptAndVerify(session, passphrase, totalBytes) {
 export async function runPassphraseEncryptionTest() {
   console.log('--- STARTING ENCRYPTION TEST (PASSPHRASE) ---');
 
-  const passphrase = 'correct horse battery staple';
+  const link = await linkKeys('correct horse battery staple');
   const totalBytes = 256 * 1024 + 123;
 
   const transportA = new AtonashiTransport();
@@ -95,10 +93,10 @@ export async function runPassphraseEncryptionTest() {
 
   const drains = [];
   sessionManager.onSession = (session) => {
-    drains.push(drainDecryptAndVerify(session, passphrase, totalBytes));
+    drains.push(drainDecryptAndVerify(session, link.b, totalBytes));
   };
 
-  const sender = new AtonashiSender(transportA, { weight: 1, passphrase });
+  const sender = new AtonashiSender(transportA, { deriveKey: link.a.outbound });
   const stream = createPatternStream(totalBytes);
 
   await sender.start(stream);

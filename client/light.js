@@ -1,5 +1,5 @@
 /**
- * ATONASHI — What is sent by light, in pieces that flash by (Stage 53).
+ * What is sent by light, in pieces that flash by.
  *
  * One screen shows codes, the other device's camera reads them, and nothing goes back: the sender
  * never learns which code was missed. So after every piece has been shown once, each further code

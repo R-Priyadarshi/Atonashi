@@ -1,7 +1,6 @@
 /**
- * ATONASHI — Watch a room (Stage 53, client/room-watch.js)
+ * Watch a room (client/room-watch.js)
  *
- * COVERS:
  * 1. How loud a moment is, from nothing to the loudest there is.
  * 2. What counts as loud in a room: a voice or a cry that goes on. A knock, a cough and all that
  *    stays below the mark do not, however often they come.

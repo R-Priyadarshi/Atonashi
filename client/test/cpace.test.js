@@ -1,5 +1,5 @@
 /**
- * ATONASHI — CPace (Stage 33)
+ * CPace
  *
  * client/cpace.js against the test vectors of draft-irtf-cfrg-cpace-21, appendix B.1
  * (CPACE-X25519-SHA512) and A.1 to A.3, and a run between two devices with and without

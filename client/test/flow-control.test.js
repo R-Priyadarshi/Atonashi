@@ -1,23 +1,20 @@
 /**
- * ATONASHI — Flow Control Test (Stage 22)
+ * A receiver that is slower than the sender
  *
- * GOAL:
- * A receiver that consumes more slowly than the sender produces must slow the
- * sender down instead of overflowing its bounded queue and aborting.
+ * It slows the sender down. Without that, its bounded queue would overflow and the transfer end.
  *
- * COVERS:
  * 1. With a flow window, a slow consumer receives every byte, and the sender
  *    never has more than the window unacknowledged.
  * 2. Without a flow window (peer did not negotiate it), the same slow consumer
- *    still fails closed with a bounded queue (Stage 3 behaviour is preserved).
+ *    ends the transfer, and its queue keeps to its limit.
  * 3. ACK input is never trusted: bogus, stale or oversized ACKs cannot widen
  *    the window or move it backwards.
  * 4. Cancelling a sender that is parked on the window terminates promptly.
  */
 
 import { AtonashiTransport } from '../transport.js';
-import { AtonashiSender, MSG_ACK, MAX_FLOW_WINDOW_CHUNKS } from '../sender.js';
-import { AtonashiReceiver, encodeAckFrame, decodeAckedChunks } from '../receiver.js';
+import { AtonashiSender, MAX_FLOW_WINDOW_CHUNKS } from '../sender.js';
+import { AtonashiReceiver, MSG_ACK, encodeAckFrame, decodeAckedChunks } from '../receiver.js';
 import { SessionManager } from '../session/SessionManager.js';
 
 const CHUNK_BYTES = 64 * 1024 - 13;
@@ -101,12 +98,10 @@ async function runTransfer({ totalBytes, flowWindowChunks, ackEvery, consumeDela
       const reader = session.getStream().getReader();
       try {
         while (true) {
-          // eslint-disable-next-line no-await-in-loop
           const { done, value } = await reader.read();
           if (done) break;
           stats.receivedBytes += value.byteLength;
           if (consumeDelayMs > 0) {
-            // eslint-disable-next-line no-await-in-loop
             await sleep(consumeDelayMs);
           }
           stats.consumedChunks++;
@@ -143,7 +138,6 @@ async function runTransfer({ totalBytes, flowWindowChunks, ackEvery, consumeDela
   // Give the consumer time to finish or to observe the abort.
   const deadline = Date.now() + 15_000;
   while (drained === null && Date.now() < deadline) {
-    // eslint-disable-next-line no-await-in-loop
     await sleep(5);
   }
   if (drained) await withDeadline(drained, 15_000);
@@ -181,7 +175,7 @@ async function testSlowConsumerIsPacedNotAborted() {
   }
 }
 
-// Stage 28: once everything has gone out, what the receiver has not confirmed yet stays
+// Once everything has gone out, what the receiver has not confirmed yet stays
 // counted, so a caller can go on taking ACKs until the receipt.
 async function testWhatIsUnconfirmedStaysCounted() {
   // Smaller than one window: all of it is handed over before most ACKs come back.
@@ -344,7 +338,7 @@ async function testDecoderAcceptsAckAndStaysStrict() {
 }
 
 export async function runFlowControlTest() {
-  console.log('--- STARTING FLOW CONTROL TEST (STAGE 22) ---');
+  console.log('--- STARTING FLOW CONTROL TEST ---');
 
   testAckFrameEncoding();
   await testDecoderAcceptsAckAndStaysStrict();
@@ -353,5 +347,5 @@ export async function runFlowControlTest() {
   await testWithoutWindowStillFailsClosed();
   await testWhatIsUnconfirmedStaysCounted();
 
-  console.log('--- FLOW CONTROL TEST (STAGE 22) PASSED ---');
+  console.log('--- FLOW CONTROL TEST PASSED ---');
 }

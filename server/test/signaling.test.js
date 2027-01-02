@@ -1,3 +1,10 @@
+/**
+ * The rooms: who gets in, who may do what, and what it costs to try
+ *
+ * Real sockets on a real server: joining and leaving, keys and codes, seats, the owner's rights,
+ * limits for each address, nearby devices, and every message with every field wrong.
+ */
+
 const assert = require('assert');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
@@ -5,8 +12,8 @@ const net = require('net');
 const WebSocket = require('ws');
 
 const { createRelayDesk } = require('../relay-desk');
-const { createSignalingServer, getClientIp, parseTrustedProxyHops } = require('../signaling');
-const { attachSignaling } = require('../signaling-core');
+const { createSignalingServer } = require('../signaling');
+const { attachSignaling, getClientIp, parseTrustedProxyHops } = require('../signaling-core');
 const { createRoomStore } = require('../rooms');
 
 function sleep(ms) {
@@ -240,7 +247,7 @@ async function testCreateRoomCollision() {
     const a = await openClient(url);
     const b = await openClient(url);
 
-    const created = await createRoom(a, 'room-collide', 'created');
+    await createRoom(a, 'room-collide', 'created');
 
     b.send(JSON.stringify({ type: 'create-room', roomId: 'room-collide' }));
     const err = await withTimeout(nextJsonMessage(b), 1000, 'collision error');
@@ -375,7 +382,6 @@ async function testLeaveRoomNotifiesPeer() {
     // Room should be destroyed once empty.
     for (let i = 0; i < 50; i++) {
       if (!server.rooms.getRoom('room-leave')) break;
-      // eslint-disable-next-line no-await-in-loop
       await sleep(10);
     }
     assert.strictEqual(server.rooms.getRoom('room-leave'), undefined);
@@ -1451,7 +1457,7 @@ async function testRoomOpsCooldownSurvivesReconnect() {
   });
 }
 
-// Stage 32: every message a socket gets, taken by type in the order it came. `raw` keeps
+// Every message a socket gets, taken by type in the order it came. `raw` keeps
 // the text of all of them.
 function inbox(ws) {
   const queue = [];
@@ -1615,7 +1621,7 @@ async function testNearbyDeclineBusyLapseAndLimits() {
   });
 }
 
-// Stage 46: through Tor a device's address is an exit's, shared with strangers far away. Such a
+// Through Tor a device's address is an exit's, shared with strangers far away. Such a
 // device is told nearby is off and shown to nobody. Cloudflare's mark for Tor (country T1)
 // counts on the same terms as its visitor address: only from Cloudflare.
 async function testNearbyIsOffThroughTor() {
@@ -1648,7 +1654,7 @@ async function testNearbyIsOffThroughTor() {
   });
 }
 
-// Stage 33: join codes. The server hands out and checks only the room number.
+// Join codes. The server hands out and checks only the room number.
 async function askRoomCode(ws, label) {
   ws.send(JSON.stringify({ type: 'room-code' }));
   return withTimeout(nextJsonMessage(ws), 1000, label);
@@ -1771,7 +1777,7 @@ function testNameplatesGrowWhenCrowded() {
   store.destroyAll();
 }
 
-// Stage 55: by chance alone, one new number in a thousand was the old one.
+// By chance alone, one new number in a thousand was the old one.
 function testNameplateIsNeverGivenAgain() {
   const store = createRoomStore({ waitingTtlMs: 0 });
   store.createRoom('r');
@@ -1786,7 +1792,7 @@ function testNameplateIsNeverGivenAgain() {
   store.destroyAll();
 }
 
-// Stage 34: a room its owner opens takes more guests. Each guest deals with the owner only.
+// A room its owner opens takes more guests. Each guest deals with the owner only.
 const HOST_KEY = 'host-key-0123456789abcdef';
 
 async function enter(url, msg, label) {
@@ -1982,7 +1988,7 @@ async function testSessionMarkerReachesTheOwner() {
   });
 }
 
-// Stage 51: a device whose network changed is back before the server knows that its old
+// A device whose network changed is back before the server knows that its old
 // connection is dead. The new one takes that one's place at once, for that device alone.
 async function testDeviceTakesItsOwnPlace() {
   await withServer({ joinDenyDelayMs: 0 }, async ({ url }) => {

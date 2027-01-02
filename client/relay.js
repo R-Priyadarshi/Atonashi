@@ -1,4 +1,4 @@
-// Stage 43: Atonashi's own relay, for two devices that cannot reach each other directly, or
+// Atonashi's own relay, for two devices that cannot reach each other directly, or
 // for a device that hides its address and has no relay (a TURN server) of its own.
 //
 // The rooms give each device a ticket for one relay session (server/relay-desk.js), and the
@@ -21,7 +21,7 @@
 // sent at once, on its own: gathering frames would save messages, but only with timers, and
 // a browser holds back the timers of a page in the background.
 //
-// Stage 53: two guests of a room that cannot reach each other directly talk the same way through
+// Two guests of a room that cannot reach each other directly talk the same way through
 // the device that opened it (client/circle.js), which then stands where the relay does.
 
 import { makePqOffer, answerPqOffer, finishPqOffer, PQ_OFFER_BYTES, PQ_ANSWER_BYTES } from './pq-link.js';
@@ -53,7 +53,7 @@ const HELLO_BYTES = 1 + PQ_OFFER_BYTES + REVEAL_BYTES;
 const REPLY_BYTES = 1 + PQ_ANSWER_BYTES;
 
 // What a sealed record holds, by its first byte: a frame, a ping and its answer, or sound and
-// pictures of a call or a screen (Stage 49, client/live-relay.js), which only a device that
+// pictures of a call or a screen (client/live-relay.js), which only a device that
 // says it takes them is sent.
 const FRAME = 0;
 const PING = 1;
@@ -123,7 +123,7 @@ export function readRelayTicket(msg) {
   return { session: msg.session, token: msg.token, role: msg.role };
 }
 
-// The ticket goes along as the socket's protocols and not in its address (Stage 56): whoever delivers
+// The ticket goes along as the socket's protocols and not in its address: whoever delivers
 // this site keeps a list of the addresses it was asked for, and by the session in them the two
 // devices of a connection would stand there together.
 function relaySocket(url, { session, token }) {
@@ -144,7 +144,7 @@ export class RelayChannel {
     this.onerror = null;
     this.onmessage = null;
     this.onbufferedamountlow = null;
-    // Stage 49: whether a call or a screen goes through (client/live-relay.js), what takes its
+    // Whether a call or a screen goes through (client/live-relay.js), what takes its
     // records, and the most one of them holds.
     this.live = false;
     this.onlive = null;

@@ -2,7 +2,8 @@
 // Every file here is built byte by byte with a known location and known details in it; each
 // check finds the chosen ones gone, everything else the same, and the file still well-formed.
 
-import { cleanMedia, cleanMediaFiles, scrubXmpText } from '../media-details.js';
+import { cleanMedia, scrubXmpText } from '../media-details.js';
+import { cleanFiles } from '../hidden-details.js';
 
 function check(ok, message) {
   if (!ok) throw new Error(`FAIL: ${message}`);
@@ -897,10 +898,10 @@ async function testMany() {
   // A file that can no longer be read, as when its drive has been taken out.
   const gone = { name: 'd.jpg', size: 4096, type: 'image/jpeg', slice: () => ({ arrayBuffer: () => Promise.reject(new Error('NotReadableError')) }) };
   const files = [new File([jpeg()], 'a.jpg'), new File(['text'], 'b.txt'), new File([movie()], 'c.mov'), gone];
-  const results = await cleanMediaFiles(files, LOCATION);
+  const results = await cleanFiles(files, LOCATION);
   check(results.map((r) => [r.removed.join('+'), r.kind]).join() === 'location,photo,,,location,video,,', 'many: in order');
   check(results[3].failed && results[3].file === gone && !results.slice(0, 3).some((r) => r.failed), 'many: an unreadable file is said to be unchecked');
-  const all = await cleanMediaFiles(files, BOTH);
+  const all = await cleanFiles(files, BOTH);
   check(all.map((r) => r.removed.join('+')).join() === 'location+device,,location+device,', 'many: details too');
 }
 

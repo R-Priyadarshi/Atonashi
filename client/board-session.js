@@ -1,5 +1,5 @@
 /**
- * ATONASHI — The shared page: who has it open, and what they are told (Stage 52)
+ * The shared page: who has it open, and what they are told
  *
  * One page at a time. The device that opens it asks another, which sees nothing and sends nothing
  * until the person there opens it too; from then on each tells the other what it changes, sealed

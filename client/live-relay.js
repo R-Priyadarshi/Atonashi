@@ -1,4 +1,4 @@
-// Stage 49: a call or a screen through Atonashi's own relay (client/relay.js), for two devices
+// A call or a screen through Atonashi's own relay (client/relay.js), for two devices
 // that cannot reach each other directly, or one that hides its address.
 //
 // A direct connection carries sound and pictures by itself. The relay carries sealed messages
@@ -211,7 +211,7 @@ function openContext() {
 }
 
 // In WebKit as it is built for Linux the page's sound stands still for as long as it has been on before
-// when it is given a first file for its audio thread, and again (Stage 55) when the first thing that is
+// when it is given a first file for its audio thread, and again when the first thing that is
 // not silence goes to its output: a call that moved to the relay was silent for as long as it had lasted.
 // So both come at once: this file, which any call may need, and a sound far too quiet for anybody to
 // hear. By that sound Safari also lets a room that is watched be heard again once its connection is back.

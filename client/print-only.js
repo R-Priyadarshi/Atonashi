@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Print it, but keep nothing (Stage 53).
+ * Print it, but keep nothing.
  *
  * What was sent to be printed is held in this page's memory, laid out where nobody sees it and
  * handed to the browser's own print window; it goes when the person is done with it, or with the

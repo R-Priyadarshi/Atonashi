@@ -1,7 +1,6 @@
 /**
- * ATONASHI — Sealed notes (Stage 46, with an end since Stage 54)
+ * Sealed notes
  *
- * COVERS:
  * 1. Notes sealed and opened again, character for character: short, at each size's edge, in
  *    Hindi, with emoji, and as long as allowed; a new salt, so a new link, every time.
  * 2. The link says the version and the rounds (600,000 by default), and its length only
@@ -14,7 +13,7 @@
  * 6. The note in a pasted link is found, whatever is around it.
  * 7. A note ends as chosen, a month at most, on the full hour after it: opened until then,
  *    refused from then on, before any key is made, and the link says so without the words. An
- *    end that was moved does not open. Notes made before Stage 54 open until 31 January 2027.
+ *    end that was moved does not open. Notes made before they had an end open until 31 January 2027.
  */
 
 import { SealedError, deriveKey, makeSealWords } from '../sealed.js';
@@ -61,7 +60,7 @@ async function refused(token, words, code, what, when) {
   throw new Error(`FAIL: ${what} was opened`);
 }
 
-// A note sealed the way sealNote did it before Stage 54, with whatever plaintext the test gives.
+// A note sealed the way sealNote did it before notes had an end, with whatever plaintext the test gives.
 async function sealRaw(plain, words, units = 1) {
   const header = new Uint8Array(18);
   header[0] = 1;
@@ -139,7 +138,7 @@ async function testRefusals(words) {
 }
 
 async function testMadeWrongly(words) {
-  // The clock is given: notes of this form open for a month after Stage 54 only.
+  // The clock is given: notes of this form open until 31 January 2027 only.
   const when = { now: OLD_NOTES_END - 1 };
   const plain = (length, fill = 0x61, pad = 0) => {
     const out = new Uint8Array(64);
@@ -150,9 +149,9 @@ async function testMadeWrongly(words) {
     return out;
   };
   const old = await sealRaw(plain(5), words);
-  assert(await openNote(old, words, when) === 'aaaaa', 'a note made before Stage 54 did not open');
+  assert(await openNote(old, words, when) === 'aaaaa', 'a note without an end did not open');
   assert(noteEnds(old) === OLD_NOTES_END, `a note without an end ends ${new Date(noteEnds(old)).toISOString()}`);
-  await refused(old, words, 'ended', 'a note made before Stage 54, a month after it', { now: OLD_NOTES_END });
+  await refused(old, words, 'ended', 'a note without an end, once its time is up', { now: OLD_NOTES_END });
   await refused(await sealRaw(plain(0), words), words, 'damaged', 'a note of no length', when);
   await refused(await sealRaw(plain(63), words), words, 'damaged', 'a length longer than the note', when);
   await refused(await sealRaw(plain(5, 0x61, 1), words), words, 'damaged', 'padding that is not zero', when);
@@ -232,7 +231,7 @@ function testReadLink() {
 }
 
 export async function runSealedNoteTest() {
-  console.log('--- STARTING SEALED NOTE TEST (STAGE 54) ---');
+  console.log('--- STARTING SEALED NOTE TEST ---');
   const words = makeSealWords();
   await testRoundTrips(words);
   await testHeader(words);
@@ -241,7 +240,7 @@ export async function runSealedNoteTest() {
   await testEnds(words);
   await testLimits(words);
   testReadLink();
-  console.log('--- SEALED NOTE TEST (STAGE 54) PASSED ---');
+  console.log('--- SEALED NOTE TEST PASSED ---');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

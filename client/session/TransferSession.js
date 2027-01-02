@@ -1,17 +1,9 @@
 /**
- * ATONASHI — TransferSession (Stage 3.2, CANONICAL)
+ * One transfer that is coming in
  *
- * RESPONSIBILITIES:
- * - Own exactly one transfer lifecycle
- * - Enforce chunk ordering
- * - Expose a single ReadableStream
- * - Isolate aborts
- *
- * GUARANTEES:
- * - O(1) memory
- * - No buffers, arrays, or accumulation
- * - Abort is terminal
- * - Clean END vs Abort are distinct
+ * It takes the chunks in order and gives them out as one stream. An END closes that stream and an
+ * ABORT breaks it, so that half a file never passes for a whole one. What the reader has not taken
+ * yet waits in a queue with a limit.
  */
 
 // The receive queue is bounded in bytes. Every queued chunk is charged at least this
@@ -21,207 +13,204 @@ const QUEUE_HIGH_WATER_BYTES = 4 * 1024 * 1024;
 const MIN_QUEUED_CHUNK_COST_BYTES = 4096;
 
 function queuedChunkCost(chunk) {
-    const size = (chunk && chunk.byteLength) ? chunk.byteLength : 0;
-    return Math.max(size, MIN_QUEUED_CHUNK_COST_BYTES);
+  const size = (chunk && chunk.byteLength) ? chunk.byteLength : 0;
+  return Math.max(size, MIN_QUEUED_CHUNK_COST_BYTES);
 }
 
 class TransferSession {
-    /**
-     * @param {Uint8Array} transferId - MUST be the same reference passed by SessionManager
-     */
-    constructor(transferId) {
-        if (!(transferId instanceof Uint8Array) || transferId.length !== 8) {
-            throw new Error('Invalid transferId');
-        }
-
-        // IMPORTANT: keep reference identity (do NOT clone)
-        this.transferId = transferId;
-
-        this.stream = null;
-        this.controller = null;
-
-        this.expectedChunkIndex = 0;
-
-        // Optional per-transfer metadata (sent once after START).
-        this.metaFlags = 0;
-        this.metaBytes = null;
-
-        /**
-         * Optional callback invoked on META.
-         * ({ flags: number, meta: Uint8Array }) => void
-         */
-        this.onMeta = null;
-
-        this.started = false;
-        this.destroyed = false;
-        this.completed = false;
+  /**
+   * @param {Uint8Array} transferId the very array SessionManager has, not a copy of it
+   */
+  constructor(transferId) {
+    if (!(transferId instanceof Uint8Array) || transferId.length !== 8) {
+      throw new Error('Invalid transferId');
     }
+
+    this.transferId = transferId;
+
+    this.stream = null;
+    this.controller = null;
+
+    this.expectedChunkIndex = 0;
+
+    // Optional per-transfer metadata (sent once after START).
+    this.metaFlags = 0;
+    this.metaBytes = null;
 
     /**
-     * Called exactly once on MSG_START
+     * Optional callback invoked on META.
+     * ({ flags: number, meta: Uint8Array }) => void
      */
-    handleStart() {
-        if (this.started || this.destroyed) return;
+    this.onMeta = null;
 
-        this.started = true;
-        this.expectedChunkIndex = 0;
+    this.started = false;
+    this.destroyed = false;
+    this.completed = false;
+  }
 
-        // Use a byte-based queue strategy to keep buffering bounded.
-        // NOTE: This does not provide true backpressure to WebRTC (no pause API),
-        // but it prevents unbounded JS-side accumulation if the consumer stalls.
-        this.stream = new ReadableStream({
-            start: (controller) => {
-                this.controller = controller;
-            },
-            cancel: () => {
-                // Consumer cancellation = abort
-                this._abort('consumer cancelled');
-            },
-        }, {
-            highWaterMark: QUEUE_HIGH_WATER_BYTES,
-            size: queuedChunkCost,
-        });
+  /**
+   * Called exactly once on MSG_START
+   */
+  handleStart() {
+    if (this.started || this.destroyed) return;
+
+    this.started = true;
+    this.expectedChunkIndex = 0;
+
+    // The queue has a limit in bytes. WebRTC cannot be told to wait, but a reader that stops does
+    // not fill the memory either.
+    this.stream = new ReadableStream({
+      start: (controller) => {
+        this.controller = controller;
+      },
+      cancel: () => {
+        // Consumer cancellation = abort
+        this._abort('consumer cancelled');
+      },
+    }, {
+      highWaterMark: QUEUE_HIGH_WATER_BYTES,
+      size: queuedChunkCost,
+    });
+  }
+
+  /**
+   * Consumer-facing stream
+   */
+  getStream() {
+    return this.stream;
+  }
+
+  /**
+   * Handle incoming data chunk
+   */
+  handleChunk(chunkIndex, payload) {
+    if (this.destroyed || !this.started || !this.controller) return;
+
+    if (chunkIndex !== this.expectedChunkIndex) {
+      this._abort('chunk order mismatch');
+      return;
     }
 
-    /**
-     * Consumer-facing stream
-     */
-    getStream() {
-        return this.stream;
+    // A reader that does not keep up ends the transfer.
+    const desired = this.controller.desiredSize;
+    if (desired !== null && desired !== undefined) {
+      if (desired < queuedChunkCost(payload)) {
+        this._abort('receiver backpressure overflow');
+        return;
+      }
     }
 
-    /**
-     * Handle incoming data chunk
-     */
-    handleChunk(chunkIndex, payload) {
-        if (this.destroyed || !this.started || !this.controller) return;
+    try {
+      this.controller.enqueue(payload);
+      this.expectedChunkIndex++;
+    } catch {
+      this._abort('enqueue failed');
+    }
+  }
 
-        if (chunkIndex !== this.expectedChunkIndex) {
-            this._abort('chunk order mismatch');
-            return;
-        }
+  /**
+   * Handle optional transfer metadata (one-shot, after START).
+   */
+  handleMeta(flags, metaBytes) {
+    if (this.destroyed || !this.started) return;
 
-        // Bounded buffering: if the consumer is not keeping up, abort deterministically.
-        const desired = this.controller.desiredSize;
-        if (desired !== null && desired !== undefined) {
-            if (desired < queuedChunkCost(payload)) {
-                this._abort('receiver backpressure overflow');
-                return;
-            }
-        }
-
-        try {
-            this.controller.enqueue(payload);
-            this.expectedChunkIndex++;
-        } catch {
-            this._abort('enqueue failed');
-        }
+    if (this.metaBytes) {
+      this._abort('duplicate meta');
+      return;
     }
 
-    /**
-     * Handle optional transfer metadata (one-shot, after START).
-     */
-    handleMeta(flags, metaBytes) {
-        if (this.destroyed || !this.started) return;
-
-        if (this.metaBytes) {
-            this._abort('duplicate meta');
-            return;
-        }
-
-        if (!(metaBytes instanceof Uint8Array)) {
-            this._abort('invalid meta payload');
-            return;
-        }
-
-        this.metaFlags = (flags & 0xff) >>> 0;
-        this.metaBytes = metaBytes;
-
-        if (this.onMeta) {
-            try {
-                this.onMeta({ flags: this.metaFlags, meta: metaBytes });
-            } catch {
-                // Observer failures must never affect transfer lifecycle.
-            }
-        }
+    if (!(metaBytes instanceof Uint8Array)) {
+      this._abort('invalid meta payload');
+      return;
     }
 
-    getMeta() {
-        if (!this.metaBytes) return null;
-        return { flags: this.metaFlags, meta: this.metaBytes };
+    this.metaFlags = (flags & 0xff) >>> 0;
+    this.metaBytes = metaBytes;
+
+    if (this.onMeta) {
+      try {
+        this.onMeta({ flags: this.metaFlags, meta: metaBytes });
+      } catch {
+        // Observer failures must never affect transfer lifecycle.
+      }
+    }
+  }
+
+  getMeta() {
+    if (!this.metaBytes) return null;
+    return { flags: this.metaFlags, meta: this.metaBytes };
+  }
+
+  /**
+   * Handle clean transfer completion
+   */
+  handleEnd(totalChunks) {
+    if (this.destroyed || !this.started) return;
+
+    if (totalChunks !== this.expectedChunkIndex) {
+      this._abort('chunk count mismatch');
+      return;
     }
 
-    /**
-     * Handle clean transfer completion
-     */
-    handleEnd(totalChunks) {
-        if (this.destroyed || !this.started) return;
+    this.completed = true;
+    this._close();
+  }
 
-        if (totalChunks !== this.expectedChunkIndex) {
-            this._abort('chunk count mismatch');
-            return;
-        }
+  /**
+   * Handle abort (sender abort or channel death)
+   */
+  handleAbort(reason = 'aborted') {
+    if (this.destroyed) return;
+    this._abort(reason);
+  }
 
-        this.completed = true;
-        this._close();
+  /**
+   * Ends the transfer because everything does (SessionManager). To its reader this is an abort.
+   */
+  destroy() {
+    if (this.destroyed) return;
+    this._abort('destroyed');
+  }
+
+  /* ---------- Internal termination ---------- */
+
+  _close() {
+    if (this.destroyed) return;
+    this.destroyed = true;
+
+    if (this.controller) {
+      try {
+        this.controller.close();
+      } catch { }
+      this.controller = null;
     }
 
-    /**
-     * Handle abort (sender abort or channel death)
-     */
-    handleAbort(reason = 'aborted') {
-        if (this.destroyed) return;
-        this._abort(reason);
+    this._reset();
+  }
+
+  _abort(reason) {
+    if (this.destroyed) return;
+    this.destroyed = true;
+
+    if (this.controller) {
+      try {
+        this.controller.error(new Error(reason));
+      } catch { }
+      this.controller = null;
     }
 
-    /**
-     * Deterministic teardown (used by SessionManager during full app cleanup).
-     * This is an abort, not a clean END.
-     */
-    destroy() {
-        if (this.destroyed) return;
-        this._abort('destroyed');
-    }
+    this._reset();
+  }
 
-    /* ---------- Internal termination ---------- */
-
-    _close() {
-        if (this.destroyed) return;
-        this.destroyed = true;
-
-        if (this.controller) {
-            try {
-                this.controller.close();
-            } catch { }
-            this.controller = null;
-        }
-
-        this._reset();
-    }
-
-    _abort(reason) {
-        if (this.destroyed) return;
-        this.destroyed = true;
-
-        if (this.controller) {
-            try {
-                this.controller.error(new Error(reason));
-            } catch { }
-            this.controller = null;
-        }
-
-        this._reset();
-    }
-
-    _reset() {
-        this.stream = null;
-        this.started = false;
-        this.completed = false;
-        this.expectedChunkIndex = 0;
-        this.metaFlags = 0;
-        this.metaBytes = null;
-        this.onMeta = null;
-    }
+  _reset() {
+    this.stream = null;
+    this.started = false;
+    this.completed = false;
+    this.expectedChunkIndex = 0;
+    this.metaFlags = 0;
+    this.metaBytes = null;
+    this.onMeta = null;
+  }
 }
 
 export { TransferSession };

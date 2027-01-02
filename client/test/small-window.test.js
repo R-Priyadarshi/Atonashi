@@ -1,7 +1,6 @@
 /**
- * ATONASHI — The small window of a call (Stage 53, client/small-window.js)
+ * The small window of a call (client/small-window.js)
  *
- * COVERS:
  * 1. A browser that gives a page a window of its own: the whole call goes into it, looks and
  *    language with it, and comes back to its place when that is closed, however it is closed.
  * 2. Its pictures go on after each move: a video stops when it is put into another page.

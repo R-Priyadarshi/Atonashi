@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Sealed notes, on the page (Stage 46, with an end since Stage 54)
+ * Sealed notes, on the page
  *
  * The sheet that seals a short note into a link and opens one; client/sealed-note.js does the
  * sealing. It needs no room, no other device and no server: the note travels inside the link,

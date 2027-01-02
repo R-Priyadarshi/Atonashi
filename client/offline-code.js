@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Connecting without internet (Stage 36)
+ * Connecting without internet
  *
  * Two devices on one network that cannot reach the server swap QR codes instead: the first
  * device's code carries its connection offer, the second device's code its answer. Each is

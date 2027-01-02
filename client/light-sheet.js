@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Send by light (Stage 53).
+ * Send by light.
  *
  * One device shows codes that change several times a second, the other reads them with its camera
  * (light.js, light-code.js, light-reader.js). Nothing goes over a network of any kind, so it works

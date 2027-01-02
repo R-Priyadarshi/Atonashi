@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Join codes (Stage 33)
+ * Join codes
  *
  * A code such as 427 913 802 is read out on one device and typed on the other. The first
  * group is the room number the server hands out (three digits, more when many rooms are
@@ -71,9 +71,9 @@ function readJoinCode(text) {
   return { ok: true, code, nameplate: code.slice(0, -TAIL_DIGITS) };
 }
 
-// Stage 38: an invite link's secret goes through the same run under a label of its own, and since
-// Stage 53 so does the one two guests are introduced with (circle.js), so a run for the one can
-// never be taken for a run for another.
+// An invite link's secret goes through the same run under a label of its own, and so does
+// the one two guests are introduced with (circle.js), so a run for the one can never be
+// taken for a run for another.
 const RUN_CONTEXTS = {
   code: new TextEncoder().encode('ephera join code v1'),
   link: new TextEncoder().encode('ephera invite link v1'),

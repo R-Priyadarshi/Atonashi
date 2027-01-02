@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 'use strict';
 
-// Stage 42. Does every text the page showed read in each language? Takes what the suites saw
+// Does every text the page showed read in each language? Takes what the suites saw
 // (e2e/text-probe.cjs, run with E2E_TEXT_PROBE=<file>), translates each text as client/i18n.js
 // would, and lists every one that still has English words in it. Names of products, formats
 // and the like are the same in every language and are allowed.
 //
-// Stage 54. And does a browser's own translator, which may send a page's text to its maker, get
+// And does a browser's own translator, which may send a page's text to its maker, get
 // to read the name of a file or a link that somebody sent? Lists every text that has one in it
 // and is not kept from it (class notranslate, client/i18n.js).
 //

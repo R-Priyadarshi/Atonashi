@@ -1,6 +1,11 @@
+/**
+ * Nonsense in every shape
+ *
+ * Sends random and broken messages from many sockets, and then asks the server for a room. The seed is
+ * printed, and the same seed sends the same again (SIGNALING_FUZZ_SEED).
+ */
+
 const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
 const WebSocket = require('ws');
 
 const { createSignalingServer } = require('../signaling');
@@ -168,7 +173,6 @@ function loadFuzzConfig() {
     healthTimeoutMs: parsePositiveInt(process.env.SIGNALING_FUZZ_HEALTH_TIMEOUT_MS, defaults.healthTimeoutMs, 500),
     closeTimeoutMs: parsePositiveInt(process.env.SIGNALING_FUZZ_CLOSE_TIMEOUT_MS, defaults.closeTimeoutMs, 500),
     drainTimeoutMs: parsePositiveInt(process.env.SIGNALING_FUZZ_DRAIN_TIMEOUT_MS, defaults.drainTimeoutMs, 500),
-    summaryPath: String(process.env.SIGNALING_FUZZ_SUMMARY_PATH || '').trim(),
   };
 }
 
@@ -201,7 +205,6 @@ async function waitForCondition(fn, timeoutMs, label) {
   const startedAt = Date.now();
   while ((Date.now() - startedAt) < timeoutMs) {
     if (fn()) return;
-    // eslint-disable-next-line no-await-in-loop
     await sleep(20);
   }
   throw new Error(label || 'condition timeout');
@@ -246,14 +249,6 @@ function makeFuzzPayload(op, rng, token) {
     default:
       return { kind: 'json', data: { type: 'join-room', roomId: `x-${token}`, roomJoinKey: 'bad' } };
   }
-}
-
-function writeFuzzSummary(summary, summaryPath) {
-  if (!summaryPath) return;
-  try {
-    fs.mkdirSync(path.dirname(summaryPath), { recursive: true });
-  } catch {}
-  fs.writeFileSync(summaryPath, JSON.stringify(summary, null, 2));
 }
 
 async function testSeededMalformedTraffic(cfg) {
@@ -357,39 +352,12 @@ async function testSeededMalformedTraffic(cfg) {
 
 async function runSignalingFuzzTestSuite() {
   const cfg = loadFuzzConfig();
-  const startedAt = Date.now();
-  let stats = null;
-  let error = null;
-
-  console.log(`SIGNALING_FUZZ_SEED ${cfg.seed}`);
-
-  try {
-    stats = await testSeededMalformedTraffic(cfg);
-  } catch (err) {
-    error = err;
-    throw err;
-  } finally {
-    const summary = {
-      schemaVersion: 1,
-      generatedAt: new Date().toISOString(),
-      profile: cfg.profile,
-      seed: cfg.seed,
-      config: {
-        clients: cfg.clients,
-        roundsPerClient: cfg.roundsPerClient,
-        settleMs: cfg.settleMs,
-        healthTimeoutMs: cfg.healthTimeoutMs,
-        closeTimeoutMs: cfg.closeTimeoutMs,
-        drainTimeoutMs: cfg.drainTimeoutMs,
-      },
-      stats: stats || null,
-      totalDurationMs: Math.max(0, Date.now() - startedAt),
-      ok: !error,
-      error: error ? String(error && error.stack ? error.stack : error) : null,
-    };
-    writeFuzzSummary(summary, cfg.summaryPath);
-    try { console.log(`SIGNALING_FUZZ_SUMMARY ${JSON.stringify(summary)}`); } catch {}
-  }
+  // The same seed sends the same nonsense again.
+  console.log(`[Fuzz] SIGNALING_FUZZ_SEED=${cfg.seed}`);
+  const from = Date.now();
+  const stats = await testSeededMalformedTraffic(cfg);
+  console.log(`[Fuzz] ${stats.sentFrames} frames sent, ${stats.errorMessages} refused, `
+    + `${stats.socketCloses} sockets closed, in ${Date.now() - from} ms`);
 }
 
 if (require.main === module) {

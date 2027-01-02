@@ -1,11 +1,11 @@
 /**
- * Unit test — sending by light (Stage 53)
+ * Sending by light
  *
  * client/light-code.js draws the codes, client/light.js decides what they say and puts it together
  * again, client/light-reader.js reads them in a camera's picture. The camera here is made up: the
  * code lies tilted on a dark ground, seen through a bent lens, soft, grainy and in uneven light.
  *
- * COVERS: the same codes as the well-known writer in vendor/, module for module, in every size and
+ * Checked are the same codes as the well-known writer in vendor/, module for module, in every size and
  * at every length; base 45 as RFC 9285 gives it; everything put together from codes that were
  * missed, shown before the camera looked, or read out of order, with at most a few more than there
  * are pieces; nothing left of one thing when another begins; a damaged code and a damaged whole

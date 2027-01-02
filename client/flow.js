@@ -1,5 +1,5 @@
 /**
- * ATONASHI — What is on its way (Stage 51)
+ * What is on its way
  *
  * A browser sends what a page hands it as fast as it dares. Handed megabytes at once, a fresh
  * connection loses packets by the hundred, in the queue of a router or inside the browser
@@ -10,9 +10,9 @@
  * round trips, and a message or a pause never waits behind more than that.
  *
  * One Flow for each connection, and one Share for each thing that is sent. Towards a device that
- * confirms only now and then a Share has no Flow, and keeps to a fixed number of chunks (Stage 22).
+ * confirms only now and then a Share has no Flow, and keeps to a fixed number of chunks.
  * So it does through the relay, where every confirmation counts as a message, except while a page
- * is drawn on beside the files (Stage 52): a line would wait behind megabytes.
+ * is drawn on beside the files: a line would wait behind megabytes.
  *
  * Numbers only: how many bytes each chunk on its way has, and when it left.
  */

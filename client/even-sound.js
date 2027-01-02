@@ -1,5 +1,5 @@
 /**
- * ATONASHI — Sound in packets of one size, from Firefox (Stage 49)
+ * Sound in packets of one size, from Firefox
  *
  * A packet of sound is larger or smaller with the words in it, and somebody who only sees sealed
  * packets go by can tell something from that. The other browsers send packets of one size when a
